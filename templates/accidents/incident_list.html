@@ -187,6 +187,7 @@
           </div>
 
           <!-- Multi-Plant Filter -->
+          {% if can_view_plant_data %}
           <div class="col-md-2 mb-3">
             <label class="small font-weight-bold">Plant</label>
             <div class="dropdown plant-filter-dropdown">
@@ -233,6 +234,7 @@
               </div>
             </div>
           </div>
+          {% endif %}
 
           <!-- Filter Buttons -->
           <div class="col-md-2 mb-3">

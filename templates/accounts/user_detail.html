@@ -22,6 +22,13 @@
             </h3>
           </div>
           <div class="col-auto">
+            {% if request.user.is_superuser or request.user.is_admin_user %}
+            <a href="{% url 'accounts:admin_open_password_reset' user_detail.pk %}"
+               class="btn btn-warning btn-sm"
+               onclick="return confirm('Are you sure you want to reset the password for {{ user_detail.get_full_name }}?');">
+              <i class="fas fa-key mr-1"></i> Reset Password
+            </a>
+            {% endif %}
             <a href="{% url 'accounts:user_update' user_detail.pk %}" class="btn btn-primary btn-sm">
               <i class="fas fa-edit mr-1"></i> Edit
             </a>
@@ -31,9 +38,10 @@
           </div>
         </div>
       </div>
-      
+
       <div class="card-body">
-        <!-- Personal Information -->
+
+        <!-- Personal Information / Account Information -->
         <div class="row mb-4">
           <div class="col-md-6">
             <h6 class="text-primary mb-3">
@@ -58,7 +66,7 @@
               </tr>
             </table>
           </div>
-          
+
           <div class="col-md-6">
             <h6 class="text-primary mb-3">
               <i class="fas fa-user-lock mr-2"></i>Account Information
@@ -70,7 +78,7 @@
               </tr>
               <tr>
                 <th class="bg-light">Role:</th>
-                  <td><span class="badge badge-info">{{ user_detail.role.name|default:"No Role Assigned" }}</span></td>
+                <td><span class="badge badge-info">{{ user_detail.role.name|default:"No Role Assigned" }}</span></td>
               </tr>
               <tr>
                 <th class="bg-light">Status:</th>
@@ -131,7 +139,7 @@
               </tr>
             </table>
           </div>
-          
+
           <div class="col-md-6">
             <table class="table table-sm table-bordered">
               <tr>
@@ -169,7 +177,6 @@
             </table>
           </div>
         </div>
-
 
         <!-- Organization Information -->
         <div class="row">
@@ -218,9 +225,7 @@
                   {% for sublocation in user_detail.assigned_sublocations.all %}
                     <span class="badge badge-secondary mr-1">
                       {{ sublocation.name }}
-                      {% if sublocation.code %}
-                        ({{ sublocation.code }})
-                      {% endif %}
+                      {% if sublocation.code %}({{ sublocation.code }}){% endif %}
                     </span>
                   {% empty %}
                     Not Assigned
@@ -230,92 +235,57 @@
             </table>
           </div>
         </div>
-        
 
-        <!-- Module Access Permissions (Optional - if you want to show) -->
-        {% comment %} <div class="row mt-4">
+        <!-- ─────────── SECURITY & ACTIVITY LOG ─────────── -->
+      {% if request.user.is_superuser or request.user.is_admin_user %}
+        <div class="row mt-4">
           <div class="col-12">
             <h6 class="text-primary mb-3">
-              <i class="fas fa-unlock-alt mr-2"></i>Module Access
+              <i class="fas fa-history mr-2"></i>Security & Activity Log
             </h6>
-            <div class="row">
-              <div class="col-md-6">
-                <ul class="list-unstyled">
-                  <li>
-                    {% if user_detail.can_access_incident_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Incident Module
-                  </li>
-                  <li>
-                    {% if user_detail.can_access_hazard_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Hazard Module
-                  </li>
-                  <li>
-                    {% if user_detail.can_access_inspection_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Inspection Module
-                  </li>
-                  <li>
-                    {% if user_detail.can_access_audit_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Audit Module
-                  </li>
-                </ul>
+            {% if password_changed_by %}
+              <div class="mb-0" role="alert" style="border-left: 4px  color: #000;">
+                <i class="fas fa-shield-alt mr-2"></i>
+                <strong>Password was changed</strong>
+                by
+                <strong>{{ password_changed_by.get_full_name|default:password_changed_by.username }}</strong>
+                {% if password_changed_by.pk == user_detail.pk %}(self){% endif %}
+                <span class="text-muted ml-2">
+                  <i class="far fa-clock mr-1"></i>{{ password_changed_at|date:"M d, Y, h:i A" }}
+                </span>
               </div>
-              <div class="col-md-6">
-                <ul class="list-unstyled">
-                  <li>
-                    {% if user_detail.can_access_training_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Training Module
-                  </li>
-                  <li>
-                    {% if user_detail.can_access_permit_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Permit Module
-                  </li>
-                  <li>
-                    {% if user_detail.can_access_observation_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Observation Module
-                  </li>
-                  <li>
-                    {% if user_detail.can_access_reports_module %}
-                      <i class="fas fa-check-circle text-success"></i>
-                    {% else %}
-                      <i class="fas fa-times-circle text-danger"></i>
-                    {% endif %}
-                    Reports Module
-                  </li>
-                </ul>
+            {% else %}
+              <div class="text-muted">
+                <i class="fas fa-info-circle mr-1"></i>No password change recorded yet.
               </div>
-            </div>
+            {% endif %}
+            {% endif %}
           </div>
-        </div> {% endcomment %}
+        </div>
+
       </div>
     </div>
   </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const resetForm = document.getElementById('resetPasswordForm');
+    const resetBtn = document.getElementById('resetPasswordBtn');
+
+    if (resetForm) {
+        resetForm.addEventListener('submit', function (e) {
+            const confirmed = confirm(
+                'Send a password reset link to {{ user_detail.email }} and to your email?'
+            );
+            if (!confirmed) {
+                e.preventDefault();
+                return false;
+            }
+            resetBtn.disabled = true;
+            resetBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Sending...';
+        });
+    }
+});
+</script>
 {% endblock %}

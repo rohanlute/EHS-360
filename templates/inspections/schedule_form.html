@@ -24,7 +24,6 @@
     border-radius: 5px;
     background: #f8f9fa;
   }
-
   .checkbox-item {
     display: flex;
     align-items: center;
@@ -35,25 +34,14 @@
     cursor: pointer;
     transition: background 0.15s;
   }
-
-  .checkbox-item:hover {
-    background: #e7f3ff;
-    border-color: #b8d4f0;
-  }
-
+  .checkbox-item:hover { background: #e7f3ff; border-color: #b8d4f0; }
   .checkbox-item input[type="checkbox"] {
     margin-right: 10px;
     width: 16px;
     height: 16px;
     cursor: pointer;
   }
-
-  .checkbox-item label {
-    margin: 0;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-
+  .checkbox-item label { margin: 0; cursor: pointer; font-size: 0.9rem; }
   .select-all-bar {
     display: flex;
     align-items: center;
@@ -63,7 +51,6 @@
     background: #e9ecef;
     border-radius: 5px;
   }
-
   .group-header {
     grid-column: 1 / -1;
     background: #d1ecf1;
@@ -74,7 +61,6 @@
     color: #0c5460;
     border-left: 3px solid #17a2b8;
   }
-
   .section-label {
     font-weight: 600;
     margin-bottom: 5px;
@@ -82,7 +68,6 @@
     align-items: center;
     gap: 8px;
   }
-
   .badge-count {
     background: #007bff;
     color: white;
@@ -91,14 +76,12 @@
     font-size: 0.75rem;
     font-weight: 600;
   }
-
   .loading-text {
     color: #6c757d;
     font-style: italic;
     padding: 10px;
     grid-column: 1 / -1;
   }
-
   .auto-schedule-section {
     background: #f0f7ff;
     border: 1px solid #b8d4f0;
@@ -106,25 +89,15 @@
     padding: 20px;
     margin-top: 10px;
   }
-
-  .offset-section {
-    display: none;
-    margin-top: 15px;
-  }
-
-  .note_text {
-    color: #a91422;
-  }
+  .offset-section { display: none; margin-top: 15px; }
+  .note_text { color: #a91422; }
   #roleCheckboxesContainer {
     display: flex;
-    flex-wrap: wrap; /* remove if you want strictly one line */
+    flex-wrap: wrap;
     gap: 20px;
     align-items: center;
-}
-
-#roleCheckboxesContainer .form-check {
-    margin-bottom: 0;
-}
+  }
+  #roleCheckboxesContainer .form-check { margin-bottom: 0; }
 </style>
 {% endblock %}
 
@@ -138,6 +111,15 @@
         </h3>
       </div>
       <div class="card-body">
+
+        <!-- Errors added by the view (plant / user checks etc.) -->
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+        <div class="alert alert-danger" id="clientError" style="display:none;"></div>
+
         <form method="POST" id="scheduleForm">
           {% csrf_token %}
 
@@ -166,10 +148,10 @@
             <small class="form-text text-muted mb-2 d-block">Select one or more plants</small>
 
             <div class="select-all-bar">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('plant-checkbox', updatePlantCount)">
+              <button type="button" class="btn btn-sm btn-outline-primary js-bulk" data-level="plant" data-checked="1">
                 <i class="fas fa-check-square mr-1"></i> Select All
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('plant-checkbox', updatePlantCount)">
+              <button type="button" class="btn btn-sm btn-outline-secondary js-bulk" data-level="plant" data-checked="0">
                 <i class="fas fa-square mr-1"></i> Deselect All
               </button>
             </div>
@@ -188,10 +170,10 @@
             <small class="form-text text-muted mb-2 d-block">Select plants first, then select zones</small>
 
             <div class="select-all-bar" id="zoneSelectBar" style="display:none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('zone-checkbox', updateZoneCount)">
+              <button type="button" class="btn btn-sm btn-outline-primary js-bulk" data-level="zone" data-checked="1">
                 <i class="fas fa-check-square mr-1"></i> Select All
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('zone-checkbox', updateZoneCount)">
+              <button type="button" class="btn btn-sm btn-outline-secondary js-bulk" data-level="zone" data-checked="0">
                 <i class="fas fa-square mr-1"></i> Deselect All
               </button>
             </div>
@@ -210,10 +192,10 @@
             <small class="form-text text-muted mb-2 d-block">Select zones first, then select locations</small>
 
             <div class="select-all-bar" id="locationSelectBar" style="display:none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('location-checkbox', updateLocationCount)">
+              <button type="button" class="btn btn-sm btn-outline-primary js-bulk" data-level="location" data-checked="1">
                 <i class="fas fa-check-square mr-1"></i> Select All
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('location-checkbox', updateLocationCount)">
+              <button type="button" class="btn btn-sm btn-outline-secondary js-bulk" data-level="location" data-checked="0">
                 <i class="fas fa-square mr-1"></i> Deselect All
               </button>
             </div>
@@ -232,10 +214,10 @@
             <small class="form-text text-muted mb-2 d-block">Select locations first, then select sub-locations</small>
 
             <div class="select-all-bar" id="sublocationSelectBar" style="display:none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('sublocation-checkbox', updateSublocationCount)">
+              <button type="button" class="btn btn-sm btn-outline-primary js-bulk" data-level="sublocation" data-checked="1">
                 <i class="fas fa-check-square mr-1"></i> Select All
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('sublocation-checkbox', updateSublocationCount)">
+              <button type="button" class="btn btn-sm btn-outline-secondary js-bulk" data-level="sublocation" data-checked="0">
                 <i class="fas fa-square mr-1"></i> Deselect All
               </button>
             </div>
@@ -256,8 +238,10 @@
               <span class="badge-count" id="userCount">0</span>
             </div>
             <small class="form-text text-muted mb-2 d-block">
-              Select plants first — shows HODs and Safety Managers from selected plants
+              Shows everyone who belongs to at least one of the selected plants.
+              Tick a role to narrow the list; with no role ticked, HODs and Safety Managers are shown.
             </small>
+
             <div class="mb-3">
               <label>Assign To Roles</label>
               <div id="roleCheckboxesContainer" class="mb-2">
@@ -279,15 +263,12 @@
                 </div>
               </div>
             </div>
-            <div id="roleUsersListForm" class="mb-3" style="display:none;">
-              <div class="text-muted small">Select roles to load users.</div>
-            </div>
 
             <div class="select-all-bar" id="userSelectBar" style="display:none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('user-checkbox', updateUserCount)">
+              <button type="button" class="btn btn-sm btn-outline-primary js-bulk" data-level="user" data-checked="1">
                 <i class="fas fa-check-square mr-1"></i> Select All
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('user-checkbox', updateUserCount)">
+              <button type="button" class="btn btn-sm btn-outline-secondary js-bulk" data-level="user" data-checked="0">
                 <i class="fas fa-square mr-1"></i> Deselect All
               </button>
             </div>
@@ -295,8 +276,6 @@
             <div class="checkbox-grid" id="usersGrid">
               <div class="loading-text">Please select plants first</div>
             </div>
-            <!-- container for hidden inputs created when user badges are selected but checkbox not present -->
-            <div id="generatedHiddenUsers" style="display:none;"></div>
           </div>
 
           <hr>
@@ -317,26 +296,31 @@
                 <small class="form-text text-muted">When should the inspection start?</small>
               </div>
             </div>
+
             <div class="col-md-4">
-                <div class="form-group">
-                    <label for="{{ form.due_date.id_for_label }}">First Inspection Due Date<span class="text-danger" id="dueDateRequired">*</span></label>
-                    {{ form.due_date }}
-                    {% if form.due_date.errors %}
-                        <div class="text-danger small">{{ form.due_date.errors }}</div>
-                    {% endif %}
-                    <small class="form-text text-muted">Due date for the first inspection only</small>
-                </div>
+              <div class="form-group">
+                <label for="{{ form.due_date.id_for_label }}">
+                  First Inspection Due Date <span class="text-danger" id="dueDateRequired">*</span>
+                </label>
+                {{ form.due_date }}
+                {% if form.due_date.errors %}
+                  <div class="text-danger small">{{ form.due_date.errors }}</div>
+                {% endif %}
+                <small class="form-text text-muted">Due date for the first inspection only</small>
+              </div>
             </div>
 
             <div class="col-md-4">
-                <div class="form-group">
-                    <label for="{{ form.scheduled_end_date.id_for_label }}">Scheduled End Date<span class="text-danger" id="scheduledEndRequired">*</span></label>
-                    {{ form.scheduled_end_date }}
-                    {% if form.scheduled_end_date.errors %}
-                        <div class="text-danger small">{{ form.scheduled_end_date.errors }}</div>
-                    {% endif %}
-                    <small class="form-text text-muted">Stop auto-generating inspections after this date</small>
-                </div>
+              <div class="form-group">
+                <label for="{{ form.scheduled_end_date.id_for_label }}">
+                  Scheduled End Date <span class="text-danger" id="scheduledEndRequired">*</span>
+                </label>
+                {{ form.scheduled_end_date }}
+                {% if form.scheduled_end_date.errors %}
+                  <div class="text-danger small">{{ form.scheduled_end_date.errors }}</div>
+                {% endif %}
+                <small class="form-text text-muted">Stop auto-generating inspections after this date</small>
+              </div>
             </div>
           </div>
 
@@ -361,7 +345,7 @@
 
           <hr>
 
-          <!-- AUTO MONTHLY SCHEDULE -->
+          <!-- AUTO SCHEDULE -->
           <div class="auto-schedule-section">
             <div class="form-check mb-2">
               {{ form.enable_auto_schedule }}
@@ -371,45 +355,31 @@
               </label>
             </div>
             <small class="text-muted d-block mb-2">
-              When enabled, inspections are automatically created for all selected plants and users. Scheduled date and due date are not required.
+              When enabled, inspections are automatically created for all selected plants and users.
+              Scheduled date and due date are not required.
             </small>
 
             <div class="offset-section" id="offsetSection">
               <div class="col-md-4 pl-0">
-                <label for="{{ form.due_date_offset_days.id_for_label }}">
-                  Due Date Offset (days)
-                </label>
+                <label for="{{ form.due_date_offset_days.id_for_label }}">Due Date Offset (days)</label>
                 {{ form.due_date_offset_days }}
                 <div id="offsetError" class="text-danger small mt-1" style="display:none;"></div>
                 {% if form.due_date_offset_days.errors %}
                   <div class="text-danger small">{{ form.due_date_offset_days.errors }}</div>
                 {% endif %}
-                <!-- <small class="form-text text-muted">
-                  Due date = 1st of month + this many days
-                </small> -->
                 <small class="form-text text-muted">
-                    Enter how many days users will have to complete the inspection after it is automatically scheduled.
+                  Enter how many days users will have to complete the inspection after it is automatically scheduled.
                 </small>
               </div>
             </div>
 
             <div id="nextSchedulePreview" class="alert alert-info mt-3" style="display:none;">
-
-                <strong><i class="fas fa-calendar-alt mr-1"></i>Next Inspection Preview</strong>
-
-                <div class="mt-2">
-                    <div>
-                        <strong>Start Date:</strong>
-                        <span id="previewStartDate">-</span>
-                    </div>
-                    <div>
-                        <strong>Due Date:</strong>
-                        <span id="previewDueDate">-</span>
-                    </div>
-                    <div class="mt-2 note_text font-weight-bold small"
-                        id="inspectionPreviewNote">
-                    </div>
-                </div>
+              <strong><i class="fas fa-calendar-alt mr-1"></i>Next Inspection Preview</strong>
+              <div class="mt-2">
+                <div><strong>Start Date:</strong> <span id="previewStartDate">-</span></div>
+                <div><strong>Due Date:</strong> <span id="previewDueDate">-</span></div>
+                <div class="mt-2 note_text font-weight-bold small" id="inspectionPreviewNote"></div>
+              </div>
             </div>
           </div>
 
@@ -431,981 +401,592 @@
   </div>
 </div>
 {% endblock %}
-
 {% block extra_js %}
+{{ selected_plants|json_script:"selectedPlantsData" }}
+{{ selected_zones|json_script:"selectedZonesData" }}
+{{ selected_locations|json_script:"selectedLocationsData" }}
+{{ selected_sublocations|json_script:"selectedSublocationsData" }}
+{{ selected_users|json_script:"selectedUsersData" }}
+
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+(function () {
+  'use strict';
 
-  // ─── Date constraints ───────────────────────────────────────
-  var today = new Date().toISOString().split('T')[0];
-  document.getElementById('id_scheduled_date').setAttribute('min', today);
+  // ───────────────────────── Data from Django ─────────────────────────
+  function readJson(id, fallback) {
+    var el = document.getElementById(id);
+    if (!el) return fallback;
+    try {
+      var v = JSON.parse(el.textContent);
+      return (v === null || v === '') ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function toIntSet(list) {
+    var s = new Set();
+    (Array.isArray(list) ? list : []).forEach(function (v) {
+      var n = parseInt(v, 10);
+      if (!isNaN(n)) s.add(n);
+    });
+    return s;
+  }
 
-  document.getElementById('id_scheduled_date').addEventListener('change', function () {
-    document.getElementById('id_due_date').setAttribute('min', this.value);
-  });
+  var plantState = toIntSet(readJson('selectedPlantsData', []));
+  var userState = toIntSet(readJson('selectedUsersData', []));
 
-  // ─── Auto-schedule toggle ───────────────────────────────────
-  var autoCheckbox = document.getElementById('id_enable_auto_schedule');
-  var offsetSection = document.getElementById('offsetSection');
-  var scheduledDateField = document.getElementById('id_scheduled_date');
-  var dueDateField = document.getElementById('id_due_date');
-  var scheduledRequired = document.getElementById('scheduledDateRequired');
-  var dueDateRequired = document.getElementById('dueDateRequired');
-    var scheduledEndRequired = document.getElementById('scheduledEndRequired');
+  // Zone -> Location -> Sub-location chain. `state` remembers what is ticked,
+  // so it survives every reload of the grids.
+  var levels = [
+    {
+      key: 'zone', state: toIntSet(readJson('selectedZonesData', [])),
+      grid: 'zonesGrid', bar: 'zoneSelectBar', count: 'zoneCount', cls: 'zone-checkbox',
+      parentCls: 'plant-checkbox', field: 'selected_zones', prefix: 'zone_',
+      url: '/organizations/ajax/get-zones-by-plants/?plant_ids=',
+      groupBy: 'plant_name', icon: 'industry', bold: true,
+      needMsg: 'Please select plants first',
+      emptyMsg: 'No zones in selected plants', errMsg: 'Error loading zones', seq: 0
+    },
+    {
+      key: 'location', state: toIntSet(readJson('selectedLocationsData', [])),
+      grid: 'locationsGrid', bar: 'locationSelectBar', count: 'locationCount', cls: 'location-checkbox',
+      parentCls: 'zone-checkbox', field: 'selected_locations', prefix: 'loc_',
+      url: '/organizations/ajax/get-locations-by-zones/?zone_ids=',
+      groupBy: 'zone_name', icon: 'map-pin', bold: true,
+      needMsg: 'Please select zones first',
+      emptyMsg: 'No locations in selected zones', errMsg: 'Error loading locations', seq: 0
+    },
+    {
+      key: 'sublocation', state: toIntSet(readJson('selectedSublocationsData', [])),
+      grid: 'sublocationsGrid', bar: 'sublocationSelectBar', count: 'sublocationCount', cls: 'sublocation-checkbox',
+      parentCls: 'location-checkbox', field: 'selected_sublocations', prefix: 'sub_',
+      url: '/organizations/ajax/get-sublocations-by-locations/?location_ids=',
+      groupBy: 'location_name', icon: 'map-marker-alt', bold: false,
+      needMsg: 'Please select locations first',
+      emptyMsg: 'No sub-locations in selected locations', errMsg: 'Error loading sub-locations', seq: 0
+    }
+  ];
 
-    function toggleAutoSchedule() {
-        var scheduledEndField =
-            document.getElementById('id_scheduled_end_date');
+  // ───────────────────────── Helpers ─────────────────────────
+  function $id(id) { return document.getElementById(id); }
 
-        if (autoCheckbox.checked) {
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
 
-            offsetSection.style.display = 'block';
+  function checkedValues(cls) {
+    return Array.prototype.map.call(
+      document.querySelectorAll('.' + cls + ':checked'),
+      function (cb) { return cb.value; }
+    );
+  }
 
-            scheduledDateField.removeAttribute('required');
-            dueDateField.removeAttribute('required');
+  function setCount(countId, cls) {
+    $id(countId).textContent = document.querySelectorAll('.' + cls + ':checked').length;
+  }
 
-            scheduledRequired.style.display = 'none';
-            dueDateRequired.style.display = 'none';
+  function placeholder(gridId, message) {
+    $id(gridId).innerHTML = '<div class="loading-text">' + esc(message) + '</div>';
+  }
 
-            if (scheduledEndRequired) {
-                scheduledEndRequired.style.display = 'none';
-            }
+  function buildCheckbox(name, value, id, labelHtml, cls, checked, onChange) {
+    var div = document.createElement('div');
+    div.className = 'checkbox-item';
+    div.innerHTML =
+      '<input type="checkbox" name="' + name + '" value="' + value + '" id="' + id +
+      '" class="' + cls + '"' + (checked ? ' checked' : '') + '>' +
+      '<label for="' + id + '">' + labelHtml + '</label>';
+    div.querySelector('input').addEventListener('change', onChange);
+    return div;
+  }
 
-            scheduledDateField.closest('.form-group').style.opacity = '0.5';
+  function buildGroupHeader(text, icon) {
+    var div = document.createElement('div');
+    div.className = 'group-header';
+    div.innerHTML = '<i class="fas fa-' + icon + ' mr-2"></i>' + esc(text);
+    return div;
+  }
 
-            dueDateField.closest('.form-group').style.opacity = '0.5';
+  // ───────────────────────── Plants ─────────────────────────
+  function onPlantsChanged() {
+    setCount('plantCount', 'plant-checkbox');
+    loadLevel(0);   // zones -> locations -> sub-locations
+    loadUsers();    // users who belong to ANY ticked plant
+  }
 
-            if (scheduledEndField) {
-                scheduledEndField.closest('.form-group').style.opacity = '0.5';
-            }
+  function loadPlants() {
+    var grid = $id('plantsGrid');
+    grid.innerHTML = '<div class="loading-text">Loading plants...</div>';
 
-        } else {
+    fetch('/organizations/ajax/get-all-plants/')
+      .then(function (r) {
+        if (!r.ok) throw new Error('Network response was not ok');
+        return r.json();
+      })
+      .then(function (response) {
+        var list = [];
+        if (Array.isArray(response)) list = response;
+        else if (response && Array.isArray(response.plants)) list = response.plants;
+        else if (response && Array.isArray(response.data)) list = response.data;
 
-            offsetSection.style.display = 'none';
-
-            scheduledRequired.style.display = 'inline';
-
-            dueDateRequired.style.display = 'inline';
-
-            if (scheduledEndRequired) {
-                scheduledEndRequired.style.display = 'inline';
-            }
-
-            scheduledDateField.closest('.form-group').style.opacity = '1';
-
-            dueDateField.closest('.form-group').style.opacity = '1';
-
-            if (scheduledEndField) {
-                scheduledEndField.closest('.form-group').style.opacity = '1';
-            }
+        grid.innerHTML = '';
+        if (!list.length) {
+          grid.innerHTML = '<div class="loading-text">No plants available</div>';
+          return;
         }
 
-        updateNextSchedulePreview();
+        list.forEach(function (plant) {
+          var label = '<strong>' + esc(plant.name) + '</strong>' +
+            (plant.code ? ' <small class="text-muted">(' + esc(plant.code) + ')</small>' : '');
+          grid.appendChild(buildCheckbox(
+            'selected_plants', plant.id, 'plant_' + plant.id, label,
+            'plant-checkbox', plantState.has(Number(plant.id)), onPlantsChanged
+          ));
+        });
+        onPlantsChanged();
+      })
+      .catch(function (error) {
+        console.error('Error loading plants:', error);
+        grid.innerHTML = '<div class="loading-text text-danger">Error loading plants</div>';
+      });
+  }
+
+  // ───────────────────────── Zones → Locations → Sub-locations ─────────────────────────
+  function resetLevel(lv) {
+    placeholder(lv.grid, lv.needMsg);
+    $id(lv.bar).style.display = 'none';
+    setCount(lv.count, lv.cls);
+  }
+
+  function loadLevel(index) {
+    var lv = levels[index];
+    if (!lv) return;
+
+    for (var j = index + 1; j < levels.length; j++) resetLevel(levels[j]);
+
+    var parentIds = checkedValues(lv.parentCls);
+    var token = ++lv.seq;
+
+    if (!parentIds.length) {
+      resetLevel(lv);
+      return;
     }
+
+    placeholder(lv.grid, 'Loading...');
+
+    fetch(lv.url + parentIds.join(','))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (token !== lv.seq) return;   // a newer request replaced this one
+
+        var grid = $id(lv.grid);
+        var bar = $id(lv.bar);
+        grid.innerHTML = '';
+
+        if (!Array.isArray(data) || !data.length) {
+          placeholder(lv.grid, lv.emptyMsg);
+          bar.style.display = 'none';
+          setCount(lv.count, lv.cls);
+          return;
+        }
+
+        var grouped = {};
+        data.forEach(function (item) {
+          var g = item[lv.groupBy] || '';
+          if (!grouped[g]) grouped[g] = [];
+          grouped[g].push(item);
+        });
+
+        Object.keys(grouped).forEach(function (groupName) {
+          grid.appendChild(buildGroupHeader(groupName, lv.icon));
+          grouped[groupName].forEach(function (item) {
+            var name = lv.bold ? '<strong>' + esc(item.name) + '</strong>' : esc(item.name);
+            var label = name + (item.code ? ' <small class="text-muted">(' + esc(item.code) + ')</small>' : '');
+            grid.appendChild(buildCheckbox(
+              lv.field, item.id, lv.prefix + item.id, label, lv.cls,
+              lv.state.has(Number(item.id)),
+              function () { onLevelChanged(index, this); }
+            ));
+          });
+        });
+
+        bar.style.display = 'flex';
+        setCount(lv.count, lv.cls);
+        loadLevel(index + 1);
+      })
+      .catch(function () {
+        if (token !== lv.seq) return;
+        $id(lv.grid).innerHTML = '<div class="loading-text text-danger">' + esc(lv.errMsg) + '</div>';
+      });
+  }
+
+  function onLevelChanged(index, checkbox) {
+    var lv = levels[index];
+    var id = Number(checkbox.value);
+    if (checkbox.checked) lv.state.add(id); else lv.state.delete(id);
+    setCount(lv.count, lv.cls);
+    loadLevel(index + 1);
+  }
+
+  // ───────────────────────── Users ─────────────────────────
+  var userSeq = 0;
+
+  function onUserChanged(checkbox) {
+    var id = Number(checkbox.value);
+    if (checkbox.checked) userState.add(id); else userState.delete(id);
+    setCount('userCount', 'user-checkbox');
+  }
+
+  function loadUsers() {
+    var grid = $id('usersGrid');
+    var bar = $id('userSelectBar');
+    var plantIds = checkedValues('plant-checkbox');
+    var roles = checkedValues('role-checkbox');
+    var token = ++userSeq;
+
+    if (!plantIds.length) {
+      placeholder('usersGrid', 'Please select plants first');
+      bar.style.display = 'none';
+      setCount('userCount', 'user-checkbox');
+      return;
+    }
+
+    placeholder('usersGrid', 'Loading users...');
+
+    // Both endpoints return users who belong to ANY of the given plants
+    var url = roles.length
+      ? '/inspections/ajax/get-users-by-roles/?roles=' + encodeURIComponent(roles.join(',')) +
+        '&plant_ids=' + plantIds.join(',')
+      : '/inspections/ajax/get-users-by-plants/?plant_ids=' + plantIds.join(',');
+
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (token !== userSeq) return;
+
+        var users = (data && data.users) || [];
+        grid.innerHTML = '';
+
+        if (!users.length) {
+          placeholder('usersGrid', roles.length
+            ? 'No users for the selected roles in the chosen plants'
+            : 'No HODs or Safety Managers in the selected plants');
+          bar.style.display = 'none';
+          setCount('userCount', 'user-checkbox');
+          return;
+        }
+
+        var grouped = {};
+        users.forEach(function (u) {
+          var key = u.plant_name || 'Other';
+          if (!grouped[key]) grouped[key] = [];
+          grouped[key].push(u);
+        });
+
+        Object.keys(grouped).forEach(function (plantName) {
+          grid.appendChild(buildGroupHeader(plantName, 'building'));
+          grouped[plantName].forEach(function (u) {
+            var label = '<strong>' + esc(u.full_name) + '</strong>' +
+              ' <small class="text-muted">— ' + esc(u.role) +
+              (u.department ? ' | ' + esc(u.department) : '') + '</small>';
+            grid.appendChild(buildCheckbox(
+              'selected_users', u.id, 'user_' + u.id, label, 'user-checkbox',
+              userState.has(Number(u.id)),
+              function () { onUserChanged(this); }
+            ));
+          });
+        });
+
+        bar.style.display = 'flex';
+        setCount('userCount', 'user-checkbox');
+      })
+      .catch(function () {
+        if (token !== userSeq) return;
+        placeholder('usersGrid', 'Error loading users');
+        bar.style.display = 'none';
+      });
+  }
+
+  // ───────────────────────── Select All / Deselect All ─────────────────────────
+  function bulkSet(levelKey, checked) {
+    if (levelKey === 'plant') {
+      document.querySelectorAll('.plant-checkbox').forEach(function (cb) { cb.checked = checked; });
+      onPlantsChanged();
+      return;
+    }
+
+    if (levelKey === 'user') {
+      document.querySelectorAll('.user-checkbox').forEach(function (cb) {
+        cb.checked = checked;
+        var id = Number(cb.value);
+        if (checked) userState.add(id); else userState.delete(id);
+      });
+      setCount('userCount', 'user-checkbox');
+      return;
+    }
+
+    for (var i = 0; i < levels.length; i++) {
+      if (levels[i].key !== levelKey) continue;
+      var lv = levels[i];
+      document.querySelectorAll('.' + lv.cls).forEach(function (cb) {
+        cb.checked = checked;
+        var id = Number(cb.value);
+        if (checked) lv.state.add(id); else lv.state.delete(id);
+      });
+      setCount(lv.count, lv.cls);
+      loadLevel(i + 1);
+      return;
+    }
+  }
+
+  // ───────────────────────── Dates ─────────────────────────
+  // NOTE: we never write `min` attributes while the user types. Rewriting
+  // min on every event makes the browser reset the date segments (day/month)
+  // while the year is still being typed. Validation runs on blur instead.
+  function setupDates() {
+    var scheduled = $id('id_scheduled_date');
+    var due = $id('id_due_date');
+    var end = $id('id_scheduled_end_date');
+
+    // Cap the year at 4 digits
+    [scheduled, due, end].forEach(function (f) {
+      if (f) f.setAttribute('max', '2100-12-31');
+    });
+
+    // A date counts only when it is a full YYYY-MM-DD with a sane year
+    function complete(v) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && parseInt(v.slice(0, 4), 10) >= 2000;
+    }
+
+    function localToday() {
+      var d = new Date();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      var day = String(d.getDate()).padStart(2, '0');
+      return d.getFullYear() + '-' + m + '-' + day;
+    }
+
+    // Inline error under the end date
+    var endGroup = end && end.closest('.form-group');
+    var endMsg = document.createElement('div');
+    endMsg.className = 'text-danger small';
+    endMsg.id = 'endDateError';
+    endMsg.style.display = 'none';
+    if (endGroup) endGroup.appendChild(endMsg);
+
+    function checkEnd() {
+      var msg = '';
+      if (end && complete(end.value)) {
+        var floor = [due && due.value, scheduled && scheduled.value]
+          .filter(complete).sort().pop();   // latest of due / scheduled
+        if (end.value < localToday()) {
+          msg = 'End date cannot be in the past.';
+        } else if (floor && end.value < floor) {
+          msg = 'End date cannot be before the due/scheduled date.';
+        }
+      }
+      endMsg.textContent = msg;
+      endMsg.style.display = msg ? 'block' : 'none';
+      return !msg;
+    }
+
+    // Validate on blur / completed change only, never while typing
+    [scheduled, due, end].forEach(function (f) {
+      if (f) f.addEventListener('blur', checkEnd);
+    });
+    if (end) {
+      end.addEventListener('change', function () {
+        if (complete(end.value)) checkEnd();
+      });
+    }
+
+    window.__checkEndDate = checkEnd;   // used by the submit guard
+  }
+
+  // ───────────────────────── Auto schedule ─────────────────────────
+  var autoCheckbox, offsetSection;
+
+  function toggleAutoSchedule() {
+    var auto = autoCheckbox.checked;
+    offsetSection.style.display = auto ? 'block' : 'none';
+
+    // Scheduled date / due date are optional in auto mode.
+    // The end date stays required and fully visible in both modes.
+    ['scheduledDateRequired', 'dueDateRequired'].forEach(function (id) {
+      var el = $id(id);
+      if (el) el.style.display = auto ? 'none' : 'inline';
+    });
+    ['id_scheduled_date', 'id_due_date'].forEach(function (id) {
+      var field = $id(id);
+      if (field && field.closest('.form-group')) {
+        field.closest('.form-group').style.opacity = auto ? '0.5' : '1';
+      }
+    });
+    updateNextSchedulePreview();
+  }
+
+  function updateNextSchedulePreview() {
+    var previewBox = $id('nextSchedulePreview');
+    var errorBox = $id('offsetError');
+    var templateField = $id('id_template');
+    var offsetField = $id('id_due_date_offset_days');
+
+    errorBox.style.display = 'none';
+    errorBox.textContent = '';
+
+    if (!autoCheckbox.checked || !templateField || !templateField.value) {
+      previewBox.style.display = 'none';
+      return;
+    }
+
+    var offset = parseInt(offsetField.value || 7, 10);
+    if (isNaN(offset) || offset < 1) offset = 7;
+
+    fetch('/inspections/ajax/get-template-inspection-type/?template_id=' + encodeURIComponent(templateField.value))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.success) { previewBox.style.display = 'none'; return; }
+
+        var type = data.inspection_type;
+        var now = new Date();
+        var startDate = new Date(now);
+        var maxOffset = null;
+        var year;
+
+        if (type === 'DAILY') {
+          maxOffset = 1;
+          startDate.setDate(now.getDate() + 1);
+          if (startDate.getDay() === 0) startDate.setDate(startDate.getDate() + 1);
+        } else if (type === 'WEEKLY') {
+          maxOffset = 5;
+          var daysUntilMonday = (8 - now.getDay()) % 7;
+          if (daysUntilMonday === 0) daysUntilMonday = 7;
+          startDate.setDate(now.getDate() + daysUntilMonday);
+        } else if (type === 'MONTHLY') {
+          startDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+          maxOffset = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0).getDate();
+        } else if (type === 'QUARTERLY') {
+          var month = now.getMonth() + 1;
+          var qMonth;
+          year = now.getFullYear();
+          if (month >= 4 && month <= 6) qMonth = 6;
+          else if (month >= 7 && month <= 9) qMonth = 9;
+          else if (month >= 10) { qMonth = 0; year += 1; }
+          else qMonth = 3;
+          startDate = new Date(year, qMonth, 1);
+          var quarterEnd = new Date(year, qMonth + 3, 0);
+          maxOffset = Math.floor((quarterEnd - startDate) / 86400000) + 1;
+        } else if (type === 'ANNUAL') {
+          year = now.getFullYear();
+          if ((now.getMonth() + 1) >= 4) year += 1;
+          startDate = new Date(year, 3, 1);
+          var yearEnd = new Date(year + 1, 3, 0);
+          maxOffset = Math.floor((yearEnd - startDate) / 86400000) + 1;
+        } else {
+          previewBox.style.display = 'none';
+          return;
+        }
+
+        if (offset > maxOffset) {
+          errorBox.textContent = type + ' inspection allows maximum ' + maxOffset + ' days only.';
+          errorBox.style.display = 'block';
+          previewBox.style.display = 'none';
+          return;
+        }
+
+        var dueDate = new Date(startDate);
+        dueDate.setDate(dueDate.getDate() + (offset - 1));
+
+        var fmt = { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' };
+        var startText = startDate.toLocaleDateString('en-GB', fmt);
+        var dueText = dueDate.toLocaleDateString('en-GB', fmt);
+
+        $id('previewStartDate').textContent = startText;
+        $id('previewDueDate').textContent = dueText;
+        previewBox.style.display = 'block';
+
+        var within = {
+          DAILY: 'end of the day.', WEEKLY: 'within the same week.', MONTHLY: 'within the same month.',
+          QUARTERLY: 'within the same quarter.', ANNUAL: 'within the same year.'
+        }[type];
+        var label = type.charAt(0) + type.slice(1).toLowerCase();
+        $id('inspectionPreviewNote').textContent =
+          '* This ' + label + ' inspection will automatically start on ' + startText +
+          ' and must be completed by ' + dueText + ' ' + within;
+      })
+      .catch(function (error) {
+        console.log('Preview error:', error);
+        previewBox.style.display = 'none';
+      });
+  }
+
+  // ───────────────────────── Submit guard ─────────────────────────
+  function setupSubmit() {
+    var submitting = false;
+    $id('scheduleForm').addEventListener('submit', function (e) {
+      if (submitting) { e.preventDefault(); return; }
+
+      var errorBox = $id('clientError');
+      var problems = [];
+      if (!document.querySelectorAll('.plant-checkbox:checked').length) {
+        problems.push('Please select at least one plant.');
+      }
+      if (!document.querySelectorAll('.user-checkbox:checked').length) {
+        problems.push('Please select at least one HOD or Safety Manager.');
+      }
+      if (!autoCheckbox.checked) {
+        if (!$id('id_scheduled_date').value) problems.push('Scheduled date is required.');
+        if (!$id('id_due_date').value) problems.push('Due date is required.');
+      }
+
+      // End date checks
+      var endVal = $id('id_scheduled_end_date').value;
+      if (autoCheckbox.checked && !endVal) {
+        problems.push('End date is required for auto schedule.');
+      }
+      if (window.__checkEndDate && !window.__checkEndDate()) {
+        problems.push('Please correct the scheduled end date.');
+      }
+
+      if (problems.length) {
+        e.preventDefault();
+        errorBox.innerHTML = problems.map(function (p) { return '<div>' + esc(p) + '</div>'; }).join('');
+        errorBox.style.display = 'block';
+        errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      errorBox.style.display = 'none';
+      submitting = true;
+      var btn = $id('submitBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Saving...';
+    });
+  }
+
+  // ───────────────────────── Init ─────────────────────────
+  document.addEventListener('DOMContentLoaded', function () {
+    autoCheckbox = $id('id_enable_auto_schedule');
+    offsetSection = $id('offsetSection');
+
+    document.querySelectorAll('.js-bulk').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        bulkSet(btn.getAttribute('data-level'), btn.getAttribute('data-checked') === '1');
+      });
+    });
+
+    document.querySelectorAll('.role-checkbox').forEach(function (cb) {
+      cb.addEventListener('change', loadUsers);
+    });
 
     autoCheckbox.addEventListener('change', toggleAutoSchedule);
-    document.getElementById('id_due_date_offset_days')
-        .addEventListener('input', updateNextSchedulePreview);
-    document.getElementById('id_template')
-        .addEventListener('change', updateNextSchedulePreview);
+    $id('id_due_date_offset_days').addEventListener('input', updateNextSchedulePreview);
+    $id('id_template').addEventListener('change', updateNextSchedulePreview);
 
-    // IMPORTANT → for edit page pre-selected checkbox
+    setupDates();
+    setupSubmit();
     toggleAutoSchedule();
-
-  // ─── Load plants on page load ───────────────────────────────
-  loadPlants();
-
-  // ─── Submit guard ───────────────────────────────────────────
-  var isSubmitting = false;
-  document.getElementById('scheduleForm').addEventListener('submit', function (e) {
-    if (isSubmitting) { e.preventDefault(); return; }
-    isSubmitting = true;
-    var btn = document.getElementById('submitBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Creating...';
+    loadPlants();
   });
-
-    function updateNextSchedulePreview() {
-
-        var offset = parseInt(
-            document.getElementById('id_due_date_offset_days').value || 7
-        );
-
-        var previewBox = document.getElementById('nextSchedulePreview');
-
-        if (!autoCheckbox.checked) {
-            previewBox.style.display = 'none';
-            return;
-        }
-
-        var templateField = document.getElementById('id_template');
-
-        if (!templateField || !templateField.value) {
-            previewBox.style.display = 'none';
-            return;
-        }
-
-        var templateId = templateField.value;
-
-        fetch(
-            '/inspections/ajax/get-template-inspection-type/?template_id='
-            + templateId
-        )
-
-        .then(response => response.json())
-
-        .then(data => {
-
-            if (!data.success) {
-                previewBox.style.display = 'none';
-                return;
-            }
-
-            var inspectionType = data.inspection_type;
-            var inspectionTypeText = inspectionType.charAt(0) + inspectionType.slice(1).toLowerCase();
-
-            var errorBox = document.getElementById('offsetError');
-
-            errorBox.style.display = 'none';
-            errorBox.innerText = '';
-
-            // REAL DATE
-            var now = new Date();
-
-            // TESTING DATE
-            //var now = new Date('2026-06-03');
-
-            var startDate = new Date(now);
-
-            var maxOffset = null;
-
-            // DAILY
-            if (inspectionType === 'DAILY') {
-
-                maxOffset = 1;
-
-                // Tomorrow
-                startDate.setDate(now.getDate() + 1);
-
-                // If Sunday → move to Monday
-                if (startDate.getDay() === 0) {
-
-                    startDate.setDate(
-                        startDate.getDate() + 1
-                    );
-                }
-            }
-
-            // WEEKLY
-            else if (inspectionType === 'WEEKLY') {
-
-                maxOffset = 5;
-
-                // Find next Monday
-                var day = now.getDay();
-
-                // Sunday=0 Monday=1
-                var daysUntilMonday = (8 - day) % 7;
-
-                // If already Monday → next Monday
-                if (daysUntilMonday === 0) {
-                    daysUntilMonday = 7;
-                }
-
-                startDate.setDate(
-                    now.getDate() + daysUntilMonday
-                );
-            }
-
-            // MONTHLY
-            // MONTHLY
-            else if (inspectionType === 'MONTHLY') {
-
-                // 1st day of next month
-                startDate = new Date(
-                    now.getFullYear(),
-                    now.getMonth() + 1,
-                    1
-                );
-
-                // Last day of next month
-                var nextMonthLastDay = new Date(
-                    startDate.getFullYear(),
-                    startDate.getMonth() + 1,
-                    0
-                );
-
-                maxOffset = nextMonthLastDay.getDate();
-            }
-
-            // QUARTERLY
-            else if (inspectionType === 'QUARTERLY') {
-
-                var month = now.getMonth() + 1; // JS month 0-11
-
-                var year = now.getFullYear();
-
-                var nextQuarterMonth;
-
-                // FY Quarters
-                // Q1 = Apr-Jun
-                // Q2 = Jul-Sep
-                // Q3 = Oct-Dec
-                // Q4 = Jan-Mar
-
-                if (month >= 4 && month <= 6) {
-
-                    // Next = Jul
-                    nextQuarterMonth = 6;
-
-                } else if (month >= 7 && month <= 9) {
-
-                    // Next = Oct
-                    nextQuarterMonth = 9;
-
-                } else if (month >= 10 && month <= 12) {
-
-                    // Next = Jan next year
-                    nextQuarterMonth = 0;
-                    year += 1;
-
-                } else {
-
-                    // Jan-Mar → Next = Apr
-                    nextQuarterMonth = 3;
-                }
-
-                startDate = new Date(
-                    year,
-                    nextQuarterMonth,
-                    1
-                );
-
-                // Quarter end date
-                var quarterEnd = new Date(
-                    year,
-                    nextQuarterMonth + 3,
-                    0
-                );
-
-                // Exact days in quarter
-                maxOffset = Math.floor(
-                    (quarterEnd - startDate) / (1000 * 60 * 60 * 24)
-                ) + 1;
-                
-            }
-
-            // ANNUAL
-            else if (inspectionType === 'ANNUAL') {
-
-                var year = now.getFullYear();
-
-                // FY start = April 1
-
-                if ((now.getMonth() + 1) >= 4) {
-
-                    // Next FY
-                    year += 1;
-                }
-
-                startDate = new Date(
-                    year,
-                    3,
-                    1
-                );
-
-                // FY end = March 31
-                var yearEnd = new Date(
-                    year + 1,
-                    3,
-                    0
-                );
-
-                maxOffset = Math.floor(
-                    (yearEnd - startDate) / (1000 * 60 * 60 * 24)
-                ) + 1;
-            }
-
-            // Validation
-            if (offset > maxOffset) {
-
-                errorBox.innerText =
-                    inspectionType +
-                    ' inspection allows maximum ' +
-                    maxOffset +
-                    ' days only.';
-
-                errorBox.style.display = 'block';
-
-                previewBox.style.display = 'none';
-
-                return;
-            }
-
-            // Due date
-            var dueDate = new Date(startDate);
-
-            dueDate.setDate(
-                dueDate.getDate() + (offset - 1)
-            );
-
-            // Format
-            var options = {
-                weekday: 'long',
-                day: '2-digit',
-                month: 'long',
-                year: 'numeric'
-            };
-
-            document.getElementById('previewStartDate').innerText =
-                startDate.toLocaleDateString('en-GB', options);
-
-            document.getElementById('previewDueDate').innerText =
-                dueDate.toLocaleDateString('en-GB', options);
-
-            previewBox.style.display = 'block';
-
-            var previewMessage = '';
-
-            // DAILY
-            if (inspectionType === 'DAILY') {
-
-                previewMessage =
-                    '* This Daily inspection will automatically start on '
-                    + startDate.toLocaleDateString('en-GB', options)
-                    + ' and must be completed by '
-                    + dueDate.toLocaleDateString('en-GB', options)
-                    + ' end of the day.';
-            }
-
-            // WEEKLY
-            else if (inspectionType === 'WEEKLY') {
-
-                previewMessage =
-                    '* This Weekly inspection will automatically start on '
-                    + startDate.toLocaleDateString('en-GB', options)
-                    + ' and must be completed by '
-                    + dueDate.toLocaleDateString('en-GB', options)
-                    + ' within the same week.';
-            }
-
-            // MONTHLY
-            else if (inspectionType === 'MONTHLY') {
-
-                previewMessage =
-                    '* This Monthly inspection will automatically start on '
-                    + startDate.toLocaleDateString('en-GB', options)
-                    + ' and must be completed by '
-                    + dueDate.toLocaleDateString('en-GB', options)
-                    + ' within the same month.';
-            }
-
-            // QUARTERLY
-            else if (inspectionType === 'QUARTERLY') {
-
-                previewMessage =
-                    '* This Quarterly inspection will automatically start on '
-                    + startDate.toLocaleDateString('en-GB', options)
-                    + ' and must be completed by '
-                    + dueDate.toLocaleDateString('en-GB', options)
-                    + ' within the same quarter.';
-            }
-
-            // ANNUAL
-            else if (inspectionType === 'ANNUAL') {
-
-                previewMessage =
-                    '* This Annual inspection will automatically start on '
-                    + startDate.toLocaleDateString('en-GB', options)
-                    + ' and must be completed by '
-                    + dueDate.toLocaleDateString('en-GB', options)
-                    + ' within the same year.';
-            }
-
-            document.getElementById('inspectionPreviewNote').innerText =
-                previewMessage;
-
-        })
-
-        .catch(error => {
-
-            console.log('Preview error:', error);
-
-            previewBox.style.display = 'none';
-
-        });
-    }
-
-});
-
-// ─── Generic helpers ──────────────────────────────────────────
-function selectAll(cls, countFn) {
-    document.querySelectorAll('.' + cls).forEach(function (cb) {
-        cb.checked = true;
-        // Trigger change event
-        cb.dispatchEvent(new Event('change'));
-    });
-    if (countFn) {
-        countFn();
-    }
-}
-
-function deselectAll(cls, countFn) {
-    document.querySelectorAll('.' + cls).forEach(function (cb) {
-        cb.checked = false;
-        // Trigger change event
-        cb.dispatchEvent(new Event('change'));
-    });
-    if (countFn) {
-        countFn();
-    }
-}
-
-function updatePlantCount() {
-  document.getElementById('plantCount').textContent =
-    document.querySelectorAll('.plant-checkbox:checked').length;
-}
-
-function updateZoneCount() {
-  document.getElementById('zoneCount').textContent =
-    document.querySelectorAll('.zone-checkbox:checked').length;
-}
-
-function updateLocationCount() {
-  document.getElementById('locationCount').textContent =
-    document.querySelectorAll('.location-checkbox:checked').length;
-}
-
-function updateSublocationCount() {
-  document.getElementById('sublocationCount').textContent =
-    document.querySelectorAll('.sublocation-checkbox:checked').length;
-}
-
-function updateUserCount() {
-  document.getElementById('userCount').textContent =
-    document.querySelectorAll('.user-checkbox:checked').length;
-}
-
-function buildCheckboxItem(name, value, id, labelHtml, cssClass, onChangeFn) {
-  var div = document.createElement('div');
-  div.className = 'checkbox-item';
-  div.innerHTML =
-    '<input type="checkbox" name="' + name + '" value="' + value + '" ' +
-    'id="' + id + '" class="' + cssClass + '">' +
-    '<label for="' + id + '">' + labelHtml + '</label>';
-  div.querySelector('input').addEventListener('change', onChangeFn);
-  return div;
-}
-
-function buildGroupHeader(text, icon) {
-  var div = document.createElement('div');
-  div.className = 'group-header';
-  div.innerHTML = '<i class="fas fa-' + icon + ' mr-2"></i>' + text;
-  return div;
-}
-
-// ─── Load Plants ──────────────────────────────────────────────
-function loadPlants() {
-  var grid = document.getElementById('plantsGrid');
-  grid.innerHTML = '<div class="loading-text">Loading plants...</div>';
-
-  fetch('/organizations/ajax/get-all-plants/')
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      grid.innerHTML = '';
-      if (!data.length) {
-        grid.innerHTML = '<div class="loading-text">No plants available</div>';
-        return;
-      }
-      data.forEach(function (plant) {
-        var item = buildCheckboxItem(
-            'selected_plants',
-            plant.id,
-            'plant_' + plant.id,
-            '<strong>' + plant.name + '</strong>' +
-            (plant.code ? ' <small class="text-muted">(' + plant.code + ')</small>' : ''),
-            'plant-checkbox',
-            function () {
-              updatePlantCount();
-              loadZonesForPlants();
-              handleRoleOrDefaultLoadUsers();
-            }
-        );
-
-        if (selectedPlants.includes(plant.id)) {
-            item.querySelector('input').checked = true;
-        }
-        grid.appendChild(item);
-      });
-      updatePlantCount();
-      loadZonesForPlants();
-      handleRoleOrDefaultLoadUsers();
-    })
-    .catch(function () {
-      grid.innerHTML = '<div class="loading-text text-danger">Error loading plants</div>';
-    });
-}
-
-// ─── Load Zones ───────────────────────────────────────────────
-function loadZonesForPlants() {
-  var plantIds = getCheckedValues('.plant-checkbox');
-  var grid = document.getElementById('zonesGrid');
-  var bar = document.getElementById('zoneSelectBar');
-
-  // Reset downstream
-  resetGrid('locationsGrid', 'Please select zones first');
-  resetGrid('sublocationsGrid', 'Please select locations first');
-  document.getElementById('locationSelectBar').style.display = 'none';
-  document.getElementById('sublocationSelectBar').style.display = 'none';
-  updateLocationCount();
-  updateSublocationCount();
-
-  if (!plantIds.length) {
-    resetGrid('zonesGrid', 'Please select plants first');
-    bar.style.display = 'none';
-    updateZoneCount();
-    return;
-  }
-
-  grid.innerHTML = '<div class="loading-text">Loading zones...</div>';
-
-  fetch('/organizations/ajax/get-zones-by-plants/?plant_ids=' + plantIds.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      grid.innerHTML = '';
-      if (!data.length) {
-        grid.innerHTML = '<div class="loading-text">No zones in selected plants</div>';
-        bar.style.display = 'none';
-        return;
-      }
-
-      // Group by plant
-      var grouped = {};
-      data.forEach(function (z) {
-        if (!grouped[z.plant_name]) grouped[z.plant_name] = [];
-        grouped[z.plant_name].push(z);
-      });
-
-      Object.keys(grouped).forEach(function (plantName) {
-        grid.appendChild(buildGroupHeader(plantName, 'industry'));
-        grouped[plantName].forEach(function (zone) {
-            var item = buildCheckboxItem(
-                'selected_zones', zone.id, 'zone_' + zone.id,
-                '<strong>' + zone.name + '</strong>' +
-                (zone.code ? ' <small class="text-muted">(' + zone.code + ')</small>' : ''),
-                'zone-checkbox',
-                function () {
-                    updateZoneCount();
-                    loadLocationsForZones();
-                }
-            );
-
-            if (selectedZones.includes(zone.id)) {
-                item.querySelector('input').checked = true;
-            }
-
-            grid.appendChild(item);
-        });
-      });
-
-      bar.style.display = 'flex';
-      updateZoneCount();
-      loadLocationsForZones();
-    })
-    .catch(function () {
-      grid.innerHTML = '<div class="loading-text text-danger">Error loading zones</div>';
-    });
-}
-
-// ─── Load Locations ───────────────────────────────────────────
-function loadLocationsForZones() {
-  var zoneIds = getCheckedValues('.zone-checkbox');
-  var grid = document.getElementById('locationsGrid');
-  var bar = document.getElementById('locationSelectBar');
-
-  // Reset downstream
-  resetGrid('sublocationsGrid', 'Please select locations first');
-  document.getElementById('sublocationSelectBar').style.display = 'none';
-  updateSublocationCount();
-
-  if (!zoneIds.length) {
-    resetGrid('locationsGrid', 'Please select zones first');
-    bar.style.display = 'none';
-    updateLocationCount();
-    return;
-  }
-
-  grid.innerHTML = '<div class="loading-text">Loading locations...</div>';
-
-  fetch('/organizations/ajax/get-locations-by-zones/?zone_ids=' + zoneIds.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      grid.innerHTML = '';
-      if (!data.length) {
-        grid.innerHTML = '<div class="loading-text">No locations in selected zones</div>';
-        bar.style.display = 'none';
-        return;
-      }
-
-      // Group by zone
-      var grouped = {};
-      data.forEach(function (l) {
-        if (!grouped[l.zone_name]) grouped[l.zone_name] = [];
-        grouped[l.zone_name].push(l);
-      });
-
-      Object.keys(grouped).forEach(function (zoneName) {
-        grid.appendChild(buildGroupHeader(zoneName, 'map-pin'));
-        grouped[zoneName].forEach(function (loc) {
-            var item = buildCheckboxItem(
-                'selected_locations', loc.id, 'loc_' + loc.id,
-                '<strong>' + loc.name + '</strong>' +
-                (loc.code ? ' <small class="text-muted">(' + loc.code + ')</small>' : ''),
-                'location-checkbox',
-                function () {
-                    updateLocationCount();
-                    loadSublocationsForLocations();
-                }
-            );
-
-            if (selectedLocations.includes(loc.id)) {
-                item.querySelector('input').checked = true;
-            }
-
-            grid.appendChild(item);
-        });
-      });
-
-      bar.style.display = 'flex';
-      updateLocationCount();
-      loadSublocationsForLocations();
-    })
-    .catch(function () {
-      grid.innerHTML = '<div class="loading-text text-danger">Error loading locations</div>';
-    });
-}
-
-// ─── Load Sublocations ────────────────────────────────────────
-function loadSublocationsForLocations() {
-  var locationIds = getCheckedValues('.location-checkbox');
-  var grid = document.getElementById('sublocationsGrid');
-  var bar = document.getElementById('sublocationSelectBar');
-
-  if (!locationIds.length) {
-    resetGrid('sublocationsGrid', 'Please select locations first');
-    bar.style.display = 'none';
-    updateSublocationCount();
-    return;
-  }
-
-  grid.innerHTML = '<div class="loading-text">Loading sub-locations...</div>';
-
-  fetch('/organizations/ajax/get-sublocations-by-locations/?location_ids=' + locationIds.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      grid.innerHTML = '';
-      if (!data.length) {
-        grid.innerHTML = '<div class="loading-text">No sub-locations in selected locations</div>';
-        bar.style.display = 'none';
-        return;
-      }
-
-      // Group by location
-      var grouped = {};
-      data.forEach(function (s) {
-        if (!grouped[s.location_name]) grouped[s.location_name] = [];
-        grouped[s.location_name].push(s);
-      });
-
-      Object.keys(grouped).forEach(function (locName) {
-        grid.appendChild(buildGroupHeader(locName, 'map-marker-alt'));
-        grouped[locName].forEach(function (sub) {
-            var item = buildCheckboxItem(
-                'selected_sublocations', sub.id, 'sub_' + sub.id,
-                sub.name + (sub.code ? ' <small class="text-muted">(' + sub.code + ')</small>' : ''),
-                'sublocation-checkbox',
-                function () { updateSublocationCount(); }
-            );
-
-            if (selectedSublocations.includes(sub.id)) {
-                item.querySelector('input').checked = true;
-            }
-
-            grid.appendChild(item);
-        });
-      });
-
-      bar.style.display = 'flex';
-      updateSublocationCount();
-    })
-    .catch(function () {
-      grid.innerHTML = '<div class="loading-text text-danger">Error loading sub-locations</div>';
-    });
-}
-
-// ─── Load Users by Plants ─────────────────────────────────────
-function loadUsersForPlants() {
-  var plantIds = getCheckedValues('.plant-checkbox');
-  var grid = document.getElementById('usersGrid');
-  var bar = document.getElementById('userSelectBar');
-
-  if (!plantIds.length) {
-    resetGrid('usersGrid', 'Please select plants first');
-    bar.style.display = 'none';
-    updateUserCount();
-    return;
-  }
-
-  grid.innerHTML = '<div class="loading-text">Loading users...</div>';
-
-  fetch('/inspections/ajax/get-users-by-plants/?plant_ids=' + plantIds.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      grid.innerHTML = '';
-      if (!data.users || !data.users.length) {
-        grid.innerHTML = '<div class="loading-text">No HODs or Safety Managers in selected plants</div>';
-        bar.style.display = 'none';
-        return;
-      }
-
-      // Group by plant
-      var grouped = {};
-      data.users.forEach(function (u) {
-        if (!grouped[u.plant_name]) grouped[u.plant_name] = [];
-        grouped[u.plant_name].push(u);
-      });
-
-      Object.keys(grouped).forEach(function (plantName) {
-        grid.appendChild(buildGroupHeader(plantName, 'building'));
-        grouped[plantName].forEach(function (user) {
-            var item = buildCheckboxItem(
-                'selected_users', user.id, 'user_' + user.id,
-                '<strong>' + user.full_name + '</strong>' +
-                ' <small class="text-muted">— ' + user.role +
-                (user.department ? ' | ' + user.department : '') + '</small>',
-                'user-checkbox',
-                function () { updateUserCount(); }
-            );
-
-            if (selectedUsers.includes(user.id)) {
-                item.querySelector('input').checked = true;
-            }
-
-            grid.appendChild(item);
-        });
-      });
-
-      bar.style.display = 'flex';
-      updateUserCount();
-    })
-    .catch(function () {
-      grid.innerHTML = '<div class="loading-text text-danger">Error loading users</div>';
-    });
-}
-
-// ─── Utilities ────────────────────────────────────────────────
-function getCheckedValues(selector) {
-  var values = [];
-  document.querySelectorAll(selector + ':checked').forEach(function (cb) {
-    values.push(cb.value);
-  });
-  return values;
-}
-
-function resetGrid(gridId, message) {
-  document.getElementById(gridId).innerHTML =
-    '<div class="loading-text">' + message + '</div>';
-}
-
-function handleRoleOrDefaultLoadUsers() {
-  var selectedRoles = getSelectedRoles();
-  if (selectedRoles.length > 0) {
-    loadUsersBySelectedRoles();
-  } else {
-    loadUsersForPlants();
-  }
-}
-</script>
-
-<script>
-    const selectedPlants = {{ selected_plants|default:"[]"|safe }};
-    const selectedZones = {{ selected_zones|default:"[]"|safe }};
-    const selectedLocations = {{ selected_locations|default:"[]"|safe }};
-    const selectedSublocations = {{ selected_sublocations|default:"[]"|safe }};
-    const selectedUsers = {{ selected_users|default:"[]"|safe }};
-</script>
-<script>
-// Role -> Users preview utilities for Schedule Form
-document.addEventListener('DOMContentLoaded', function () {
-  var roleCheckboxes = document.querySelectorAll('.role-checkbox');
-  roleCheckboxes.forEach(function(checkbox) {
-    checkbox.addEventListener('change', function () {
-      loadUsersBySelectedRoles();
-    });
-  });
-});
-
-function getSelectedRoles() {
-  var roles = [];
-  document.querySelectorAll('.role-checkbox:checked').forEach(function (cb) {
-    roles.push(cb.value);
-  });
-  return roles;
-}
-
-function loadUsersBySelectedRoles() {
-  var selectedRoles = getSelectedRoles();
-  var container = document.getElementById('roleUsersListForm');
-  var grid = document.getElementById('usersGrid');
-  var bar = document.getElementById('userSelectBar');
-
-  var plantIds = getCheckedValues('.plant-checkbox');
-  if (!plantIds.length) {
-    container.innerHTML = '<div class="text-muted small">Select plants first to filter users by role.</div>';
-    resetGrid('usersGrid', 'Please select plants first');
-    if (bar) bar.style.display = 'none';
-    updateUserCount();
-    return;
-  }
-
-  if (!selectedRoles.length) {
-    container.innerHTML = '<div class="text-muted small">Select roles to load users.</div>';
-    resetGrid('usersGrid', 'Please select at least one role');
-    if (bar) bar.style.display = 'none';
-    updateUserCount();
-    return;
-  }
-
-  container.innerHTML = '<div class="text-muted small">Loading users...</div>';
-  grid.innerHTML = '<div class="loading-text">Loading users...</div>';
-
-  fetch('/inspections/ajax/get-users-by-roles/?roles=' + selectedRoles.join(',') + '&plant_ids=' + plantIds.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      var users = data.users || [];
-      renderRoleUsersForm(users);
-
-      // populate the main users grid with returned users grouped by plant
-      grid.innerHTML = '';
-      if (!users.length) {
-        grid.innerHTML = '<div class="loading-text">No users for selected roles in chosen plants</div>';
-        if (bar) bar.style.display = 'none';
-        updateUserCount();
-        return;
-      }
-
-      var grouped = {};
-      users.forEach(function (u) {
-        var key = u.plant_name || 'Other';
-        if (!grouped[key]) grouped[key] = [];
-        grouped[key].push(u);
-      });
-
-      Object.keys(grouped).forEach(function (plantName) {
-        grid.appendChild(buildGroupHeader(plantName, 'building'));
-        grouped[plantName].forEach(function (user) {
-          var item = buildCheckboxItem(
-            'selected_users', user.id, 'user_' + user.id,
-            '<strong>' + user.full_name + '</strong>' +
-            ' <small class="text-muted">— ' + user.role +
-            (user.department ? ' | ' + user.department : '') + '</small>',
-            'user-checkbox',
-            function () { updateUserCount(); }
-          );
-
-          // pre-check if present in selectedUsers
-          if (selectedUsers.includes(user.id)) {
-            item.querySelector('input').checked = true;
-          }
-
-          grid.appendChild(item);
-        });
-      });
-
-      if (bar) bar.style.display = 'flex';
-      updateUserCount();
-    })
-    .catch(function () {
-      container.innerHTML = '<div class="text-danger small">Error loading users</div>';
-      grid.innerHTML = '<div class="text-danger small">Error loading users</div>';
-      if (bar) bar.style.display = 'none';
-    });
-}
-
-function renderRoleUsersForm(users) {
-  var container = document.getElementById('roleUsersListForm');
-  container.innerHTML = '';
-
-  if (!users || !users.length) {
-    container.innerHTML = '<div class="text-muted small">No users for selected roles.</div>';
-    return;
-  }
-
-  users.forEach(function (u) {
-    var badge = document.createElement('button');
-    badge.type = 'button';
-    badge.className = 'btn btn-sm btn-outline-secondary mr-1 mb-1 role-user-badge';
-    badge.innerHTML = '<strong>' + escapeHtml(u.full_name) + '</strong>' +
-                      ' <small class="text-muted">— ' + escapeHtml(u.role) + '</small>';
-    badge.dataset.userId = u.id;
-
-    badge.addEventListener('click', function () {
-      toggleUserSelectionFromBadge(u.id, badge);
-    });
-
-    container.appendChild(badge);
-  });
-}
-
-function toggleUserSelectionFromBadge(userId, badgeEl) {
-  var checkbox = document.getElementById('user_' + userId);
-  var generatedId = 'user_hidden_' + userId;
-
-  if (checkbox) {
-    checkbox.checked = !checkbox.checked;
-    // Visual feedback
-    if (checkbox.checked) {
-      badgeEl.classList.remove('btn-outline-secondary');
-      badgeEl.classList.add('btn-primary');
-    } else {
-      badgeEl.classList.remove('btn-primary');
-      badgeEl.classList.add('btn-outline-secondary');
-    }
-    // ensure counts update
-    updateUserCount();
-    // scroll into view
-    checkbox.scrollIntoView({behavior: 'smooth', block: 'center'});
-    return;
-  }
-
-  // If checkbox not present (user not in usersGrid), toggle a hidden input so it is submitted
-  var existing = document.getElementById(generatedId);
-  if (existing) {
-    existing.parentNode.removeChild(existing);
-    badgeEl.classList.remove('btn-primary');
-    badgeEl.classList.add('btn-outline-secondary');
-  } else {
-    var hidden = document.createElement('input');
-    hidden.type = 'hidden';
-    hidden.name = 'selected_users';
-    hidden.id = generatedId;
-    hidden.value = userId;
-    hidden.className = 'user-checkbox';
-    document.getElementById('generatedHiddenUsers').appendChild(hidden);
-    badgeEl.classList.remove('btn-outline-secondary');
-    badgeEl.classList.add('btn-primary');
-  }
-
-  updateUserCount();
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+})();
 </script>
 {% endblock %}

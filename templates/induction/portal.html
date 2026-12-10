@@ -151,16 +151,6 @@ h1{font-size:24px;line-height:1.28;font-weight:800;letter-spacing:-.022em;margin
 .warn{background:linear-gradient(135deg,#FFF8EA,#FFF3DC);color:#7A4A00;border:1px solid #F2DDB0;border-radius:16px;padding:13px 15px;margin:14px 0;font-size:14px;text-align:start}
 .m{margin:14px 16px}
 
-.vsel{display:block;margin:0 0 14px}
-.vsel>span{display:block;font-weight:700;font-size:12.5px;color:var(--mut);letter-spacing:.02em}
-.vsel-box{position:relative;margin-top:7px}
-.vsel-box svg{position:absolute;inset-inline-end:16px;top:50%;transform:translateY(-50%);pointer-events:none}
-.vsel-box .globe{inset-inline-start:15px;inset-inline-end:auto}
-.vsel select{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:54px;border:1.5px solid var(--line);border-radius:16px;background:#F8FAFD;color:var(--ink);
-  font:inherit;font-size:16px;font-weight:600;padding:0 44px;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s;text-overflow:ellipsis}
-.vsel select:hover{border-color:#9ED9DE;background:#fff}
-.vsel select:focus{outline:0;background:#fff;border-color:var(--teal);box-shadow:0 0 0 4px rgba(25,198,209,.16)}
-
 .vwrap{position:relative;aspect-ratio:16/9;border-radius:20px;background:linear-gradient(135deg,#091a35,#143866);box-shadow:0 20px 34px -18px rgba(9,26,53,.8)}
 .vph{display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:16px;color:#B9CCE3;font-size:14px;font-weight:600}
 .vwrap.mini-on .vph{display:flex}
@@ -241,6 +231,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .hero-sub{margin:0;color:#BCCEE4;font-size:15px}
 .hero-chip{display:inline-flex;align-items:center;gap:8px;margin-top:20px;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.24);font-size:13px;font-weight:600;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .hero-chip i{width:8px;height:8px;border-radius:50%;background:#34D17F;box-shadow:0 0 0 4px rgba(52,209,127,.25);display:inline-block}
+.hero-date{margin-top:14px;font-size:14px;font-weight:600;color:#BCCEE4;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .hero-body{padding:26px 22px 28px;text-align:center}
 .hero-body h2{margin:0 0 8px;font-size:20px;font-weight:800;letter-spacing:-.015em}
 .hero-body p{margin:0;color:var(--mut);font-size:15px}
@@ -278,6 +269,7 @@ const CFG = {
   plant: "{{ plant.name|escapejs }}",
   ready: {{ ready|yesno:"true,false" }},
   csrf: "{{ csrf_token }}",
+  // ONLY languages that have an uploaded video (built server-side)
   langs: [{% for l in languages %}{id: {{ l.id }}, code: "{{ l.code|escapejs }}", name: "{{ l.name|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}],
   url: {
     content: "{% url 'induction:portal_content' token %}",
@@ -292,7 +284,7 @@ const SETUP_ERROR = "{{ setup_error|default:''|escapejs }}";
 function googleTranslateElementInit() {
   new google.translate.TranslateElement({
     pageLanguage: 'en',
-    includedLanguages: 'en,as,bn,brx,doi,gu,hi,kn,ks,gom,mai,ml,mni-Mtei,mr,ne,or,pa,sa,sat,sd,ta,te,ur',
+    includedLanguages: 'en,as,bn,gu,hi,kn,ks,gom,mai,ml,mni-Mtei,mr,ne,or,pa,sa,sat,sd,ta,te,ur',
     autoDisplay: false
   }, 'google_translate_element');
 }
@@ -308,7 +300,7 @@ const STEP_LABELS = ['QR Verification','User Category','Personal Details','Safet
 const FKEY = {participant_name:'Full Name',participant_mobile:'Mobile Number',participant_email:'Email Address',employee_id:'Employee ID',department:'Department',
   contractor_company:'Contractor Company Name',contractor_id:'Contractor ID',visitor_company:'Company Name',visitor_purpose:'Purpose of Visit',visitor_person_to_meet:'Person to Meet'};
 const NATIVE = {
-  en:'English', as:'অসমীয়া (Assamese)', bn:'বাংলা (Bengali)', brx:'बड़ो (Bodo)', doi:'डोगरी (Dogri)', gu:'ગુજરાતી (Gujarati)',
+  en:'English', as:'অসমীয়া (Assamese)', bn:'বাংলা (Bengali)', gu:'ગુજરાતી (Gujarati)',
   hi:'हिन्दी (Hindi)', kn:'ಕನ್ನಡ (Kannada)', ks:'کٲشُر (Kashmiri)', kok:'कोंकणी (Konkani)', mai:'मैथिली (Maithili)',
   ml:'മലയാളം (Malayalam)', mni:'মণিপুরী (Manipuri)', mr:'मराठी (Marathi)', ne:'नेपाली (Nepali)', or:'ଓଡ଼ିଆ (Odia)',
   pa:'ਪੰਜਾਬੀ (Punjabi)', sa:'संस्कृतम् (Sanskrit)', sat:'ᱥᱟᱱᱛᱟᱲᱤ (Santhali)', sd:'سنڌي (Sindhi)',
@@ -316,25 +308,31 @@ const NATIVE = {
 };
 const GCODE = {kok:'gom', mni:'mni-Mtei'};
 const gcode = c => GCODE[c] || c;
-const ALLOWED = Object.keys(NATIVE);
-const dbLang = code => CFG.langs.find(l => l.code.toLowerCase() === code || l.code.toLowerCase().startsWith(code + '-'));
-const LANGS = ALLOWED.map(code => ({code, id: (dbLang(code) || {}).id || null}));
+
+/* The ONLY languages offered = languages that have an uploaded video.
+   One list drives both the Google translation and the video that plays. */
+const LANGS = CFG.langs.filter(l => NATIVE[l.code]).map(l => ({code: l.code, id: l.id}));
+if (!LANGS.length) LANGS.push({code: 'en', id: null});
 const RTL = ['sd', 'ks', 'ur'];
 
 const AUTO_KEYS = ['participant_name','participant_email','participant_mobile','department'];
 const KEY = 'ehs_induction_' + CFG.token;
-const INIT = {step:'welcome', lang:'en', vlang:null, cat:null, form:{}, auto:false, qi:0, ans:{}, videoDone:false, attemptUuid:null, result:null};
+const INIT = {step:'welcome', lang:'en', cat:null, form:{}, auto:false, qi:0, ans:{}, videoDone:false, attemptUuid:null, result:null};
 const HANDOFF = 'ehs_handoff_' + CFG.token;
 
 /* ---------- mutable state -------------------------------------------- */
 let S = Object.assign({}, INIT);
+// start in the first language that has a video if English has none
+if (!LANGS.some(l => l.code === S.lang)) S.lang = LANGS[0].code;
 try { localStorage.removeItem(KEY); } catch (e) {}
 try {
   const h = sessionStorage.getItem(HANDOFF);
   if (h) { Object.assign(S, JSON.parse(h)); sessionStorage.removeItem(HANDOFF); }
 } catch (e) {}
+if (!LANGS.some(l => l.code === S.lang)) S.lang = LANGS[0].code;
 
 let C = null;
+let exitInfo = {name: '', at: null};   // kept for the final "Welcome" page
 let errors = {};
 let banner = '';
 let confirmOpen = false;
@@ -362,13 +360,23 @@ const fmtT = x => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 };
 
+/* 30 Nov 2026 18:16 */
+const fmtStamp = d => {
+  d = d || new Date();
+  const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())} ${M[d.getMonth()]} ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const p2 = n => String(n).padStart(2, '0');
+const fmtDT = d => `${p2(d.getDate())} ${MON[d.getMonth()]} ${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+
 const CHECK = '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SHIELD = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
 const PLAY = '<svg class="pl" viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg class="pa" viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 const FS = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-const GLOBE = '<svg class="globe" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0E8A94" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
-const CHEV = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#5E6E85" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
 /* ---------- Google Translate banner scrub ---------------------------- */
 const BANNER = 'iframe.skiptranslate:not(.goog-te-menu-frame), .goog-te-banner-frame, .VIpgJd-ZVi9od-ORHb-OEVmcd';
@@ -459,8 +467,11 @@ function retranslate() {
   }, 300);
 }
 
+/* One language drives BOTH translation and the video that is fetched. */
 function setLang(code) {
-  S.lang = code; S.vlang = null; save(); noMT = false;
+  S.lang = code; noMT = false;
+  if (S.step === 'video') S.videoDone = false;   // different language = different video
+  save();
   if (code === 'en') { switchToEnglish(); return; }
   applyGoogle();
   loadContent();
@@ -474,9 +485,7 @@ const post = async (url, body) => {
 
 async function loadContent() {
   try {
-    let q = '?lang=' + encodeURIComponent(S.lang);
-    if (S.vlang) q += '&video_lang=' + encodeURIComponent(S.vlang);
-    const r = await fetch(CFG.url.content + q);
+    const r = await fetch(CFG.url.content + '?lang=' + encodeURIComponent(S.lang));
     if (!r.ok) throw new Error('content_http_' + r.status);
     const j = await r.json();
     if (!Array.isArray(j.categories)) j.categories = [];
@@ -489,12 +498,10 @@ async function loadContent() {
     C = j;
   } catch (e) {
     banner = 'Something went wrong loading the induction. Please try again.';
-    C = {categories: [], questions: [], video: null, video_languages: [], departments: []};
+    C = {categories: [], questions: [], video: null, departments: []};
   }
   render();
 }
-
-const vName = l => NATIVE[l.code] || l.name || l.code;
 
 const fieldInput = (c, f) => {
   const deps = Array.isArray(C && C.departments) ? C.departments : [];
@@ -602,17 +609,7 @@ const views = {
   video: () => {
     const v = C && C.video;
     const ok = S.videoDone || !v;
-    const vls = (C && Array.isArray(C.video_languages)) ? C.video_languages : [];
-    const cur = v ? v.language : '';
-    const curLang = vls.find(l => l.code === cur);
-    const fb = v && !S.vlang && v.language !== S.lang;
     return `<section class="card"><h1>${esc(v ? v.title : 'Safety Induction Video')}</h1>
-    ${vls.length ? `<label class="vsel notranslate" translate="no"><span>Select language</span>
-      <div class="vsel-box">${GLOBE}
-        <select id="vsel" aria-label="Select video language">
-          ${vls.map(l => `<option value="${esc(l.code)}" ${l.code === cur ? 'selected' : ''}>${esc(vName(l))}</option>`).join('')}
-        </select>${CHEV}</div></label>` : ''}
-    ${fb ? `<div class="warn">Video is not available in your page language. Showing ${esc(curLang ? vName(curLang) : cur)}. You can pick another language above.</div>` : ''}
     ${v ? `<div class="vwrap" id="vwrap">
       <div class="vph">Video is playing in the mini player. Tap the restore button on it to bring it back.</div>
       <div class="vp paused" id="vp">
@@ -664,9 +661,9 @@ const views = {
     <div class="hero-top">
       <div class="hero-logo">${SHIELD}</div>
       <div class="hero-kicker">Induction Complete</div>
-      <h1 class="hero-title">Welcome to <em class="notranslate" translate="no">Everest Industries</em></h1>
-      <p class="hero-sub">Your safety induction has been recorded successfully.</p>
+      <h1 class="hero-title">Welcome ${S.userName ? `<span class="notranslate" translate="no">${esc(S.userName)}</span> ` : ''}to <em class="notranslate" translate="no">Everest Industries</em></h1>
       <div class="hero-chip"><i></i><span class="notranslate" translate="no">${esc(CFG.plant)}</span></div>
+      <div class="hero-date notranslate" translate="no">Date: ${esc(fmtDT(S.doneAt || new Date()))}</div>
     </div>
     <div class="hero-body">
       <h2>You're cleared to proceed</h2>
@@ -844,7 +841,8 @@ async function startAttempt() {
   busy = true;
   banner = '';
   render();
-  const body = { user_category: S.cat, language: langId() };
+  // language_code lets the server store the language the user really used
+  const body = { user_category: S.cat, language: langId(), language_code: S.lang };
   const c = cat();
   if (c && Array.isArray(c.fields)) {
     c.fields.forEach(f => { body[f.name] = (S.form[f.name] || '').trim(); });
@@ -881,6 +879,7 @@ async function submitAttempt() {
     const { ok, j } = await post(CFG.url.submit, {
       attempt_uuid: S.attemptUuid,
       video_completed: S.videoDone,
+      language_code: S.lang,
       answers: S.ans
     });
     if (ok && j.ok) { S.result = j; S.step = 'submitted'; }
@@ -940,7 +939,11 @@ const actions = {
   },
   /* FIX: never re-assign S; mutate it so a `const S` build can't throw */
   exit: () => {
+    const name = (S.form.participant_name || '').trim();   // read BEFORE the reset wipes the form
+    const at = new Date();
     Object.assign(S, INIT, { lang: S.lang, step: 'exit' });
+    S.userName = name;
+    S.doneAt = at;
     errors = {};
     go('exit');
   }
@@ -954,11 +957,6 @@ $app.addEventListener('click', e => {
 });
 $app.addEventListener('change', e => {
   if (e.target.id === 'lang') setLang(e.target.value);
-  if (e.target.id === 'vsel') {
-    S.vlang = e.target.value;
-    S.videoDone = false;
-    loadContent();
-  }
 });
 $app.addEventListener('input', e => {
   if (e.target.id === 'lq') { langQ = e.target.value; document.getElementById('ll').innerHTML = langListHTML(); return; }

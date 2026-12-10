@@ -1,4 +1,4 @@
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfirmView
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views import View
 from django.views.generic import TemplateView, ListView, CreateView, UpdateView, DeleteView
@@ -7,12 +7,25 @@ from django.contrib import messages
 from django.shortcuts import redirect, get_object_or_404, render
 from django.http import JsonResponse
 from django.db.models import Q
+from django.contrib.contenttypes.models import ContentType
 from .models import User,Role,Permissions
 from .forms import UserCreationFormCustom, UserUpdateForm
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.urls import reverse
 from apps.organizations.models import *
+from django.utils import timezone
 from apps.accidents.utils import get_incidents_for_user
 from django.contrib.auth.forms import PasswordResetForm
-
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.core.mail import send_mail, EmailMultiAlternatives
+from django.conf import settings
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.contrib.admin.models import CHANGE, LogEntry
 
 class CustomLoginView(LoginView):
     """Custom Login View for EHS-360"""
@@ -376,7 +389,7 @@ class UserCreateView(LoginRequiredMixin, CanCreateUsersMixin, CreateView):
         return super().form_invalid(form)
 
     
-from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth import get_user_model, update_session_auth_hash
 
 class UserUpdateView(LoginRequiredMixin, UpdateView):
     """Update user - Only accessible by Admin"""
@@ -512,24 +525,49 @@ class UserDeleteView(LoginRequiredMixin, AdminRequiredMixin, DeleteView):
         messages.success(request, f'User {user.username} deleted successfully!')
         return super().delete(request, *args, **kwargs)
 
-
 class UserDetailView(LoginRequiredMixin, TemplateView):
-    """View user details - Only accessible by Admin"""
+    """View user details"""
     template_name = 'accounts/user_detail.html'
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user_id = self.kwargs.get('pk')
-        # Only show employee details, not superuser
-        if not(self.request.user.is_superuser or self.request.user.is_admin_user or self.request.user.can_create_users):
-            user_obj = get_object_or_404(User, pk=self.request.user.pk)
-        else:
-            user_obj = get_object_or_404(User.objects.filter(is_superuser=False),pk=user_id)
-        
-        context['user_detail'] = user_obj
-        context['cancel_url'] = (self.request.GET.get('next') or self.request.META.get('HTTP_REFERER') or '/')
-        return context
+        request_user = self.request.user
 
+        # Only admins / users who can create users may view other users
+        if not (request_user.is_superuser
+                or request_user.is_admin_user
+                or request_user.can_create_users):
+            user_obj = get_object_or_404(User, pk=request_user.pk)
+        else:
+            user_obj = get_object_or_404(
+                User.objects.filter(is_superuser=False), pk=user_id
+            )
+
+        context['user_detail'] = user_obj
+        context['cancel_url'] = (
+            self.request.GET.get('next')
+            or self.request.META.get('HTTP_REFERER')
+            or '/'
+        )
+
+        # ── Latest PASSWORD change only (not any other admin edit) ──
+        last_password_log = (
+            LogEntry.objects
+            .filter(
+                content_type=ContentType.objects.get_for_model(User),
+                object_id=str(user_obj.pk),
+                change_message='Password changed',
+            )
+            .select_related('user')
+            .order_by('-action_time')
+            .first()
+        )
+
+        context['password_changed_by'] = last_password_log.user if last_password_log else None
+        context['password_changed_at'] = last_password_log.action_time if last_password_log else None
+
+        return context
 
 class UserToggleActiveView(LoginRequiredMixin, AdminRequiredMixin, TemplateView):
     """Toggle user active status"""
@@ -1110,3 +1148,310 @@ class UserExportExcelView(LoginRequiredMixin, CanCreateUsersMixin, View):
         )
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
+class AdminOpenResetPasswordView(LoginRequiredMixin, UserPassesTestMixin, View):
+    """
+    Admin clicks 'Reset Password' on user detail page.
+    → Redirects to the forgot-password page with the target user's email pre-filled.
+    """
+
+    def test_func(self):
+        user = self.request.user
+        return user.is_authenticated and (
+            user.is_superuser or getattr(user, 'is_admin_user', False)
+        )
+
+    def handle_no_permission(self):
+        messages.error(self.request, 'You do not have permission to access this page.')
+        return redirect('dashboards:home')
+
+    def get(self, request, pk):
+        target_user = get_object_or_404(
+            User.objects.filter(is_superuser=False), pk=pk
+        )
+
+        if not target_user.email:
+            messages.error(
+                request,
+                f'User "{target_user.get_full_name()}" has no email address on record.'
+            )
+            return redirect('accounts:user_detail', pk=pk)
+
+        if not target_user.is_active:
+            messages.error(
+                request,
+                f'User "{target_user.get_full_name()}" is inactive. '
+                f'Activate the account before resetting the password.'
+            )
+            return redirect('accounts:user_detail', pk=pk)
+
+        # Redirect to forgot-password page with prefilled email + admin flag
+        url = (
+            f"{reverse('accounts:forget-password')}"
+            f"?email={target_user.email}"
+            f"&admin_reset=1"
+            f"&user_id={target_user.pk}"
+        )
+        return redirect(url)
+
+
+class ForgetPasswordView(View):
+    """
+    Handles the forgot-password page in two modes:
+
+    NORMAL USER FLOW
+      - User enters email → reset link emailed to user.
+
+    ADMIN-INITIATED FLOW
+      - Admin arrives from the "Reset Password" button on user detail page.
+      - Email is pre-filled and read-only.
+      - THE SAME reset-link email is sent to BOTH the target user AND the admin.
+      - Either party can click the link and set a new password.
+    """
+
+    template_name = 'accounts/forget_pass.html'
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+    def _build_admin_context(self, request):
+        is_admin_reset = request.GET.get('admin_reset') == '1'
+        target_user_id = request.GET.get('user_id', '')
+
+        target_user = None
+        if is_admin_reset and target_user_id:
+            target_user = User.objects.filter(pk=target_user_id).first()
+
+        admin_mode = bool(is_admin_reset and target_user)
+
+        return {
+            'is_admin_reset': admin_mode,
+            'prefill_email': target_user.email if admin_mode else '',
+            'target_user': target_user if admin_mode else None,
+        }
+
+    def _send_reset_email(self, request, user_obj, recipients, admin_name=None):
+        """
+        Send the SAME reset-link email to every address in `recipients`.
+        Works on any Django version — no reliance on PasswordResetForm.save(to_email=...).
+        """
+        if not recipients:
+            return False, 'No recipients provided.'
+
+        # Guard rails — mirror PasswordResetForm behaviour but with real errors
+        if not user_obj.has_usable_password():
+            return False, (
+                f'User "{user_obj.get_full_name() or user_obj.username}" '
+                f'has an unusable password. Set a temporary password first.'
+            )
+
+        if not user_obj.is_active:
+            return False, (
+                f'User "{user_obj.get_full_name() or user_obj.username}" is inactive.'
+            )
+
+        # Build uid, token, and reset link (same logic PasswordResetForm uses)
+        uid = urlsafe_base64_encode(force_bytes(user_obj.pk))
+        token = default_token_generator.make_token(user_obj)
+
+        reset_path = reverse(
+            'accounts:password_reset_confirm',
+            kwargs={'uidb64': uid, 'token': token},
+        )
+        protocol = 'https' if request.is_secure() else 'http'
+        domain = request.get_host()
+        reset_link = f'{protocol}://{domain}{reset_path}'
+
+        # Render subject + HTML
+        subject = render_to_string(
+            'accounts/password_reset_subject.txt',
+            {'user': user_obj},
+        ).strip()
+
+        context = {
+            'user': user_obj,
+            'protocol': protocol,
+            'domain': domain,
+            'uid': uid,
+            'token': token,
+            'reset_link': reset_link,
+            'admin_triggered': bool(admin_name),
+            'admin_name': admin_name or '',
+        }
+
+        try:
+            html_body = render_to_string('accounts/password_reset_email.html', context)
+        except Exception as e:
+            return False, f'Failed to render reset email template: {e}'
+
+        text_body = (
+            f'Hi {user_obj.get_full_name() or user_obj.username},\n\n'
+            f'You requested a password reset for your I-Care account.\n\n'
+            f'Click the link below to set a new password:\n\n'
+            f'{reset_link}\n\n'
+            f'If you did not request this, please ignore this email.\n'
+            f'Your password will remain unchanged.\n\n'
+            f'— I-Care Support Team'
+        )
+
+        # Send to every recipient in one SMTP transaction
+        try:
+            msg = EmailMultiAlternatives(
+                subject=subject,
+                body=text_body,
+                from_email=None,          # uses DEFAULT_FROM_EMAIL
+                to=recipients,            # ← user + admin in the same message
+            )
+            msg.attach_alternative(html_body, 'text/html')
+            msg.send(fail_silently=False)
+            return True, None
+        except Exception as e:
+            return False, f'{type(e).__name__}: {e}'
+
+    # ------------------------------------------------------------------
+    # HTTP handlers
+    # ------------------------------------------------------------------
+    def get(self, request):
+        ctx = self._build_admin_context(request)
+        return render(request, self.template_name, ctx)
+
+    def post(self, request):
+        email = (request.POST.get('email') or '').strip()
+        is_admin_reset = request.POST.get('admin_reset') == '1'
+        target_user_id = request.POST.get('user_id', '')
+
+        if not email:
+            messages.error(request, "Please enter a registered email address.")
+            return redirect('accounts:forget-password')
+
+        user_obj = User.objects.filter(email__iexact=email).first()
+        if not user_obj:
+            messages.error(request, "No account found with this email address.")
+            return redirect('accounts:forget-password')
+
+        if user_obj.is_superuser:
+            messages.error(
+                request,
+                "Password reset for superuser accounts is not allowed from this page."
+            )
+            return redirect('accounts:forget-password')
+
+        admin_name = None
+        recipients = [user_obj.email]
+
+        if is_admin_reset:
+            # Verify the email actually belongs to the selected user
+            if not target_user_id or str(user_obj.pk) != str(target_user_id):
+                messages.error(request, "Invalid request. Email mismatch.")
+                return redirect('accounts:forget-password')
+
+            if not user_obj.is_active:
+                messages.error(
+                    request,
+                    f'User "{user_obj.get_full_name()}" is inactive. Activate first.'
+                )
+                return redirect('accounts:user_detail', pk=user_obj.pk)
+
+            # Permission check
+            if not request.user.is_authenticated or not (
+                request.user.is_superuser or getattr(request.user, 'is_admin_user', False)
+            ):
+                messages.error(request, "You do not have permission for this action.")
+                return redirect('dashboards:home')
+
+            admin_name = request.user.get_full_name() or request.user.username
+
+            # ✅ Send the SAME reset email to admin as well
+            if request.user.email and request.user.email.lower() != user_obj.email.lower():
+                recipients.append(request.user.email)
+
+        # -----------------------------------------------------------
+        # Send identical reset email to all recipients (user + admin)
+        # -----------------------------------------------------------
+        sent, err = self._send_reset_email(
+            request, user_obj, recipients, admin_name=admin_name
+        )
+
+        if not sent:
+            messages.error(request, f'Failed to send reset email: {err}')
+            if is_admin_reset:
+                return redirect('accounts:user_detail', pk=user_obj.pk)
+            return redirect('accounts:forget-password')
+
+        # -----------------------------------------------------------
+        # Feedback
+        # -----------------------------------------------------------
+        if is_admin_reset:
+            messages.success(
+                request,
+                f'Password reset link sent to '
+                f'{user_obj.get_full_name() or user_obj.username} ({user_obj.email}) '
+                f'and to your email ({request.user.email}). '
+                f'Either of you can click it to set a new password.'
+            )
+            return redirect('accounts:user_detail', pk=user_obj.pk)
+
+        messages.success(
+            request,
+            'If an account exists with this email, a password reset link has been sent.'
+        )
+        return redirect('accounts:login')
+class CustomPasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = 'accounts/password_reset_confirm.html'
+    success_url = reverse_lazy('accounts:password_reset_complete')
+
+    def form_valid(self, form):
+        user = form.user
+        # Person logged in on this browser (e.g. admin); otherwise the user themselves
+        actor = self.request.user if self.request.user.is_authenticated else user
+
+        response = super().form_valid(form)
+
+        LogEntry.objects.create(
+            user=actor,
+            content_type=ContentType.objects.get_for_model(user),
+            object_id=str(user.pk),
+            object_repr=str(user)[:200],
+            action_flag=CHANGE,
+            change_message='Password changed',
+        )
+
+        try:
+            self._send_password_changed_email(user)
+        except Exception as e:
+            import logging
+            logging.getLogger('accounts').warning(
+                'Password-changed email failed for %s: %s', user.username, e
+            )
+        return response
+
+    def _send_password_changed_email(self, user):
+        """Send a confirmation email that the password was changed."""
+        subject = 'I-Care | Your Password Has Been Changed'
+
+        text_body = (
+            f'Hi {user.get_full_name() or user.username},\n\n'
+            f'This is to confirm that the password for your I-Care account '
+            f'({user.username}) was successfully changed on '
+            f'{timezone.now().strftime("%B %d, %Y at %H:%M")}.\n\n'
+            f'If you made this change, no further action is needed.\n\n'
+            f'If you did NOT change your password, contact your administrator '
+            f'immediately — your account may be compromised.\n\n'
+            f'— I-Care Support Team'
+        )
+
+        html_body = render_to_string(
+            'accounts/password_changed_email.html',
+            {
+                'user': user,
+                'changed_at': timezone.now(),
+            },
+        )
+
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=None,
+            to=[user.email],
+        )
+        msg.attach_alternative(html_body, 'text/html')
+        msg.send(fail_silently=False)

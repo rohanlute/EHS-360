@@ -112,9 +112,9 @@
                         <td>{{ schedule.scheduled_date|date:"d M Y" }}</td>
                         <td>
                             {{ schedule.due_date|date:"d M Y" }}
-                            {% if schedule.is_overdue %}
+                            {% comment %} {% if schedule.is_overdue %}
                             <br><span class="badge badge-danger">Overdue</span>
-                            {% endif %}
+                            {% endif %} {% endcomment %}
                         </td>
                         <td>
                             <span class="badge 
@@ -137,11 +137,16 @@
                         class="btn btn-sm btn-warning" title="Continue Inspection">
                             <i class="fas fa-edit"></i> Continue
                         </a>
-                        {% elif schedule.status == 'OVERDUE' %}
-                        <a href="{% url 'inspections:schedule_restart' schedule.pk %}" 
-                        class="btn btn-sm btn-danger" title="Restart Inspection">
-                            <i class="fas fa-redo"></i> Restart
-                        </a>
+                       {% elif schedule.status == 'OVERDUE' %}
+                        <form method="post"
+                            action="{% url 'inspections:schedule_restart' schedule.pk %}"
+                            style="display:inline;"
+                            onsubmit="return confirm('Restart this overdue inspection?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-danger">
+                                <i class="fas fa-redo"></i> Restart
+                            </button>
+                        </form>
                         {% endif %}
                         
                         <a href="{% url 'inspections:schedule_detail' schedule.pk %}" 

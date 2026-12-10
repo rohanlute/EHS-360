@@ -8,198 +8,574 @@
 {% block extra_css %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js"></script>
 <style>
-  .filter-section {
-    background: #fff;
-    border-radius: 0.75rem;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-    padding: 1.25rem;
-    margin-bottom: 1.5rem;
+  /* ============================================================
+     DESIGN TOKENS
+     ============================================================ */
+  :root {
+    --ink: #1e293b;
+    --ink-soft: #475569;
+    --ink-muted: #94a3b8;
+    --line: #e2e8f0;
+    --line-soft: #f1f5f9;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --brand: #4e73df;
+    --brand-dark: #3730a3;
+    --brand-soft: #eef2ff;
+    --success: #1cc88a;
+    --warning: #f6c23e;
+    --danger: #e74a3b;
+    --purple: #6f42c1;
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, .06);
+    --shadow: 0 4px 16px rgba(15, 23, 42, .08);
+    --shadow-lg: 0 12px 32px rgba(15, 23, 42, .12);
+    --transition: 180ms cubic-bezier(.4, 0, .2, 1);
   }
-  .active-filter-badge {
-    display: inline-flex;
-    align-items: center;
-    background: #eef2ff;
-    color: #334155;
-    border-radius: 999px;
-    padding: 0.35rem 0.75rem;
-    margin: 0.25rem 0.4rem 0.25rem 0;
-    font-size: 0.85rem;
+  body.dark-mode, body.dark, body[data-theme="dark"],
+  html[data-theme="dark"], html[data-bs-theme="dark"] {
+    --ink: #e2e8f0;
+    --ink-soft: #cbd5e1;
+    --ink-muted: #94a3b8;
+    --line: #334155;
+    --line-soft: #1e293b;
+    --surface: #1e293b;
+    --surface-soft: #0f172a;
+    --brand-soft: rgba(78, 115, 223, .15);
   }
-  .active-filter-badge i {
-    margin-left: 0.5rem;
-    cursor: pointer;
+
+  .dash-page {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
   }
 
   /* ============================================================
-     MULTI-PLANT FILTER — matches Injury Reports style
+     FILTER SECTION
      ============================================================ */
-  .plant-filter-dropdown { width: 100%; position: relative; }
+  .filter-section {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 1.5rem;
+    margin-bottom: 1.75rem;
+    position: relative;
+    z-index: 20;
+  }
+  .filter-section label.small {
+    font-size: .78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--ink-soft);
+    margin-bottom: .5rem;
+  }
+  .filter-section .form-control {
+    height: 42px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: .92rem;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+  .filter-section .form-control:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(78, 115, 223, .15);
+  }
+  .filter-section .btn-primary {
+    height: 42px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    background: var(--brand);
+    border-color: var(--brand);
+    transition: transform var(--transition), box-shadow var(--transition);
+  }
+  .filter-section .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(78, 115, 223, .3);
+  }
 
-  .plant-filter-dropdown .plant-filter-toggle {
+  .active-filter-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    border: 1px solid rgba(78, 115, 223, .2);
+    border-radius: 999px;
+    padding: .35rem .75rem;
+    margin: .25rem .4rem .25rem 0;
+    font-size: .82rem;
+    font-weight: 500;
+    transition: background var(--transition);
+  }
+  body.dark-mode .active-filter-badge,
+  body.dark .active-filter-badge { color: #c7d2fe; }
+  .active-filter-badge i {
+    margin-left: .25rem;
+    cursor: pointer;
+    opacity: .7;
+    transition: opacity var(--transition);
+  }
+  .active-filter-badge i:hover { opacity: 1; }
+
+  /* ============================================================
+     MULTI-SELECT DROPDOWNS (Unified)
+     ============================================================ */
+  .dropdown-wrapper { position: relative; width: 100%; }
+
+  .dropdown-toggle-btn {
     width: 100%;
-    height: calc(2.25rem + 2px);
+    height: 42px;
     padding: .375rem 2rem .375rem .75rem;
-    color: #495057;
-    background-color: #fff;
-    border: 1px solid #ced4da;
-    border-radius: .25rem;
-    font-size: 1rem;
-    line-height: 1.5;
-    box-shadow: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-size: .92rem;
+    text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    transition: border-color var(--transition), box-shadow var(--transition);
   }
-  .plant-filter-dropdown .plant-filter-toggle:hover,
-  .plant-filter-dropdown .plant-filter-toggle:focus {
-    color: #495057;
-    background-color: #fff;
-    border-color: #80bdff;
+  .dropdown-toggle-btn:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(78, 115, 223, .15);
     outline: 0;
-    box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .12);
   }
-  .plant-filter-dropdown .plant-filter-toggle::after {
+  .dropdown-toggle-btn::after {
     position: absolute;
     right: 12px;
     top: 50%;
-    transform: translateY(-25%);
+    transform: translateY(-50%);
+    content: "\f078";
+    font-family: "Font Awesome 5 Free";
+    font-weight: 900;
+    font-size: 10px;
+    color: var(--ink-muted);
   }
-  .plant-filter-dropdown .plant-filter-menu,
-  .plant-filter-dropdown .plant-filter-menu.show {
-    position: absolute !important;
-    top: 100% !important;
-    bottom: auto !important;
-    left: 0 !important;
-    right: auto !important;
-    transform: none !important;
-    width: 100%;
-    min-width: 260px;
-    max-height: min(350px, calc(100vh - 120px));
-    margin-top: 2px !important;
-    padding: 8px;
-    overflow: hidden;
-    background-color: #fff;
-    border: 1px solid rgba(0, 0, 0, .15);
-    border-radius: .25rem;
-    box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
+
+  .dropdown-menu-panel {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
     z-index: 1050;
+    padding: 8px;
+    flex-direction: column;
   }
-  .plant-filter-options {
-    max-height: min(275px, calc(100vh - 195px));
+  .dropdown-menu-panel.show { display: flex; }
+
+  .dropdown-options {
+    max-height: 240px;
     overflow-y: auto;
+    flex: 1;
   }
-  .plant-filter-option {
+
+  .dropdown-item-row {
     display: flex;
     align-items: center;
     gap: 9px;
     min-height: 36px;
-    padding: 7px 9px;
+    padding: 7px 10px;
     margin: 0;
-    color: #495057;
-    border-radius: .25rem;
+    color: var(--ink-soft);
+    border-radius: 6px;
     cursor: pointer;
-    font-size: .95rem;
+    font-size: .92rem;
     font-weight: 400;
+    transition: background var(--transition);
   }
-  .plant-filter-option:hover { color: #212529; background-color: #f8f9fa; }
-  .plant-filter-option input { flex: 0 0 auto; margin: 0; accent-color: #007bff; }
-  .plant-filter-option span { line-height: 1.35; }
-  .plant-filter-all-option { font-weight: 600; }
-  .plant-filter-footer {
-    padding: 8px 0 0;
-    margin-top: 6px;
-    border-top: 1px solid #dee2e6;
-  }
+  .dropdown-item-row:hover { background: var(--line-soft); color: var(--ink); }
+  .dropdown-item-row input { margin: 0; accent-color: var(--brand); }
+  .dropdown-item-all { font-weight: 600; }
 
-  /* Template checkbox dropdown — unchanged */
-  .checkbox-dropdown { position: relative; width: 100%; }
-  .checkbox-toggle {
-    width: 100%;
-    min-height: calc(1.5em + 0.75rem + 2px);
-    padding: 0.375rem 0.75rem;
-    border: 1px solid #ced4da;
-    border-radius: 0.25rem;
-    background: #fff;
-    color: #495057;
-    text-align: left;
-    font-size: 1rem;
+  .dropdown-footer {
+    padding-top: 8px;
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+    flex-shrink: 0;
   }
-  .checkbox-menu {
-    display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0; right: 0;
-    max-height: 280px;
-    overflow-y: auto;
-    padding: 0.75rem;
-    border: 1px solid #dee2e6;
-    border-radius: 0.5rem;
-    background: #fff;
-    box-shadow: 0 10px 24px rgba(0,0,0,0.12);
-    z-index: 25;
-  }
-  .checkbox-menu.show { display: block; }
-  .checkbox-item {
-    display: flex; align-items: center; gap: 0.5rem;
-    padding: 0.35rem 0; margin-bottom: 0;
-    font-size: 0.95rem; cursor: pointer;
-  }
-  .checkbox-item input { margin: 0; }
+  .dropdown-footer .btn { border-radius: var(--radius-sm); font-weight: 600; }
 
-  /* Stat cards / cards / charts — unchanged */
+  /* ============================================================
+     STAT CARDS
+     ============================================================ */
   .stat-card-v2 {
-    display: flex; align-items: center;
-    background-color: #fff; border-radius: 0.75rem;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-    padding: 1.5rem; transition: transform 0.2s ease, box-shadow 0.2s ease;
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 1.35rem 1.5rem;
+    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+    height: 100%;
   }
-  .stat-card-v2:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.07); }
+  .stat-card-v2:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+    border-color: transparent;
+  }
   .stat-card-v2 .icon-circle {
-    width: 60px; height: 60px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
-  .stat-card-v2 .icon-circle i { color: #fff; font-size: 1.75rem; }
-  .stat-card-v2 .info { margin-left: 1.25rem; }
-  .stat-card-v2 .info .title { display: block; font-size: 0.9rem; color: #6c757d; margin-bottom: 2px; line-height: 1.2; }
-  .stat-card-v2 .info .value { display: block; font-size: 2rem; font-weight: 700; color: #343a40; line-height: 1.2; }
-  .icon-circle.bg-blue { background: linear-gradient(135deg, #4e73df, #224abe); }
-  .icon-circle.bg-orange { background: linear-gradient(135deg, #f6c23e, #dda20a); }
-  .icon-circle.bg-green { background: linear-gradient(135deg, #1cc88a, #13855c); }
-  .icon-circle.bg-purple { background: linear-gradient(135deg, #6f42c1, #5a32a3); }
+  .stat-card-v2 .icon-circle i { color: #fff; font-size: 1.5rem; }
+  .stat-card-v2 .info { margin-left: 1.1rem; min-width: 0; }
+  .stat-card-v2 .info .title {
+    display: block;
+    font-size: .82rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--ink-muted);
+    margin-bottom: .2rem;
+  }
+  .stat-card-v2 .info .value {
+    display: block;
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .icon-circle.bg-blue   { background: linear-gradient(135deg, #4e73df, #3730a3); }
+  .icon-circle.bg-orange { background: linear-gradient(135deg, #f6c23e, #d97706); }
+  .icon-circle.bg-green  { background: linear-gradient(135deg, #1cc88a, #059669); }
+  .icon-circle.bg-purple { background: linear-gradient(135deg, #6f42c1, #4c1d95); }
 
-  .ehs-card { background-color: #fff; border: 1px solid #e3e6f0; border-radius: 0.35rem; box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15); }
-  .border-left-danger { border-left: 5px solid #e74a3b; }
-  .chart-panel { background: #fff; border: 1px solid #e3e6f0; border-radius: 0.75rem; box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.12); color: #343a40; overflow: hidden; }
-  .tracker-panel { border: 1px solid #e5e7eb; border-radius: 14px; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); overflow: hidden; }
-  .tracker-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e5e7eb; background: rgba(255,255,255,.92); }
-  .tracker-panel-header .tracker-filter-note { display: block; margin-top: 4px; font-size: .9rem; color: #4b5563; }
-  .tracker-panel-header h5 { margin: 6px 0 0; color: #1f2937; font-size: 1.25rem; font-weight: 700; }
-  .chart-mode-toggle { display: inline-flex; gap: 10px; flex-shrink: 0; }
-  .chart-mode-toggle .mode-btn { min-width: 120px; padding: 9px 18px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #374151; font-size: .95rem; font-weight: 700; cursor: pointer; }
-  .chart-mode-toggle .mode-btn.active { background: #4e73df; border-color: #4e73df; color: #fff; box-shadow: 0 8px 16px rgba(78, 115, 223, 0.18); }
-  .tracker-scroll { overflow-x: auto; overflow-y: hidden; padding: 18px 18px 8px; }
-  .tracker-scroll::-webkit-scrollbar { height: 10px; }
-  .tracker-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
-  .chart-wrap { min-width: 100%; height: 560px; }
+  /* ============================================================
+     ANALYTICS THEME
+     ============================================================ */
+  .dash {
+    --c-surface: var(--surface);
+    --c-soft: var(--surface-soft);
+    --c-border: var(--line);
+    --c-text: var(--ink);
+    --c-muted: var(--ink-muted);
+    --c-grid: rgba(148, 163, 184, .18);
+    --c-assigned: #4e73df;
+    --c-closed: #1cc88a;
+    --c-overdue: #e74a3b;
+    --c-na: #94a3b8;
+    --c-shadow: var(--shadow);
+  }
+
+  /* ============================================================
+     CHART CARDS
+     ============================================================ */
+  .chart-card {
+    --accent: #4e73df;
+    background: var(--c-surface);
+    color: var(--c-text);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+    transition: box-shadow var(--transition);
+  }
+  .chart-card:hover { box-shadow: var(--shadow); }
+  .chart-card[data-chart="plant"]    { --accent: #4e73df; --accent2: #3730a3; }
+  .chart-card[data-chart="category"] { --accent: #1cc88a; --accent2: #059669; }
+  .chart-card[data-chart="template"] { --accent: #6f42c1; --accent2: #4c1d95; }
+
+  .chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 1.1rem 1.25rem .75rem;
+    border-bottom: 1px solid var(--c-border);
+  }
+  .chart-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .chart-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1.05rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+  }
+  .chart-title h5 {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--c-text);
+    letter-spacing: -.01em;
+  }
+  .chart-title small { color: var(--c-muted); font-size: .8rem; }
+
+  .chart-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--c-surface);
+  }
+  .seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--c-muted);
+    padding: 6px 12px;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--transition), color var(--transition);
+  }
+  .seg-btn:hover { color: var(--c-text); background: var(--c-soft); }
+  .seg-btn.active { background: var(--accent); color: #fff; }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-sm);
+    background: var(--c-surface);
+    color: var(--c-muted);
+    cursor: pointer;
+    transition: all var(--transition);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:hover,
+  .icon-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  .chart-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 1.25rem .5rem;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--c-border);
+    background: var(--c-soft);
+    color: var(--c-text);
+    font-size: .82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+  .chip strong { font-size: .9rem; font-weight: 700; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .chip:hover { transform: translateY(-1px); border-color: var(--accent); }
+  .chip.off { opacity: .45; text-decoration: line-through; }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.static { cursor: default; }
+  .chip.static:hover { transform: none; border-color: var(--c-border); }
+
+  .chart-info-panel {
+    display: none;
+    margin: 0 1.25rem .75rem;
+    padding: .85rem 1rem;
+    border-radius: var(--radius-sm);
+    background: rgba(78, 115, 223, .06);
+    border-left: 3px solid var(--accent);
+    color: var(--c-text);
+    font-size: .88rem;
+  }
+  .chart-info-panel.show { display: block; animation: dashFade .3s ease; }
+  .chart-info-panel p { margin: 0 0 4px; }
+  .chart-info-panel p:last-child { margin: 0; }
+  .chart-info-panel i { color: var(--accent); }
+
+  .chart-body { padding: 0 1.25rem 1rem; }
+  .chart-wrap { position: relative; width: 100%; }
   .chart-wrap canvas { height: 100% !important; }
-  .tracker-status-table { width: calc(100% - 36px); margin: 18px; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; color: #343a40; }
-  .tracker-status-table th, .tracker-status-table td { padding: 14px 18px; border-bottom: 1px solid #edf2f7; text-align: center; font-size: 1rem; }
-  .tracker-status-table th { background: #f8fafc; color: #495057; font-weight: 800; }
-  .tracker-status-table td:first-child, .tracker-status-table th:first-child { text-align: left; font-weight: 800; }
-  .tracker-status-table tbody tr:last-child td { border-bottom: 0; }
-  .status-closed { color: #13855c; }
-  .status-pending { color: #dda20a; }
-  .status-progress { color: #117a8b; }
-  .status-cancelled { color: #6c757d; }
-  .status-overdue { color: #bd2130; }
-  .status-late { color: #6f42c1; }
-  .status-total { color: #343a40; font-weight: 800; }
-  .status-percent { color: #13855c; }
+  .chart-empty {
+    display: none;
+    text-align: center;
+    color: var(--c-muted);
+    padding: 48px 0;
+  }
+  .chart-hint {
+    padding: 0 1.25rem 1rem;
+    color: var(--c-muted);
+    font-size: .78rem;
+  }
+
+  .chart-detail {
+    display: none;
+    margin: 0 1.25rem 1.25rem;
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius);
+    border: 1px dashed var(--accent);
+    background: var(--c-soft);
+  }
+  .chart-detail.show { display: block; animation: dashFade .3s ease; }
+  .detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .detail-head h6 { margin: 0; font-weight: 700; color: var(--c-text); }
+  .detail-stats { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 12px; }
+  .detail-stat span { display: block; font-size: .75rem; color: var(--c-muted); text-transform: uppercase; letter-spacing: .03em; }
+  .detail-stat strong { font-size: 1.25rem; color: var(--c-text); font-variant-numeric: tabular-nums; }
+  .meter-wrap { position: relative; }
+  .meter {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--c-border);
+    display: flex;
+    overflow: hidden;
+  }
+  .meter span { height: 100%; transition: width .6s ease; }
+  .meter-tick {
+    position: absolute;
+    top: -4px;
+    width: 2px;
+    height: 18px;
+    background: var(--c-text);
+  }
+  .meter-caption { font-size: .75rem; color: var(--c-muted); margin-top: 6px; }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-accent:hover { color: #fff; filter: brightness(.92); }
+
+  @keyframes dashFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .chart-card:fullscreen { background: var(--c-surface); overflow: auto; padding-bottom: 12px; }
+  .chart-card:fullscreen .chart-wrap { height: calc(100vh - 300px) !important; }
+
+  /* ============================================================
+     OVERDUE / TABLE CARDS
+     ============================================================ */
+  .ehs-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .ehs-card .card-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 1rem 1.25rem;
+  }
+  .ehs-card .card-header h3,
+  .ehs-card .card-header h5 {
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+  }
+  .ehs-card .card-body { padding: 1.25rem; }
+  .border-left-danger { border-left: 4px solid var(--danger); }
+
+  .overdue-card {
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--danger);
+    border-radius: var(--radius);
+    background: var(--surface);
+    transition: transform var(--transition), box-shadow var(--transition);
+    height: 100%;
+  }
+  .overdue-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+
+  .dash-table { margin-bottom: 0; }
+  .dash-table thead th {
+    background: var(--surface-soft);
+    color: var(--ink-soft);
+    font-size: .75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    border-bottom: 1px solid var(--line);
+    padding: .85rem 1rem;
+    white-space: nowrap;
+  }
+  .dash-table tbody td {
+    padding: .85rem 1rem;
+    border-bottom: 1px solid var(--line-soft);
+    color: var(--ink);
+    font-size: .9rem;
+    vertical-align: middle;
+  }
+  .dash-table tbody tr { transition: background var(--transition); }
+  .dash-table tbody tr:hover { background: var(--surface-soft); }
+  .dash-table tbody tr:last-child td { border-bottom: 0; }
+
+  .badge-score {
+    display: inline-block;
+    padding: .3rem .65rem;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-score.success { background: rgba(28, 200, 138, .12); color: #059669; }
+  .badge-score.warning { background: rgba(246, 194, 62, .15); color: #b45309; }
+  .badge-score.danger  { background: rgba(231, 74, 59, .12); color: #b91c1c; }
+
+  .pagination .page-link {
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm) !important;
+    margin: 0 2px;
+    font-weight: 500;
+    transition: all var(--transition);
+  }
+  .pagination .page-link:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-dark);
+  }
+  .pagination .page-item.active .page-link {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
+
   @media (max-width: 991.98px) {
-    .tracker-panel-header { flex-direction: column; align-items: flex-start; }
-    .chart-mode-toggle { width: 100%; }
-    .chart-mode-toggle .mode-btn { flex: 1; min-width: 0; }
-    .tracker-status-table th, .tracker-status-table td { padding: 10px 12px; font-size: .9rem; }
+    .chart-card-header { padding: 1rem; }
+    .chart-tools { width: 100%; }
+  }
+  @media (max-width: 575.98px) {
+    .filter-section { padding: 1rem; }
+    .stat-card-v2 { padding: 1rem 1.1rem; }
+    .stat-card-v2 .info .value { font-size: 1.5rem; }
+    .stat-card-v2 .icon-circle { width: 46px; height: 46px; border-radius: 12px; }
+    .stat-card-v2 .icon-circle i { font-size: 1.2rem; }
   }
 </style>
 {% endblock %}
@@ -210,585 +586,1222 @@
 {% endblock %}
 
 {% block content %}
+<div class="dash-page">
+
+<!-- ============================================================
+     FILTER SECTION
+     ============================================================ -->
 <div class="filter-section">
-    <form method="GET" action="{% url 'inspections:inspection_dashboard' %}" id="filterForm">
-        <div class="row align-items-end">
+  <form method="GET" action="{% url 'inspections:inspection_dashboard' %}" id="filterForm">
+    <div class="row align-items-end">
 
-            <!-- ============================================================
-                 PLANT — multi-select checkbox dropdown (Injury Reports style)
-                 ============================================================ -->
-            <div class="col-md-3 mb-3">
-                <label class="small font-weight-bold"><i class="fas fa-industry mr-1"></i> Plant</label>
-                <div class="dropdown plant-filter-dropdown">
-                    <button class="form-control dropdown-toggle text-left plant-filter-toggle"
-                            type="button"
-                            id="plantFilterDropdown"
-                            data-toggle="dropdown"
-                            data-display="static"
-                            aria-haspopup="true"
-                            aria-expanded="false">
-                        <i class="fas fa-industry mr-1 text-muted"></i>
-                        <span id="plantFilterLabel">All Plants</span>
-                    </button>
-
-                    <div class="dropdown-menu plant-filter-menu" aria-labelledby="plantFilterDropdown">
-                        <div class="plant-filter-options">
-                            <label class="plant-filter-option plant-filter-all-option">
-                                <input type="checkbox" id="allPlantsCheckbox"
-                                       {% if not selected_plant_ids %}checked{% endif %}>
-                                <span><strong>All Plants</strong></span>
-                            </label>
-
-                            <div class="dropdown-divider my-1"></div>
-
-                            {% for plant in plants %}
-                            <label class="plant-filter-option">
-                                <input type="checkbox"
-                                       name="plants"
-                                       value="{{ plant.pk }}"
-                                       class="plant-filter-checkbox"
-                                       {% if plant.pk in selected_plant_ids %}checked{% endif %}>
-                                <span>{{ plant.name }}</span>
-                            </label>
-                            {% empty %}
-                            <div class="small text-muted px-2 py-2">No plants available.</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="plant-filter-footer">
-                            <button type="button" class="btn btn-primary btn-sm btn-block" id="donePlantSelection">
-                                Done
-                            </button>
-                        </div>
-                    </div>
-                </div>
+      {% if can_view_plant_data %}
+      <!-- Plant -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-industry mr-1"></i> Plant</label>
+        <div class="dropdown-wrapper" data-filter="plants">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-industry mr-1 text-muted"></i>
+            <span class="dropdown-label">All Plants</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Plants</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for plant in plants %}
+              <label class="dropdown-item-row" data-parent-id="" data-option-id="{{ plant.pk }}">
+                <input type="checkbox" name="plants" value="{{ plant.pk }}"
+                       class="multi-checkbox"
+                       {% if plant.pk in selected_plant_ids %}checked{% endif %}>
+                <span>{{ plant.name }}</span>
+              </label>
+              {% empty %}
+              <div class="small text-muted px-2 py-2">No plants available.</div>
+              {% endfor %}
             </div>
-
-            <!-- Zone -->
-            <div class="col-md-3 mb-3">
-                <label for="zone_filter" class="small font-weight-bold"><i class="fas fa-map-marker-alt mr-1"></i> Zone</label>
-                <select name="zone" id="zone_filter" class="form-control">
-                    <option value="">All Zones</option>
-                    {% for zone in zones %}
-                    <option value="{{ zone.id }}" {% if selected_zone == zone.id|stringformat:"s" %}selected{% endif %}>{{ zone.name }}</option>
-                    {% endfor %}
-                </select>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
             </div>
-
-            <!-- Location -->
-            <div class="col-md-3 mb-3">
-                <label for="location_filter" class="small font-weight-bold"><i class="fas fa-location-arrow mr-1"></i> Location</label>
-                <select name="location" id="location_filter" class="form-control">
-                    <option value="">All Locations</option>
-                    {% for location in locations %}
-                    <option value="{{ location.id }}" {% if selected_location == location.id|stringformat:"s" %}selected{% endif %}>{{ location.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Sub-Location -->
-            <div class="col-md-3 mb-3">
-                <label for="sublocation_filter" class="small font-weight-bold"><i class="fas fa-map-pin mr-1"></i> Sub-Location</label>
-                <select name="sublocation" id="sublocation_filter" class="form-control">
-                    <option value="">All Sub-Locations</option>
-                    {% for sublocation in sublocations %}
-                    <option value="{{ sublocation.id }}" {% if selected_sublocation == sublocation.id|stringformat:"s" %}selected{% endif %}>{{ sublocation.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Department -->
-            <div class="col-md-3 mb-3">
-                <label for="department_filter" class="small font-weight-bold"><i class="fas fa-building mr-1"></i> Department</label>
-                <select name="department" id="department_filter" class="form-control">
-                    <option value="">All Departments</option>
-                    {% for dept in all_departments %}
-                    <option value="{{ dept.id }}" {% if selected_department == dept.id|stringformat:"s" %}selected{% endif %}>{{ dept.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Template -->
-            <div class="col-md-3 mb-3">
-                <label class="small font-weight-bold d-block"><i class="fas fa-clipboard-list mr-1"></i> Template</label>
-                <div class="checkbox-dropdown">
-                    <button type="button" class="checkbox-toggle" id="templateToggle">All Templates</button>
-                    <div class="checkbox-menu" id="templateMenu">
-                        {% for template in all_templates %}
-                        <label class="checkbox-item">
-                            <input type="checkbox" name="template" value="{{ template.id }}" {% if template.id|stringformat:"s" in selected_templates %}checked{% endif %}>
-                            <span>{{ template.template_name }}</span>
-                        </label>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Month -->
-            <div class="col-md-3 mb-3">
-                <label for="month_filter" class="small font-weight-bold"><i class="fas fa-calendar mr-1"></i> Month</label>
-                <select name="month" id="month_filter" class="form-control">
-                    <option value="">All Time</option>
-                    {% for month in month_options %}
-                    <option value="{{ month.value }}" {% if selected_month == month.value %}selected{% endif %}>{{ month.label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Apply -->
-            <div class="col-md-3 mb-3">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="fas fa-filter mr-1"></i> Apply Filters
-                </button>
-            </div>
+          </div>
         </div>
+      </div>
 
-        {% if has_active_filters %}
-        <div class="row mt-2">
-            <div class="col-12">
-                <strong>Active Filters:</strong>
-                {% if selected_plant_name %}<span class="active-filter-badge">Plant: {{ selected_plant_name }}<i class="fas fa-times" onclick="removeFilter(event, 'plants')"></i></span>{% endif %}
-                {% if selected_zone_name %}<span class="active-filter-badge">Zone: {{ selected_zone_name }}<i class="fas fa-times" onclick="removeFilter(event, 'zone')"></i></span>{% endif %}
-                {% if selected_location_name %}<span class="active-filter-badge">Location: {{ selected_location_name }}<i class="fas fa-times" onclick="removeFilter(event, 'location')"></i></span>{% endif %}
-                {% if selected_sublocation_name %}<span class="active-filter-badge">Sub-Location: {{ selected_sublocation_name }}<i class="fas fa-times" onclick="removeFilter(event, 'sublocation')"></i></span>{% endif %}
-                {% if selected_department_name %}<span class="active-filter-badge">Dept: {{ selected_department_name }}<i class="fas fa-times" onclick="removeFilter(event, 'department')"></i></span>{% endif %}
-                {% if selected_template_name %}<span class="active-filter-badge">Template: {{ selected_template_name }}<i class="fas fa-times" onclick="removeFilter(event, 'template')"></i></span>{% endif %}
-                {% if selected_month_label %}<span class="active-filter-badge">Month: {{ selected_month_label }}<i class="fas fa-times" onclick="removeFilter(event, 'month')"></i></span>{% endif %}
-                <a href="{% url 'inspections:inspection_dashboard' %}" class="btn btn-sm btn-outline-danger ml-2">
-                    <i class="fas fa-times-circle"></i> Clear All
-                </a>
+      <!-- Zone -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-map-marker-alt mr-1"></i> Zone</label>
+        <div class="dropdown-wrapper" data-filter="zones">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-map-marker-alt mr-1 text-muted"></i>
+            <span class="dropdown-label">All Zones</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Zones</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for zone in zones %}
+              <label class="dropdown-item-row" data-parent-id="{{ zone.plant_id }}" data-option-id="{{ zone.id }}">
+                <input type="checkbox" name="zones" value="{{ zone.id }}"
+                       class="multi-checkbox"
+                       {% if zone.id in selected_zone_ids %}checked{% endif %}>
+                <span>{{ zone.name }}</span>
+              </label>
+              {% endfor %}
             </div>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
+            </div>
+          </div>
         </div>
+      </div>
+
+      <!-- Location -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-location-arrow mr-1"></i> Location</label>
+        <div class="dropdown-wrapper" data-filter="locations">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-location-arrow mr-1 text-muted"></i>
+            <span class="dropdown-label">All Locations</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Locations</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for location in locations %}
+              <label class="dropdown-item-row" data-parent-id="{{ location.zone_id }}" data-option-id="{{ location.id }}">
+                <input type="checkbox" name="locations" value="{{ location.id }}"
+                       class="multi-checkbox"
+                       {% if location.id in selected_location_ids %}checked{% endif %}>
+                <span>{{ location.name }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Location -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-map-pin mr-1"></i> Sub-Location</label>
+        <div class="dropdown-wrapper" data-filter="sublocations">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-map-pin mr-1 text-muted"></i>
+            <span class="dropdown-label">All Sub-Locations</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Sub-Locations</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for sublocation in sublocations %}
+              <label class="dropdown-item-row" data-parent-id="{{ sublocation.location_id }}" data-option-id="{{ sublocation.id }}">
+                <input type="checkbox" name="sublocations" value="{{ sublocation.id }}"
+                       class="multi-checkbox"
+                       {% if sublocation.id in selected_sublocation_ids %}checked{% endif %}>
+                <span>{{ sublocation.name }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Department -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-building mr-1"></i> Department</label>
+        <div class="dropdown-wrapper" data-filter="departments">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-building mr-1 text-muted"></i>
+            <span class="dropdown-label">All Departments</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Departments</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for dept in all_departments %}
+              <label class="dropdown-item-row" data-option-id="{{ dept.id }}">
+                <input type="checkbox" name="departments" value="{{ dept.id }}"
+                       class="multi-checkbox"
+                       {% if dept.id in selected_department_ids %}checked{% endif %}>
+                <span>{{ dept.name }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Template -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-clipboard-list mr-1"></i> Template</label>
+        <div class="dropdown-wrapper" data-filter="templates">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-clipboard-list mr-1 text-muted"></i>
+            <span class="dropdown-label">All Templates</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Templates</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for template in all_templates %}
+              <label class="dropdown-item-row" data-option-id="{{ template.id }}">
+                <input type="checkbox" name="templates" value="{{ template.id }}"
+                       class="multi-checkbox"
+                       {% if template.id in selected_template_ids %}checked{% endif %}>
+                <span>{{ template.template_name }}</span>
+              </label>
+              {% empty %}
+              <div class="small text-muted px-2 py-2">No templates available.</div>
+              {% endfor %}
+            </div>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Month -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block"><i class="fas fa-calendar mr-1"></i> Month</label>
+        <div class="dropdown-wrapper" data-filter="months">
+          <button class="dropdown-toggle-btn" type="button">
+            <i class="fas fa-calendar mr-1 text-muted"></i>
+            <span class="dropdown-label">All Time</span>
+          </button>
+          <div class="dropdown-menu-panel">
+            <div class="dropdown-options">
+              <label class="dropdown-item-row dropdown-item-all">
+                <input type="checkbox" class="all-checkbox"> <span>All Time</span>
+              </label>
+              <div class="dropdown-divider my-1"></div>
+              {% for month in month_options %}
+              <label class="dropdown-item-row" data-option-id="{{ month.value }}">
+                <input type="checkbox" name="months" value="{{ month.value }}" class="multi-checkbox"
+                       {% if month.value in selected_month_ids %}checked{% endif %}>
+                <span>{{ month.label }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <div class="dropdown-footer">
+              <button type="button" class="btn btn-primary btn-sm btn-block done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Apply -->
+      <div class="col-lg-3 col-md-6 mb-3">
+        <label class="small d-block d-none d-lg-block">&nbsp;</label>
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="fas fa-filter mr-1"></i> Apply Filters
+        </button>
+      </div>
+    </div>
+
+    {% if has_active_filters %}
+    <div class="row mt-2">
+      <div class="col-12">
+        <strong class="small text-uppercase text-muted mr-2">Active:</strong>
+
+        {% if can_view_plant_data %}
+          {% for p in plants %}{% if p.pk in selected_plant_ids %}
+          <span class="active-filter-badge">Plant: {{ p.name }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'plants', '{{ p.pk }}')"></i></span>
+          {% endif %}{% endfor %}
+          {% for z in zones %}{% if z.id in selected_zone_ids %}
+          <span class="active-filter-badge">Zone: {{ z.name }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'zones', '{{ z.id }}')"></i></span>
+          {% endif %}{% endfor %}
+          {% for l in locations %}{% if l.id in selected_location_ids %}
+          <span class="active-filter-badge">Location: {{ l.name }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'locations', '{{ l.id }}')"></i></span>
+          {% endif %}{% endfor %}
+          {% for s in sublocations %}{% if s.id in selected_sublocation_ids %}
+          <span class="active-filter-badge">Sub-Location: {{ s.name }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'sublocations', '{{ s.id }}')"></i></span>
+          {% endif %}{% endfor %}
         {% endif %}
-    </form>
-</div>
 
-<!-- Statistics Cards -->
-<div class="row mb-4">
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card-v2">
-            <div class="icon-circle bg-blue"><i class="fas fa-clipboard-check"></i></div>
-            <div class="info">
-                <span class="title">Total Completed</span>
-                <span class="value">{{ total_inspections }}</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card-v2">
-            <div class="icon-circle bg-orange"><i class="fas fa-folder-open"></i></div>
-            <div class="info">
-                <span class="title">Open Schedules</span>
-                <span class="value">{{ open_schedules }}</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card-v2">
-            <div class="icon-circle bg-green"><i class="fas fa-calendar-day"></i></div>
-            <div class="info">
-                <span class="title">{{ this_month_label }}</span>
-                <span class="value">{{ this_month_inspections }}</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-md-6 mb-4">
-        <div class="stat-card-v2">
-            <div class="icon-circle bg-purple"><i class="fas fa-percentage"></i></div>
-            <div class="info">
-                <span class="title">Avg. Compliance</span>
-                <span class="value">{{ average_compliance_score }}%</span>
-            </div>
-        </div>
-    </div>
-</div>
+        {% for d in all_departments %}{% if d.id in selected_department_ids %}
+        <span class="active-filter-badge">Dept: {{ d.name }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'departments', '{{ d.id }}')"></i></span>
+        {% endif %}{% endfor %}
+        {% for t in all_templates %}{% if t.id in selected_template_ids %}
+        <span class="active-filter-badge">Template: {{ t.template_name }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'templates', '{{ t.id }}')"></i></span>
+        {% endif %}{% endfor %}
+        {% for m in month_options %}{% if m.value in selected_month_ids %}
+        <span class="active-filter-badge">Month: {{ m.label }}<i class="fas fa-times" onclick="removeMultiFilter(event, 'months', '{{ m.value }}')"></i></span>
+        {% endif %}{% endfor %}
 
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="chart-panel">
-            <div class="card-body p-4">
-                {% if plant_chart_data %}
-                <div class="tracker-panel">
-                    <div class="tracker-panel-header">
-                        <div>
-                            <h5>Plant wise inspection status</h5>
-                            <span class="tracker-filter-note">
-                                Templates: {{ selected_template_display|default:"All Templates" }}
-                            </span>
-                        </div>
-                        <div class="chart-mode-toggle" aria-label="Chart display mode">
-                            <button type="button" class="mode-btn active" data-chart-mode="stacked">Stacked</button>
-                            <button type="button" class="mode-btn" data-chart-mode="grouped">Grouped</button>
-                        </div>
-                    </div>
-                    <div class="tracker-scroll">
-                        <div class="chart-wrap" id="plantChartStage">
-                            <canvas id="inspectionStatusChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="tracker-status-table">
-                            <thead>
-                                <tr>
-                                    <th>Plant</th>
-                                    <th class="status-closed">Closed</th>
-                                    <th class="status-pending">Pending</th>
-                                    <th class="status-progress">In Progress</th>
-                                    <th class="status-cancelled">Cancelled</th>
-                                    <th class="status-overdue">Overdue</th>
-                                    <th class="status-late">Close Late</th>
-                                    <th>Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for row in plant_status_rows %}
-                                <tr>
-                                    <td>{{ row.plant_name }}</td>
-                                    <td class="status-closed">{{ row.closed_count }}</td>
-                                    <td class="status-pending">{{ row.pending_count }}</td>
-                                    <td class="status-progress">{{ row.in_progress_count }}</td>
-                                    <td class="status-cancelled">{{ row.cancelled_count }}</td>
-                                    <td class="status-overdue">{{ row.overdue_count }}</td>
-                                    <td class="status-late">{{ row.late_close_count }}</td>
-                                    <td class="status-total">{{ row.total }} <span class="status-percent">({{ row.closed_percent }}%)</span></td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {% else %}
-                <div class="text-center text-muted py-5">
-                    <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
-                    No plant-wise inspection data is available for the selected filters.
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Overdue Inspections -->
-<div class="row mb-4">
-    {% if overdue_inspections %}
-    <div class="col-12">
-        <div class="ehs-card border-left-danger">
-            <div class="card-header bg-white">
-                <h5 class="mb-0 text-danger">
-                    <i class="fas fa-exclamation-circle mr-2"></i>
-                    Overdue Inspections
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    {% for schedule in overdue_inspections %}
-                    <div class="col-md-4 mb-3">
-                        <div class="card border-danger shadow-sm h-100">
-                            <div class="card-body">
-                                <h6 class="font-weight-bold text-danger">
-                                    {{ schedule.schedule_code }}
-                                </h6>
-                                <p class="mb-1 small text-muted">
-                                    Assigned to {{ schedule.assigned_to.get_full_name }}
-                                </p>
-                                <span class="badge badge-danger">
-                                    Due {{ schedule.due_date|date:"d M Y" }}
-                                </span>
-                                {% if user|has_perm:'VIEW_INSPECTION' %}
-                                <div class="mt-2">
-                                    <a href="{% url 'inspections:schedule_detail' schedule.pk %}"
-                                    class="btn btn-sm btn-outline-primary">
-                                    View Details
-                                    </a>
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
+        <a href="{% url 'inspections:inspection_dashboard' %}" class="btn btn-sm btn-outline-danger ml-2">
+          <i class="fas fa-times-circle"></i> Clear All
+        </a>
+      </div>
     </div>
     {% endif %}
+  </form>
 </div>
 
-<!-- Completed Inspections Table -->
-<div class="row">
-    <div class="col-12">
-        <div class="ehs-card">
-            <div class="card-header"><h3 class="card-title mb-0"><i class="fas fa-history mr-2"></i>Completed Inspections</h3></div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Schedule Code</th><th>Template</th><th>Plant</th>
-                                <th>Submitted By</th><th>Completed At</th><th>Score</th>
-                                {% if user|has_perm:'VIEW_INSPECTION' %}
-                                <th>Actions</th>
-                                {% endif %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for submission in page_obj.object_list %}
-                            <tr>
-                                <td><strong>{{ submission.schedule.schedule_code }}</strong></td>
-                                <td>{{ submission.schedule.template.template_name|truncatewords:5 }}</td>
-                                <td>
-                                    {% for plant in submission.schedule.plants.all %}
-                                        {{ plant.name }}{% if not forloop.last %}, {% endif %}
-                                    {% endfor %}
-                                </td>
-                                <td>{{ submission.submitted_by.get_full_name }}</td>
-                                <td>{{ submission.submitted_at|date:"d M Y" }}</td>
-                                <td>
-                                    <span class="badge badge-{% if submission.compliance_score >= 80 %}success{% elif submission.compliance_score >= 60 %}warning{% else %}danger{% endif %}">{{ submission.compliance_score }}%</span>
-                                </td>
-                                {% if user|has_perm:'VIEW_INSPECTION' %}
-                                <td><a href="{% url 'inspections:inspection_review' submission.id %}" class="btn btn-sm btn-info" title="View Details"><i class="fas fa-eye"></i></a></td>
-                                {% endif %}
-                            </tr>
-                            {% empty %}
-                            <tr><td colspan="7" class="text-center"><div class="alert alert-info mb-0"><i class="fas fa-info-circle mr-2"></i>No completed inspections found.</div></td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                {% if page_obj.has_other_pages %}
-                <nav aria-label="Page navigation" class="mt-4">
-                    <ul class="pagination justify-content-end">
-                        <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
-                            <a class="page-link" href="{% if page_obj.has_previous %}?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}{% else %}#{% endif %}">&laquo;</a>
-                        </li>
-                        {% for i in page_obj.paginator.page_range %}
-                            {% if page_obj.number == i %}
-                                <li class="page-item active" aria-current="page">
-                                    <span class="page-link">{{ i }}</span>
-                                </li>
-                            {% else %}
-                                <li class="page-item">
-                                    <a class="page-link" href="?page={{ i }}{% if querystring %}&{{ querystring }}{% endif %}">{{ i }}</a>
-                                </li>
-                            {% endif %}
-                        {% endfor %}
-                        <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
-                            <a class="page-link" href="{% if page_obj.has_next %}?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}{% else %}#{% endif %}">&raquo;</a>
-                        </li>
-                    </ul>
-                </nav>
-                {% endif %}
-            </div>
-        </div>
+<!-- ============================================================
+     STAT CARDS
+     ============================================================ -->
+<div class="row mb-4">
+  <div class="col-xl-3 col-md-6 mb-3">
+    <div class="stat-card-v2">
+      <div class="icon-circle bg-blue"><i class="fas fa-clipboard-check"></i></div>
+      <div class="info">
+        <span class="title">Total Completed</span>
+        <span class="value" data-count="{{ total_inspections }}">{{ total_inspections }}</span>
+      </div>
     </div>
+  </div>
+  <div class="col-xl-3 col-md-6 mb-3">
+    <div class="stat-card-v2">
+      <div class="icon-circle bg-orange"><i class="fas fa-folder-open"></i></div>
+      <div class="info">
+        <span class="title">Open Schedules</span>
+        <span class="value" data-count="{{ open_schedules }}">{{ open_schedules }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6 mb-3">
+    <div class="stat-card-v2">
+      <div class="icon-circle bg-green"><i class="fas fa-calendar-day"></i></div>
+      <div class="info">
+        <span class="title">{{ this_month_label }}</span>
+        <span class="value" data-count="{{ this_month_inspections }}">{{ this_month_inspections }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6 mb-3">
+    <div class="stat-card-v2">
+      <div class="icon-circle bg-purple"><i class="fas fa-percentage"></i></div>
+      <div class="info">
+        <span class="title">Avg. Compliance</span>
+        <span class="value">{{ average_compliance_score }}%</span>
+      </div>
+    </div>
+  </div>
 </div>
+
+<!-- ============================================================
+     ANALYTICS CHARTS
+     ============================================================ -->
+{% if plant_chart_data or category_chart_data or template_chart_data %}
+<div class="dash">
+  <div class="row">
+
+    <!-- PLANT -->
+    {% if can_view_plant_data %}
+    <div class="col-12">
+      <div class="chart-card" data-chart="plant" data-title="Plant wise inspection status">
+        <div class="chart-card-header">
+          <div class="chart-title">
+            <span class="chart-badge"><i class="fas fa-industry"></i></span>
+            <div>
+              <h5>Plant wise inspection status</h5>
+              <small>Assigned / Closed / Overdue schedules &middot; Templates: {{ selected_template_display|default:"All Templates" }}</small>
+            </div>
+          </div>
+          <div class="chart-tools">
+            <div class="seg" data-role="mode">
+              <button type="button" class="seg-btn active" data-mode="stacked">Stacked</button>
+              <button type="button" class="seg-btn" data-mode="grouped">Grouped</button>
+            </div>
+            <button type="button" class="icon-btn" data-action="info" title="Insights"><i class="fas fa-info-circle"></i></button>
+            <button type="button" class="icon-btn" data-action="download" title="Download PNG"><i class="fas fa-download"></i></button>
+            <button type="button" class="icon-btn" data-action="fullscreen" title="Full screen"><i class="fas fa-expand"></i></button>
+          </div>
+        </div>
+        <div class="chart-chips" data-role="chips"></div>
+        <div class="chart-info-panel"></div>
+        <div class="chart-body">
+          <div class="chart-wrap"><canvas id="plantChart"></canvas></div>
+          <div class="chart-empty"><i class="fas fa-inbox fa-2x mb-2 d-block"></i>No plant data for the selected filters.</div>
+        </div>
+        <div class="chart-hint"><i class="fas fa-hand-pointer mr-1"></i>Click a bar for details &middot; click the colored chips to show/hide a status</div>
+        <div class="chart-detail"></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- CATEGORY -->
+    <div class="col-xl-6">
+      <div class="chart-card" data-chart="category" data-title="Category wise compliance">
+        <div class="chart-card-header">
+          <div class="chart-title">
+            <span class="chart-badge"><i class="fas fa-layer-group"></i></span>
+            <div>
+              <h5>Category wise compliance</h5>
+              <small>Yes / No / N/A answers from submitted inspections</small>
+            </div>
+          </div>
+          <div class="chart-tools">
+            <button type="button" class="icon-btn" data-action="info" title="Insights"><i class="fas fa-info-circle"></i></button>
+            <button type="button" class="icon-btn" data-action="download" title="Download PNG"><i class="fas fa-download"></i></button>
+            <button type="button" class="icon-btn" data-action="fullscreen" title="Full screen"><i class="fas fa-expand"></i></button>
+          </div>
+        </div>
+        <div class="chart-chips" data-role="chips"></div>
+        <div class="chart-info-panel"></div>
+        <div class="chart-body">
+          <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+          <div class="chart-empty"><i class="fas fa-inbox fa-2x mb-2 d-block"></i>No answers for the selected filters.</div>
+        </div>
+        <div class="chart-hint"><i class="fas fa-hand-pointer mr-1"></i>Click a bar for the compliance breakdown</div>
+        <div class="chart-detail"></div>
+      </div>
+    </div>
+
+    <!-- TEMPLATE -->
+    <div class="col-xl-6">
+      <div class="chart-card" data-chart="template" data-title="Template wise compliance score">
+        <div class="chart-card-header">
+          <div class="chart-title">
+            <span class="chart-badge"><i class="fas fa-clipboard-list"></i></span>
+            <div>
+              <h5>Template wise compliance score</h5>
+              <small>Average score vs required score</small>
+            </div>
+          </div>
+          <div class="chart-tools">
+            <button type="button" class="icon-btn" data-action="info" title="Insights"><i class="fas fa-info-circle"></i></button>
+            <button type="button" class="icon-btn" data-action="download" title="Download PNG"><i class="fas fa-download"></i></button>
+            <button type="button" class="icon-btn" data-action="fullscreen" title="Full screen"><i class="fas fa-expand"></i></button>
+          </div>
+        </div>
+        <div class="chart-chips" data-role="chips"></div>
+        <div class="chart-info-panel"></div>
+        <div class="chart-body">
+          <div class="chart-wrap"><canvas id="templateChart"></canvas></div>
+          <div class="chart-empty"><i class="fas fa-inbox fa-2x mb-2 d-block"></i>No completed inspections for the selected filters.</div>
+        </div>
+        <div class="chart-hint"><i class="fas fa-hand-pointer mr-1"></i>Use the chips to filter by target &middot; click a bar for details</div>
+        <div class="chart-detail"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ chart_data|json_script:"chartData" }}
+{% else %}
+<div class="dash">
+  <div class="chart-card">
+    <div class="text-center text-muted py-5">
+      <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+      No inspection data is available for the selected filters.
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ============================================================
+     OVERDUE INSPECTIONS
+     ============================================================ -->
+{% if overdue_inspections %}
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="ehs-card border-left-danger">
+      <div class="card-header">
+        <h5 class="mb-0 text-danger">
+          <i class="fas fa-exclamation-circle mr-2"></i> Overdue Inspections
+        </h5>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          {% for schedule in overdue_inspections %}
+          <div class="col-md-4 mb-3">
+            <div class="overdue-card">
+              <div class="card-body">
+                <h6 class="font-weight-bold text-danger mb-2">{{ schedule.schedule_code }}</h6>
+                <p class="mb-1 small text-muted">
+                  Assigned to {{ schedule.assigned_to.get_full_name }}
+                </p>
+                <span class="badge badge-danger">
+                  Due {{ schedule.due_date|date:"d M Y" }}
+                </span>
+                {% if user|has_perm:'VIEW_INSPECTION' %}
+                <div class="mt-2">
+                  <a href="{% url 'inspections:schedule_detail' schedule.pk %}" class="btn btn-sm btn-outline-primary">
+                    View Details
+                  </a>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ============================================================
+     COMPLETED INSPECTIONS TABLE
+     ============================================================ -->
+<div class="row">
+  <div class="col-12">
+    <div class="ehs-card">
+      <div class="card-header">
+        <h3 class="mb-0"><i class="fas fa-history mr-2"></i>Completed Inspections</h3>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table dash-table">
+            <thead>
+              <tr>
+                <th>Schedule Code</th>
+                <th>Template</th>
+                <th>Plant</th>
+                <th>Submitted By</th>
+                <th>Completed At</th>
+                <th>Score</th>
+                {% if user|has_perm:'VIEW_INSPECTION' %}
+                <th class="text-right">Actions</th>
+                {% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for submission in page_obj.object_list %}
+              <tr>
+                <td><strong>{{ submission.schedule.schedule_code }}</strong></td>
+                <td>{{ submission.schedule.template.template_name|truncatewords:5 }}</td>
+                <td>
+                  {% for plant in submission.schedule.plants.all %}
+                    {{ plant.name }}{% if not forloop.last %}, {% endif %}
+                  {% endfor %}
+                </td>
+                <td>{{ submission.submitted_by.get_full_name }}</td>
+                <td>{{ submission.submitted_at|date:"d M Y" }}</td>
+                <td>
+                  <span class="badge-score {% if submission.compliance_score >= 80 %}success{% elif submission.compliance_score >= 60 %}warning{% else %}danger{% endif %}">
+                    {{ submission.compliance_score }}%
+                  </span>
+                </td>
+                {% if user|has_perm:'VIEW_INSPECTION' %}
+                <td class="text-right">
+                  <a href="{% url 'inspections:inspection_review' submission.id %}" class="btn btn-sm btn-outline-info" title="View Details">
+                    <i class="fas fa-eye"></i>
+                  </a>
+                </td>
+                {% endif %}
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="7" class="text-center">
+                  <div class="alert alert-info mb-0">
+                    <i class="fas fa-info-circle mr-2"></i>No completed inspections found.
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="Page navigation" class="mt-4">
+          <ul class="pagination justify-content-end mb-0">
+            <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+              <a class="page-link" href="{% if page_obj.has_previous %}?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}{% else %}#{% endif %}">&laquo;</a>
+            </li>
+            {% for i in page_obj.paginator.page_range %}
+              {% if page_obj.number == i %}
+                <li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+              {% else %}
+                <li class="page-item"><a class="page-link" href="?page={{ i }}{% if querystring %}&{{ querystring }}{% endif %}">{{ i }}</a></li>
+              {% endif %}
+            {% endfor %}
+            <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+              <a class="page-link" href="{% if page_obj.has_next %}?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}{% else %}#{% endif %}">&raquo;</a>
+            </li>
+          </ul>
+        </nav>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /.dash-page -->
 
 <script>
+/* ============================================================
+   REMOVE A SINGLE FILTER VALUE
+   ============================================================ */
+function removeMultiFilter(evt, filterName, value) {
+    evt.preventDefault();
+    var url = new URL(window.location.href);
+    var current = url.searchParams.getAll(filterName);
+    url.searchParams.delete(filterName);
+    current.forEach(function (v) {
+        if (String(v) !== String(value)) url.searchParams.append(filterName, v);
+    });
+    url.searchParams.delete('page');
+    window.location.href = url.toString();
+}
+
+/* Backwards-compatible single-value remover */
 function removeFilter(evt, filterName) {
     evt.preventDefault();
-    const url = new URL(window.location.href);
+    var url = new URL(window.location.href);
     url.searchParams.delete(filterName);
     url.searchParams.delete('page');
     window.location.href = url.toString();
 }
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function () {
 
     /* ============================================================
-       MULTI-PLANT FILTER (Injury Reports style — Bootstrap dropdown)
-       Only Done button closes the menu; the Filter button submits.
+       GENERIC MULTI-SELECT LOGIC
        ============================================================ */
-    var plantMenu = document.querySelector('.plant-filter-menu');
-    var plantCheckboxes = Array.from(document.querySelectorAll('.plant-filter-checkbox'));
-    var allPlantsCheckbox = document.getElementById('allPlantsCheckbox');
-    var plantLabel = document.getElementById('plantFilterLabel');
-    var plantDoneBtn = document.getElementById('donePlantSelection');
-    var plantToggle = document.getElementById('plantFilterDropdown');
+    var wrapperCtrls = {};
+    document.querySelectorAll('.dropdown-wrapper').forEach(function(root) {
+        var toggle = root.querySelector('.dropdown-toggle-btn');
+        var menu = root.querySelector('.dropdown-menu-panel');
+        var label = root.querySelector('.dropdown-label');
+        var allCb = root.querySelector('.all-checkbox');
+        var checkboxes = Array.from(root.querySelectorAll('.multi-checkbox'));
+        var optionEls = Array.from(root.querySelectorAll('.dropdown-item-row[data-option-id]'));
+        var doneBtn = root.querySelector('.done-btn');
+        var filterName = root.dataset.filter;
 
-    if (plantMenu) {
-        plantMenu.addEventListener('click', function (e) { e.stopPropagation(); });
-    }
+        if (!toggle || !menu) return;
 
-    function updatePlantLabel() {
-        if (!plantLabel) return;
-        var count = plantCheckboxes.filter(function (c) { return c.checked; }).length;
-        var all = allPlantsCheckbox && allPlantsCheckbox.checked;
-        var everyPlant = plantCheckboxes.length > 0 && count === plantCheckboxes.length;
+        function updateLabel() {
+            var checked = checkboxes.filter(function (c) { return c.checked; });
+            if (allCb) allCb.checked = (checked.length === 0);
 
-        if (all || count === 0 || everyPlant) {
-            plantLabel.textContent = 'All Plants';
-        } else if (count === 1) {
-            plantLabel.textContent = '1 Plant Selected';
-        } else {
-            plantLabel.textContent = count + ' Plants Selected';
-        }
-    }
-
-    function setAllPlantsMode() {
-        plantCheckboxes.forEach(function (c) { c.checked = false; });
-        if (allPlantsCheckbox) allPlantsCheckbox.checked = true;
-        updatePlantLabel();
-    }
-
-    if (allPlantsCheckbox) {
-        allPlantsCheckbox.addEventListener('change', function () {
-            if (allPlantsCheckbox.checked) {
-                setAllPlantsMode();
-            } else if (plantCheckboxes.every(function (c) { return !c.checked; })) {
-                allPlantsCheckbox.checked = true;
-            }
-            updatePlantLabel();
-        });
-    }
-
-    plantCheckboxes.forEach(function (checkbox) {
-        checkbox.addEventListener('change', function () {
-            if (checkbox.checked && allPlantsCheckbox) {
-                allPlantsCheckbox.checked = false;
-            }
-            if (plantCheckboxes.every(function (c) { return !c.checked; })) {
-                setAllPlantsMode();
+            if (checked.length === 0) {
+                label.textContent = allCb ? allCb.nextElementSibling.textContent : 'All Selected';
+            } else if (checked.length === 1) {
+                label.textContent = checked[0].nextElementSibling.textContent;
             } else {
-                updatePlantLabel();
+                label.textContent = checked.length + ' Selected';
             }
+        }
+
+        toggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            document.querySelectorAll('.dropdown-menu-panel.show').forEach(function (m) {
+                if (m !== menu) m.classList.remove('show');
+            });
+            menu.classList.toggle('show');
         });
+
+        menu.addEventListener('click', function (e) { e.stopPropagation(); });
+
+        document.addEventListener('click', function () { menu.classList.remove('show'); });
+
+        if (allCb) {
+            allCb.addEventListener('change', function () {
+                if (allCb.checked) checkboxes.forEach(function (c) { c.checked = false; });
+                updateLabel();
+                if (wrapperCtrls[filterName] && wrapperCtrls[filterName].onChange) {
+                    wrapperCtrls[filterName].onChange();
+                }
+            });
+        }
+
+        checkboxes.forEach(function (cb) {
+            cb.addEventListener('change', function () {
+                if (cb.checked && allCb) allCb.checked = false;
+                updateLabel();
+                if (wrapperCtrls[filterName] && wrapperCtrls[filterName].onChange) {
+                    wrapperCtrls[filterName].onChange();
+                }
+            });
+        });
+
+        if (doneBtn) {
+            doneBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                menu.classList.remove('show');
+            });
+        }
+
+        updateLabel();
+
+        wrapperCtrls[filterName] = {
+            root: root,
+            checkboxes: checkboxes,
+            optionEls: optionEls,
+            allCb: allCb,
+            updateLabel: updateLabel,
+            getSelectedValues: function () {
+                return checkboxes.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+            }
+        };
     });
 
-    // Done button ONLY closes the dropdown — never submits.
-    if (plantDoneBtn) {
-        plantDoneBtn.addEventListener('click', function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
-                jQuery(plantToggle).dropdown('hide');
-            } else if (plantToggle) {
-                plantToggle.click();
+    /* ============================================================
+       CLIENT-SIDE CASCADING
+       plant → zone → location → sub-location
+       ============================================================ */
+    function filterByParents(ctrlName, parentValues) {
+        var ctrl = wrapperCtrls[ctrlName];
+        if (!ctrl) return;
+        var allowAll = !parentValues || parentValues.length === 0;
+
+        ctrl.optionEls.forEach(function (el) {
+            var parentId = el.dataset.parentId;
+            var matches = allowAll || parentValues.indexOf(String(parentId)) !== -1;
+            el.style.display = matches ? '' : 'none';
+            if (!matches) {
+                var cb = el.querySelector('.multi-checkbox');
+                if (cb && cb.checked) cb.checked = false;
             }
         });
+
+        var anyChecked = ctrl.checkboxes.some(function (cb) {
+            return cb.checked && cb.closest('.dropdown-item-row').style.display !== 'none';
+        });
+        if (ctrl.allCb) ctrl.allCb.checked = !anyChecked;
+        ctrl.updateLabel();
     }
 
-    updatePlantLabel();
+    function cascadeZones() {
+        var plants = wrapperCtrls['plants'] ? wrapperCtrls['plants'].getSelectedValues() : [];
+        filterByParents('zones', plants);
+        cascadeLocations();
+    }
+    function cascadeLocations() {
+        var zones = wrapperCtrls['zones'] ? wrapperCtrls['zones'].getSelectedValues() : [];
+        filterByParents('locations', zones);
+        cascadeSublocations();
+    }
+    function cascadeSublocations() {
+        var locations = wrapperCtrls['locations'] ? wrapperCtrls['locations'].getSelectedValues() : [];
+        filterByParents('sublocations', locations);
+    }
+
+    if (wrapperCtrls['plants']) wrapperCtrls['plants'].onChange = cascadeZones;
+    if (wrapperCtrls['zones']) wrapperCtrls['zones'].onChange = cascadeLocations;
+    if (wrapperCtrls['locations']) wrapperCtrls['locations'].onChange = cascadeSublocations;
+
+    if (wrapperCtrls['plants']) cascadeZones();
 
     /* ============================================================
-       TEMPLATE CHECKBOX DROPDOWN (unchanged)
+       ANIMATED STAT-CARD COUNTERS
        ============================================================ */
-    var templateToggle = document.getElementById('templateToggle');
-    var templateMenu = document.getElementById('templateMenu');
-    var templateCheckboxes = templateMenu ? Array.from(templateMenu.querySelectorAll('input[name="template"]')) : [];
-
-    function updateTemplateLabel() {
-        if (!templateToggle || !templateCheckboxes.length) return;
-        var selected = templateCheckboxes.filter(function (c) { return c.checked; });
-        if (selected.length === 0 || selected.length === templateCheckboxes.length) {
-            templateToggle.textContent = 'All Templates';
-        } else if (selected.length === 1) {
-            templateToggle.textContent = selected[0].parentElement.querySelector('span').textContent;
-        } else {
-            templateToggle.textContent = selected.length + ' templates selected';
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+        var target = parseInt(el.dataset.count, 10);
+        if (isNaN(target) || target === 0) return;
+        var start = null, dur = 800;
+        function step(ts) {
+            if (!start) start = ts;
+            var p = Math.min((ts - start) / dur, 1);
+            el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+            if (p < 1) requestAnimationFrame(step);
         }
-    }
-
-    if (templateToggle && templateMenu) {
-        templateToggle.addEventListener('click', function () {
-            templateMenu.classList.toggle('show');
-        });
-        document.addEventListener('click', function (event) {
-            if (!templateMenu.contains(event.target) && !templateToggle.contains(event.target)) {
-                templateMenu.classList.remove('show');
-            }
-        });
-        templateCheckboxes.forEach(function (c) {
-            c.addEventListener('change', updateTemplateLabel);
-        });
-        updateTemplateLabel();
-    }
+        requestAnimationFrame(step);
+    });
 
     /* ============================================================
-       PLANT CHART (unchanged)
+       INTERACTIVE ANALYTICS (Plant / Category / Template)
        ============================================================ */
-    var statusCanvas = document.getElementById('inspectionStatusChart');
-    if (statusCanvas && typeof Chart !== 'undefined') {
-        var plantLabels = {{ plant_chart_labels|safe }};
-        var plantChartStage = document.getElementById('plantChartStage');
-        var chartModeButtons = Array.from(document.querySelectorAll('[data-chart-mode]'));
-        var chartColors = {
-            closed: '#1cc88a',
-            pending: '#f6c23e',
-            progress: '#36b9cc',
-            cancelled: '#858796',
-            overdue: '#e74a3b',
-            late: '#6f42c1'
-        };
-        var statusChart;
+    var dataEl = document.getElementById('chartData');
+    var root = document.querySelector('.dash');
+    if (!dataEl || !root || typeof Chart === 'undefined') return;
 
-        function resizePlantChart(mode) {
-            if (!plantChartStage) return;
-            var rowHeight = mode === 'grouped' ? 86 : 58;
-            plantChartStage.style.width = '100%';
-            plantChartStage.style.height = Math.max(460, plantLabels.length * rowHeight + 120) + 'px';
-        }
+    var DATA = JSON.parse(dataEl.textContent);
+    var css = getComputedStyle(root);
+    function cv(name, fallback) { return (css.getPropertyValue(name) || '').trim() || fallback; }
+    var THEME = {
+        text: cv('--c-text', '#343a40'), muted: cv('--c-muted', '#6b7280'),
+        grid: cv('--c-grid', 'rgba(148,163,184,.22)'), surface: cv('--c-surface', '#ffffff'),
+        assigned: cv('--c-assigned', '#4e73df'), closed: cv('--c-closed', '#1cc88a'),
+        overdue: cv('--c-overdue', '#e74a3b'), na: cv('--c-na', '#858796')
+    };
+    var GREY = '#9ca3af';
 
-        function setChartMode(mode) {
-            var isStacked = mode === 'stacked';
-            statusChart.options.scales.xAxes[0].stacked = isStacked;
-            statusChart.options.scales.yAxes[0].stacked = isStacked;
-            statusChart.data.datasets.forEach(function (dataset) {
-                dataset.barPercentage = isStacked ? 0.72 : 0.95;
-                dataset.categoryPercentage = isStacked ? 0.58 : 0.82;
-            });
-            chartModeButtons.forEach(function (button) {
-                button.classList.toggle('active', button.dataset.chartMode === mode);
-            });
-            resizePlantChart(mode);
-            statusChart.update();
-        }
+    function hexA(hex, a) {
+        var h = hex.replace('#', '');
+        if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+        var n = parseInt(h, 16);
+        return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+    function pct(a, b) { return b ? Math.round(a * 1000 / b) / 10 : 0; }
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function shorten(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }
 
-        resizePlantChart('stacked');
-        statusChart = new Chart(statusCanvas.getContext('2d'), {
-            type: 'horizontalBar',
-            data: {
-                labels: plantLabels,
-                datasets: [
-                    { label: 'Closed',      data: {{ plant_closed_data|safe }},        backgroundColor: chartColors.closed,    borderColor: chartColors.closed,    borderWidth: 0, barPercentage: 0.72, categoryPercentage: 0.58 },
-                    { label: 'Pending',     data: {{ plant_pending_data|safe }},       backgroundColor: chartColors.pending,   borderColor: chartColors.pending,   borderWidth: 0, barPercentage: 0.72, categoryPercentage: 0.58 },
-                    { label: 'In progress', data: {{ plant_in_progress_data|safe }},   backgroundColor: chartColors.progress,  borderColor: chartColors.progress,  borderWidth: 0, barPercentage: 0.72, categoryPercentage: 0.58 },
-                    { label: 'Cancelled',   data: {{ plant_cancelled_data|safe }},     backgroundColor: chartColors.cancelled, borderColor: chartColors.cancelled, borderWidth: 0, barPercentage: 0.72, categoryPercentage: 0.58 },
-                    { label: 'Overdue',     data: {{ plant_overdue_data|safe }},       backgroundColor: chartColors.overdue,   borderColor: chartColors.overdue,   borderWidth: 0, barPercentage: 0.72, categoryPercentage: 0.58 },
-                    { label: 'Close late',  data: {{ plant_late_close_data|safe }},    backgroundColor: chartColors.late,      borderColor: chartColors.late,      borderWidth: 0, barPercentage: 0.72, categoryPercentage: 0.58 }
-                ]
+    var CFG = {
+        plant: {
+            canvas: 'plantChart', horizontal: true, hasMode: true, chipType: 'toggle', noun: 'plant',
+            series: [
+                { key: 'assigned', label: 'Assigned', color: THEME.assigned },
+                { key: 'closed', label: 'Closed', color: THEME.closed },
+                { key: 'overdue', label: 'Overdue', color: THEME.overdue }
+            ],
+            sorters: {
+                total: function (a, b) { return b.total - a.total; },
+                overdue: function (a, b) { return b.overdue - a.overdue || b.total - a.total; },
+                closed: function (a, b) { return b.closed - a.closed || b.total - a.total; },
+                name: function (a, b) { return a.name.localeCompare(b.name); }
             },
+            height: function (n, mode) { return Math.max(360, n * (mode === 'grouped' ? 86 : 56) + 130); },
+            footer: function (r) { return 'Closed rate: ' + pct(r.closed, r.total) + '%'; },
+            csv: { head: ['Plant', 'Assigned', 'Closed', 'Overdue', 'Total'],
+                   row: function (r) { return [r.name, r.assigned, r.closed, r.overdue, r.total]; } }
+        },
+        category: {
+            canvas: 'categoryChart', horizontal: false, hasMode: false, chipType: 'toggle', noun: 'category',
+            series: [
+                { key: 'yes', label: 'Yes', color: THEME.closed },
+                { key: 'no', label: 'No (non-compliant)', color: THEME.overdue },
+                { key: 'na', label: 'N/A', color: THEME.na }
+            ],
+            sorters: {
+                no: function (a, b) { return b.no - a.no || b.total - a.total; },
+                lowpct: function (a, b) { return a.pct - b.pct; },
+                total: function (a, b) { return b.total - a.total; },
+                name: function (a, b) { return a.name.localeCompare(b.name); }
+            },
+            height: function () { return 440; },
+            footer: function (r) { return 'Compliance: ' + r.pct + '%'; },
+            csv: { head: ['Category', 'Yes', 'No', 'N/A', 'Total answers', 'Compliance %'],
+                   row: function (r) { return [r.name, r.yes, r.no, r.na, r.total, r.pct]; } }
+        },
+        template: {
+            canvas: 'templateChart', horizontal: true, hasMode: false, chipType: 'filter', noun: 'template', suffix: '%',
+            sorters: {
+                count: function (a, b) { return b.count - a.count; },
+                low: function (a, b) { return a.score - b.score; },
+                high: function (a, b) { return b.score - a.score; },
+                name: function (a, b) { return a.name.localeCompare(b.name); }
+            },
+            filterFn: function (r, f) {
+                if (f === 'meets') return r.score >= r.target;
+                if (f === 'below') return r.score < r.target;
+                return true;
+            },
+            height: function (n) { return Math.max(360, n * 90 + 130); },
+            footer: function (r) { return 'Inspections: ' + r.count; },
+            csv: { head: ['Template', 'Average score %', 'Required score %', 'Inspections'],
+                   row: function (r) { return [r.name, r.score, r.target, r.count]; } }
+        }
+    };
+
+    var STATE = {}, CARDS = {};
+    Object.keys(CFG).forEach(function (key) {
+        var card = document.querySelector('.chart-card[data-chart="' + key + '"]');
+        if (!card) return;
+        STATE[key] = { topN: 0, sort: 'total', mode: 'stacked', filter: 'all', hidden: {}, selected: null, chart: null };
+        CARDS[key] = {
+            el: card,
+            canvas: card.querySelector('canvas'),
+            wrap: card.querySelector('.chart-wrap'),
+            empty: card.querySelector('.chart-empty'),
+            chips: card.querySelector('[data-role="chips"]'),
+            info: card.querySelector('.chart-info-panel'),
+            detail: card.querySelector('.chart-detail')
+        };
+    });
+
+    var centerLabels = {
+        afterDatasetsDraw: function (chart) {
+            var ctx = chart.ctx;
+            var horizontal = chart.config.type === 'horizontalBar';
+            var suffix = chart.options.valueSuffix || '';
+            chart.data.datasets.forEach(function (d, i) {
+                var meta = chart.getDatasetMeta(i);
+                if (meta.hidden) return;
+                meta.data.forEach(function (bar, idx) {
+                    var v = d.data[idx];
+                    if (!v) return;
+                    var m = bar._model, text = v + suffix;
+                    ctx.save();
+                    ctx.font = 'bold 13px sans-serif';
+                    var tw = ctx.measureText(text).width;
+                    var length = horizontal ? Math.abs(m.x - m.base) : Math.abs(m.base - m.y);
+                    var thick = horizontal ? m.height : m.width;
+                    var fits = horizontal ? (length >= tw + 8 && thick >= 14) : (length >= 18 && thick >= tw + 4);
+                    if (fits) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.shadowColor = 'rgba(0,0,0,.3)';
+                        ctx.shadowBlur = 2;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(text, horizontal ? (m.x + m.base) / 2 : m.x, horizontal ? m.y : (m.y + m.base) / 2);
+                    }
+                    ctx.restore();
+                });
+            });
+        }
+    };
+
+    function rowsFor(key) {
+        var cfg = CFG[key], st = STATE[key];
+        var rows = DATA[key].slice();
+        if (cfg.filterFn) rows = rows.filter(function (r) { return cfg.filterFn(r, st.filter); });
+        rows.sort(cfg.sorters[st.sort]);
+        if (st.topN) rows = rows.slice(0, st.topN);
+        return rows;
+    }
+
+    function dim(color, row, st) {
+        return (st.selected && st.selected !== row.name) ? hexA(color, 0.3) : color;
+    }
+
+    function datasetsFor(key, rows, stacked) {
+        var cfg = CFG[key], st = STATE[key];
+        var common = { borderColor: THEME.surface, borderWidth: stacked ? 2 : 0, barPercentage: stacked ? 0.72 : 0.9, categoryPercentage: 0.8 };
+        if (key === 'template') {
+            return [
+                Object.assign({ label: 'Average score (green = meets target, red = below)', data: rows.map(function (r) { return r.score; }),
+                    backgroundColor: rows.map(function (r) { return dim(r.score >= r.target ? THEME.closed : THEME.overdue, r, st); }) }, common),
+                Object.assign({ label: 'Required score', data: rows.map(function (r) { return r.target; }),
+                    backgroundColor: rows.map(function (r) { return dim(GREY, r, st); }) }, common)
+            ];
+        }
+        return cfg.series.map(function (s) {
+            return Object.assign({ label: s.label, data: rows.map(function (r) { return r[s.key]; }),
+                backgroundColor: rows.map(function (r) { return dim(s.color, r, st); }) }, common);
+        });
+    }
+
+    function applyHidden(key) {
+        var st = STATE[key];
+        if (!st.chart) return;
+        st.chart.data.datasets.forEach(function (d, i) { st.chart.getDatasetMeta(i).hidden = st.hidden[i] ? true : null; });
+    }
+
+    function createChart(key, rows, stacked) {
+        var cfg = CFG[key], st = STATE[key], card = CARDS[key];
+        var valueAxis = {
+            stacked: stacked,
+            ticks: Object.assign({ beginAtZero: true, precision: 0, fontColor: THEME.muted },
+                key === 'template' ? { max: 100, min: 0, callback: function (v) { return v + '%'; } } : {}),
+            gridLines: { color: THEME.grid }
+        };
+        var labelAxis = {
+            stacked: stacked,
+            gridLines: { display: false },
+            ticks: { fontStyle: 'bold', fontColor: THEME.text, autoSkip: false, maxRotation: 40,
+                     callback: function (v) { return shorten(v, cfg.horizontal ? 30 : 14); } }
+        };
+        st.chart = new Chart(card.canvas.getContext('2d'), {
+            type: cfg.horizontal ? 'horizontalBar' : 'bar',
+            data: { labels: rows.map(function (r) { return r.name; }), datasets: datasetsFor(key, rows, stacked) },
+            plugins: [centerLabels],
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                legend: {
-                    display: true, position: 'top', align: 'start',
-                    labels: { fontColor: '#4b5563', fontSize: 14, boxWidth: 14, padding: 22 }
-                },
+                responsive: true, maintainAspectRatio: false,
+                valueSuffix: cfg.suffix || '',
+                animation: { duration: 700, easing: 'easeOutQuart' },
+                legend: { display: key === 'template', position: 'top', align: 'start',
+                          labels: { fontColor: THEME.muted, boxWidth: 12, padding: 14 } },
                 tooltips: {
-                    mode: 'nearest', intersect: true,
-                    backgroundColor: '#1f2937', titleFontColor: '#fff',
-                    bodyFontColor: '#f5f5f5', borderColor: '#e5e7eb', borderWidth: 1
+                    mode: 'index', intersect: false, backgroundColor: '#1f2937', titleFontColor: '#fff', bodyFontColor: '#f3f4f6',
+                    callbacks: {
+                        title: function (items, data) { return data.labels[items[0].index]; },
+                        label: function (item, data) {
+                            var v = cfg.horizontal ? item.xLabel : item.yLabel;
+                            return data.datasets[item.datasetIndex].label.split(' (')[0] + ': ' + v + (cfg.suffix || '');
+                        },
+                        footer: function (items) { var r = st.chart._rows[items[0].index]; return r ? cfg.footer(r) : ''; }
+                    }
                 },
-                scales: {
-                    xAxes: [{
-                        stacked: true,
-                        gridLines: { color: 'rgba(148, 163, 184, 0.22)', zeroLineColor: 'rgba(75, 85, 99, 0.28)' },
-                        ticks: { beginAtZero: true, precision: 0, fontColor: '#6b7280', fontStyle: 'bold' }
-                    }],
-                    yAxes: [{
-                        stacked: true,
-                        gridLines: { display: false },
-                        ticks: { fontColor: '#4b5563', fontStyle: 'bold', fontSize: 13 }
-                    }]
-                }
+                onHover: function (e, els) { e.target.style.cursor = els.length ? 'pointer' : 'default'; },
+                onClick: function (e, els) {
+                    if (!els.length) return;
+                    var row = st.chart._rows[els[0]._index];
+                    if (!row) return;
+                    st.selected = (st.selected === row.name) ? null : row.name;
+                    render(key);
+                },
+                scales: cfg.horizontal ? { xAxes: [valueAxis], yAxes: [labelAxis] } : { xAxes: [labelAxis], yAxes: [valueAxis] }
+            }
+        });
+        st.chart._rows = rows;
+        applyHidden(key);
+    }
+
+    function updateChart(key, rows, stacked) {
+        var st = STATE[key], chart = st.chart;
+        chart._rows = rows;
+        chart.data.labels = rows.map(function (r) { return r.name; });
+        chart.data.datasets = datasetsFor(key, rows, stacked);
+        chart.options.scales.xAxes[0].stacked = stacked;
+        chart.options.scales.yAxes[0].stacked = stacked;
+        applyHidden(key);
+        chart.resize();
+        chart.update();
+    }
+
+    function renderChips(key, rows) {
+        var cfg = CFG[key], st = STATE[key], html = '';
+        if (cfg.chipType === 'toggle') {
+            cfg.series.forEach(function (s, i) {
+                var total = rows.reduce(function (a, r) { return a + r[s.key]; }, 0);
+                html += '<button type="button" class="chip' + (st.hidden[i] ? ' off' : '') + '" data-chip="' + i + '">' +
+                        '<span class="dot" style="background:' + s.color + '"></span>' + esc(s.label.split(' (')[0]) +
+                        ' <strong>' + total + '</strong></button>';
+            });
+        } else {
+            var all = DATA[key];
+            var meets = all.filter(function (r) { return r.score >= r.target; }).length;
+            var cnt = all.reduce(function (a, r) { return a + r.count; }, 0);
+            var avg = cnt ? Math.round(all.reduce(function (a, r) { return a + r.score * r.count; }, 0) * 10 / cnt) / 10 : 0;
+            [['all', 'All', all.length], ['meets', 'Meets target', meets], ['below', 'Below target', all.length - meets]].forEach(function (f) {
+                html += '<button type="button" class="chip' + (st.filter === f[0] ? ' active' : '') + '" data-filter="' + f[0] + '">' +
+                        f[1] + ' <strong>' + f[2] + '</strong></button>';
+            });
+            html += '<span class="chip static"><i class="fas fa-chart-line"></i> Overall avg <strong>' + avg + '%</strong></span>';
+        }
+        CARDS[key].chips.innerHTML = html;
+    }
+
+    function renderInsight(key, rows) {
+        var cfg = CFG[key], lines = [];
+        if (!rows.length) {
+            lines.push('No data available for the selected filters.');
+        } else if (key === 'plant') {
+            rows.slice(0, 2).forEach(function (r) {
+                lines.push(esc(r.name) + ' plant has ' + r.overdue + ' overdue, ' + r.closed + ' closed, ' + r.assigned + ' assigned.');
+            });
+            var t = function (k) { return rows.reduce(function (a, r) { return a + r[k]; }, 0); };
+            lines.push('Across ' + rows.length + ' plant(s): ' + t('overdue') + ' overdue, ' + t('closed') + ' closed, ' + t('assigned') + ' assigned.');
+        } else if (key === 'category') {
+            rows.slice(0, 2).forEach(function (r) {
+                lines.push(esc(r.name) + ': ' + r.yes + ' Yes, ' + r.no + ' No, ' + r.na + ' N/A (' + r.pct + '% compliant).');
+            });
+            lines.push('Across ' + rows.length + ' categories: ' + rows.reduce(function (a, r) { return a + r.no; }, 0) +
+                       ' non-compliant answers out of ' + rows.reduce(function (a, r) { return a + r.total; }, 0) + '.');
+        } else {
+            rows.slice(0, 2).forEach(function (r) {
+                lines.push(esc(r.name) + ': ' + r.score + '% average from ' + r.count + ' inspection(s) (required ' + r.target + '%) - ' +
+                           (r.score >= r.target ? 'meets target.' : 'below target.'));
+            });
+            var below = rows.filter(function (r) { return r.score < r.target; }).length;
+            lines.push(below + ' of ' + rows.length + ' shown templates are below their required score.');
+        }
+        CARDS[key].info.innerHTML = lines.map(function (l) { return '<p><i class="fas fa-lightbulb mr-1"></i>' + l + '</p>'; }).join('');
+    }
+
+    function meter(parts) {
+        return '<div class="meter">' + parts.map(function (p) {
+            return '<span style="width:' + p[0] + '%;background:' + p[1] + '"></span>';
+        }).join('') + '</div>';
+    }
+    function stat(label, value) { return '<div class="detail-stat"><span>' + label + '</span><strong>' + value + '</strong></div>'; }
+
+    function renderDetail(key, rows) {
+        var st = STATE[key], box = CARDS[key].detail;
+        var row = st.selected && rows.filter(function (r) { return r.name === st.selected; })[0];
+        if (!row) { st.selected = row ? st.selected : null; box.classList.remove('show'); box.innerHTML = ''; return; }
+        var html = '<div class="detail-head"><h6><i class="fas fa-bullseye mr-1"></i>' + esc(row.name) + '</h6><div>';
+        if ((key === 'plant' || key === 'template') && row.id) {
+            html += '<button type="button" class="btn btn-sm btn-accent mr-1" data-drill="1"><i class="fas fa-filter mr-1"></i>Filter dashboard by this ' + CFG[key].noun + '</button>';
+        }
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary" data-clear="1">Clear</button></div></div>';
+
+        if (key === 'plant') {
+            html += '<div class="detail-stats">' + stat('Assigned', row.assigned) + stat('Closed', row.closed) + stat('Overdue', row.overdue) +
+                    stat('Total', row.total) + stat('Closure rate', pct(row.closed, row.total) + '%') + '</div>' +
+                    meter([[pct(row.closed, row.total), THEME.closed], [pct(row.assigned, row.total), THEME.assigned], [pct(row.overdue, row.total), THEME.overdue]]) +
+                    '<div class="meter-caption">Green = closed &middot; Blue = assigned &middot; Red = overdue</div>';
+        } else if (key === 'category') {
+            html += '<div class="detail-stats">' + stat('Yes', row.yes) + stat('No', row.no) + stat('N/A', row.na) +
+                    stat('Total answers', row.total) + stat('Compliance', row.pct + '%') + '</div>' +
+                    meter([[pct(row.yes, row.total), THEME.closed], [pct(row.no, row.total), THEME.overdue], [pct(row.na, row.total), THEME.na]]) +
+                    '<div class="meter-caption">Green = Yes &middot; Red = No &middot; Grey = N/A</div>';
+        } else {
+            var gap = Math.round((row.score - row.target) * 10) / 10;
+            html += '<div class="detail-stats">' + stat('Average score', row.score + '%') + stat('Required', row.target + '%') +
+                    stat('Gap', (gap >= 0 ? '+' : '') + gap + '%') + stat('Inspections', row.count) + '</div>' +
+                    '<div class="meter-wrap">' + meter([[row.score, row.score >= row.target ? THEME.closed : THEME.overdue]]) +
+                    '<span class="meter-tick" style="left:' + row.target + '%"></span></div>' +
+                    '<div class="meter-caption">Black marker = required score</div>';
+        }
+        box.innerHTML = html;
+        box.classList.add('show');
+    }
+
+    function render(key) {
+        var cfg = CFG[key], st = STATE[key], card = CARDS[key];
+        var rows = rowsFor(key);
+        var empty = rows.length === 0;
+        card.wrap.style.display = empty ? 'none' : '';
+        card.empty.style.display = empty ? 'block' : 'none';
+        renderChips(key, rows);
+        renderInsight(key, rows);
+        renderDetail(key, rows);
+        if (empty) return;
+        var stacked = cfg.hasMode && st.mode === 'stacked';
+        card.wrap.style.height = cfg.height(rows.length, st.mode) + 'px';
+        if (!st.chart) createChart(key, rows, stacked); else updateChart(key, rows, stacked);
+    }
+
+    function downloadBlob(blob, name) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 500);
+    }
+    function fileBase(key) { return (CARDS[key].el.dataset.title || key).toLowerCase().replace(/\s+/g, '-'); }
+
+    function exportPng(key) {
+        var st = STATE[key]; if (!st.chart) return;
+        var src = st.chart.canvas;
+        var infoEl = CARDS[key].info;
+
+        var infoLines = [];
+        var pElements = infoEl.querySelectorAll('p');
+        pElements.forEach(function(p) {
+            var text = p.textContent.trim();
+            if (text) infoLines.push(text);
+        });
+
+        var out = document.createElement('canvas');
+        var ctx = out.getContext('2d');
+
+        var scale = 2;
+        var padding = 20 * scale;
+        var infoHeight = 0;
+        var maxLineWidth = src.width;
+        var lineHeight = 22 * scale;
+
+        ctx.font = 'bold ' + (12 * scale) + 'px sans-serif';
+
+        var wrappedLines = [];
+        if (infoLines.length > 0) {
+            infoLines.forEach(function(line) {
+                var words = line.split(' ');
+                var currentLine = '';
+
+                words.forEach(function(word) {
+                    var testLine = currentLine + word + ' ';
+                    var metrics = ctx.measureText(testLine);
+                    if (metrics.width > maxLineWidth && currentLine !== '') {
+                        wrappedLines.push(currentLine.trim());
+                        currentLine = word + ' ';
+                    } else {
+                        currentLine = testLine;
+                    }
+                });
+                wrappedLines.push(currentLine.trim());
+            });
+
+            infoHeight = (wrappedLines.length * lineHeight) + (30 * scale);
+        }
+
+        out.width = src.width + (padding * 2);
+        out.height = src.height + infoHeight + (padding * 2);
+
+        ctx.fillStyle = THEME.surface;
+        ctx.fillRect(0, 0, out.width, out.height);
+
+        ctx.drawImage(src, padding, padding, src.width, src.height);
+
+        if (wrappedLines.length > 0) {
+            var startX = padding;
+            var startY = src.height + padding + (15 * scale);
+
+            ctx.beginPath();
+            ctx.moveTo(startX, startY - (10 * scale));
+            ctx.lineTo(out.width - padding, startY - (10 * scale));
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1 * scale;
+            ctx.stroke();
+
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold ' + (12 * scale) + 'px sans-serif';
+
+            wrappedLines.forEach(function(line) {
+                ctx.fillText(line, startX, startY);
+                startY += lineHeight;
+            });
+        }
+
+        out.toBlob(function (b) {
+            downloadBlob(b, fileBase(key) + '.png');
+        });
+    }
+
+    function drill(key, row) {
+        var url = new URL(window.location.href);
+        url.searchParams.delete('page');
+        if (key === 'plant') { url.searchParams.delete('plants'); url.searchParams.append('plants', row.id); }
+        if (key === 'template') { url.searchParams.delete('templates'); url.searchParams.append('templates', row.id); }
+        window.location.href = url.toString();
+    }
+
+    Object.keys(CARDS).forEach(function (key) {
+        var card = CARDS[key].el, st = STATE[key];
+
+        card.querySelectorAll('[data-mode]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                st.mode = btn.dataset.mode;
+                card.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+                render(key);
+            });
+        });
+
+        CARDS[key].chips.addEventListener('click', function (e) {
+            var chip = e.target.closest('.chip'); if (!chip) return;
+            if (chip.dataset.chip !== undefined) {
+                var i = parseInt(chip.dataset.chip, 10);
+                st.hidden[i] = !st.hidden[i];
+                applyHidden(key);
+                if (st.chart) st.chart.update();
+                renderChips(key, rowsFor(key));
+            } else if (chip.dataset.filter) {
+                st.filter = chip.dataset.filter; st.selected = null; render(key);
             }
         });
 
-        chartModeButtons.forEach(function (button) {
-            button.addEventListener('click', function () { setChartMode(button.dataset.chartMode); });
+        CARDS[key].detail.addEventListener('click', function (e) {
+            if (e.target.closest('[data-clear]')) { st.selected = null; render(key); }
+            if (e.target.closest('[data-drill]')) {
+                var row = DATA[key].filter(function (r) { return r.name === st.selected; })[0];
+                if (row) drill(key, row);
+            }
         });
-    }
+
+        var infoBtn = card.querySelector('[data-action="info"]');
+        if (infoBtn) infoBtn.addEventListener('click', function () {
+            CARDS[key].info.classList.toggle('show'); infoBtn.classList.toggle('active');
+        });
+
+        var dlBtn = card.querySelector('[data-action="download"]');
+        if (dlBtn) dlBtn.addEventListener('click', function () { exportPng(key); });
+
+        var fsBtn = card.querySelector('[data-action="fullscreen"]');
+        if (fsBtn) fsBtn.addEventListener('click', function () {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else if (card.requestFullscreen) card.requestFullscreen();
+        });
+
+        render(key);
+    });
+
+    document.addEventListener('fullscreenchange', function () {
+        Object.keys(CARDS).forEach(function (k) {
+            var icon = CARDS[k].el.querySelector('[data-action="fullscreen"] i');
+            if (icon) icon.className = 'fas ' + (document.fullscreenElement === CARDS[k].el ? 'fa-compress' : 'fa-expand');
+            if (STATE[k].chart) STATE[k].chart.resize();
+        });
+    });
 });
 </script>
 {% endblock %}

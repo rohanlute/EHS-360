@@ -59,4 +59,18 @@ urlpatterns = [
     path('role-list/',views.RolePermission.as_view(), name='role-list'),
     path('createrole/', views.RoleCreateView.as_view(), name='createrole'),
     path('updaterole/<int:role_id>', views.RoleUpdateView.as_view(), name='updaterole'),
+    path('forgot-password/', views.ForgetPasswordView.as_view(), name='forget-password'),
+    path('user/<int:pk>/open-password-reset/',views.AdminOpenResetPasswordView.as_view(),name='admin_open_password_reset'),
+    path(
+        'reset/<uidb64>/<token>/',
+        views.CustomPasswordResetConfirmView.as_view(),
+        name='password_reset_confirm'
+    ),
+    path(
+        'reset/done/',
+        auth_views.PasswordResetCompleteView.as_view(
+            template_name='accounts/password_reset_complete.html'
+        ),
+        name='password_reset_complete'
+    ),
 ]

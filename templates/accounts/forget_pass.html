@@ -32,24 +32,13 @@
       overflow-x: hidden;
     }
 
-    .bubbles {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-    }
-
+    .bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
     .bubble {
-      position: absolute;
-      border-radius: 50%;
+      position: absolute; border-radius: 50%;
       background: var(--bubble-color);
-      animation: floatUp 25s linear infinite;
-      opacity: 0;
+      animation: floatUp 25s linear infinite; opacity: 0;
     }
-
-    .bubble:nth-child(odd) {
-      background: rgba(124, 179, 66, 0.25);
-    }
+    .bubble:nth-child(odd) { background: rgba(124, 179, 66, 0.25); }
 
     @keyframes floatUp {
       0% { transform: translateY(100vh) scale(0.3); opacity: 0; }
@@ -58,107 +47,87 @@
     }
 
     .login-wrapper {
-      position: relative;
-      z-index: 1;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
+      position: relative; z-index: 1; min-height: 100vh;
+      display: flex; justify-content: center; align-items: center; padding: 20px;
     }
 
     .login-card {
       background: rgba(255, 255, 255, 0.95);
       border-radius: 25px;
       box-shadow: 0 15px 35px var(--card-shadow);
-      padding: 45px;
-      max-width: 420px;
-      width: 100%;
-      text-align: center;
+      padding: 45px; max-width: 420px; width: 100%; text-align: center;
     }
 
     .logo {
-      width: 90px;
-      height: 90px;
-      border-radius: 50%;
-      padding: 8px;
-      background: #fff;
-      border: 3px solid rgba(30,144,255,.2);
-      margin-bottom: 20px;
+      width: 90px; height: 90px; border-radius: 50%; padding: 8px;
+      background: #fff; border: 3px solid rgba(30,144,255,.2); margin-bottom: 20px;
     }
 
     .login-title {
-      font-weight: 700;
-      font-size: 26px;
+      font-weight: 700; font-size: 26px;
       background: linear-gradient(45deg, var(--primary-blue), var(--primary-green));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
 
     .login-subtitle {
-      font-size: 15px;
-      color: var(--text-secondary);
-      margin-bottom: 30px;
+      font-size: 15px; color: var(--text-secondary); margin-bottom: 30px;
     }
 
     .form-control {
-      border-radius: 12px;
-      padding: 12px 15px;
+      border-radius: 12px; padding: 12px 15px;
       border: 2px solid rgba(30,144,255,.2);
+    }
+    .form-control[readonly] {
+      background-color: #f1f5f9;
+      color: #475569;
+      cursor: not-allowed;
     }
 
     .btn-primary {
       background: linear-gradient(135deg, var(--primary-blue), var(--primary-green));
-      border: none;
-      border-radius: 12px;
-      padding: 14px;
-      font-weight: 600;
+      border: none; border-radius: 12px; padding: 14px; font-weight: 600;
     }
-
-    .btn-primary.loading {
-      color: transparent;
-      position: relative;
-    }
-
+    .btn-primary.loading { color: transparent; position: relative; }
     .btn-primary.loading::after {
-      content: "";
-      width: 20px;
-      height: 20px;
-      border: 2px solid #fff;
-      border-top-color: transparent;
-      border-radius: 50%;
-      position: absolute;
-      inset: 0;
-      margin: auto;
+      content: ""; width: 20px; height: 20px;
+      border: 2px solid #fff; border-top-color: transparent; border-radius: 50%;
+      position: absolute; inset: 0; margin: auto;
       animation: spin 1s linear infinite;
     }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    .back-login { font-size: 14px; margin-top: 15px; display: inline-block; }
 
-    .back-login {
-      font-size: 14px;
-      margin-top: 15px;
-      display: inline-block;
-    }
     footer {
-    text-align: center;
-    font-size: 13px;
-    color: var(--text-secondary);
-    margin-top: 25px;
-    font-weight: 500;
-   }
+      text-align: center; font-size: 13px;
+      color: var(--text-secondary); margin-top: 25px; font-weight: 500;
+    }
 
+    /* ── Admin banner ── */
+    .admin-banner {
+      background: #fff8e1;
+      border-left: 4px solid #f59e0b;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+    .admin-banner .banner-title {
+      font-weight: 700; font-size: 13px; color: #92400e;
+      margin-bottom: 4px;
+    }
+    .admin-banner .banner-text {
+      font-size: 12.5px; color: #78350f; line-height: 1.5; margin: 0;
+    }
   </style>
 </head>
 
 <body>
-  
+
   <div class="bubbles">
-    <div class="bubble" style="width:80px; left:10%; animation-delay:0s;"></div>
+    <div class="bubble" style="width:80px;  left:10%; animation-delay:0s;"></div>
     <div class="bubble" style="width:120px; left:30%; animation-delay:4s;"></div>
-    <div class="bubble" style="width:60px; left:60%; animation-delay:6s;"></div>
+    <div class="bubble" style="width:60px;  left:60%; animation-delay:6s;"></div>
     <div class="bubble" style="width:100px; left:80%; animation-delay:2s;"></div>
   </div>
 
@@ -167,9 +136,15 @@
 
       <img src="{% static 'images/icare.png' %}" class="logo" alt="I-Care Logo">
 
-      <div class="login-title">Forgot Password</div>
+      <div class="login-title">
+        {% if is_admin_reset %}Reset User Password{% else %}Forgot Password{% endif %}
+      </div>
       <div class="login-subtitle">
-        Enter your registered email and we’ll send you a reset link
+        {% if is_admin_reset %}
+          Send a password reset link to this user and receive a confirmation copy
+        {% else %}
+          Enter your registered email and we’ll send you a reset link
+        {% endif %}
       </div>
 
       {% if messages %}
@@ -178,8 +153,28 @@
         {% endfor %}
       {% endif %}
 
+      {% if is_admin_reset %}
+      <!-- ── Admin reset banner ── -->
+      <div class="admin-banner">
+        <div class="banner-title">
+          <i class="bi bi-shield-lock-fill"></i> Admin-initiated reset
+        </div>
+        <p class="banner-text">
+          You are resetting the password for
+          <strong>{{ target_user.get_full_name|default:target_user.username }}</strong>
+          ({{ target_user.email }}).
+          A reset link will be emailed to this user, and a confirmation copy will be sent to your email.
+        </p>
+      </div>
+      {% endif %}
+
       <form method="POST" id="forgotForm">
         {% csrf_token %}
+
+        {% if is_admin_reset %}
+          <input type="hidden" name="admin_reset" value="1">
+          <input type="hidden" name="user_id" value="{{ target_user.pk }}">
+        {% endif %}
 
         <div class="mb-3 text-start">
           <label class="form-label">Email Address</label>
@@ -188,20 +183,39 @@
               <i class="bi bi-envelope-fill"></i>
             </span>
             <input type="email" name="email" class="form-control"
-                   placeholder="Enter your registered email" required>
+                   placeholder="Enter your registered email"
+                   value="{{ prefill_email }}"
+                   {% if is_admin_reset %}readonly{% endif %}
+                   required>
           </div>
+          {% if is_admin_reset %}
+            <small class="text-muted d-block mt-2">
+              <i class="bi bi-lock-fill"></i> Email is locked to the selected user.
+            </small>
+          {% endif %}
         </div>
 
         <div class="d-grid mt-4">
           <button type="submit" class="btn btn-primary" id="resetBtn">
-            Send Reset Link
+            {% if is_admin_reset %}
+              <i class="bi bi-send-fill me-1"></i> Send Reset Link
+            {% else %}
+              Send Reset Link
+            {% endif %}
           </button>
         </div>
       </form>
 
-      <a href="{% url 'accounts:login' %}" class="back-login">
-        <i class="bi bi-arrow-left"></i> Back to Login
-      </a>
+      {% if is_admin_reset %}
+        <a href="{% url 'accounts:user_detail' target_user.pk %}" class="back-login">
+          <i class="bi bi-arrow-left"></i> Back to User Details
+        </a>
+      {% else %}
+        <a href="{% url 'accounts:login' %}" class="back-login">
+          <i class="bi bi-arrow-left"></i> Back to Login
+        </a>
+      {% endif %}
+
       <footer>
           <strong>
             &copy; <span id="currentYear"></span>
@@ -211,14 +225,13 @@
     </div>
   </div>
 
-
   <script>
     document.getElementById('currentYear').textContent = new Date().getFullYear();
 
     const form = document.getElementById('forgotForm');
     const btn = document.getElementById('resetBtn');
 
-    form.addEventListener('submit', function(e) {
+    form.addEventListener('submit', function (e) {
       if (btn.disabled) {
         e.preventDefault();
         return false;

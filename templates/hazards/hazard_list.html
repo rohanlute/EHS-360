@@ -80,6 +80,7 @@
         </div>
 
         <!-- Multi-Plant Filter -->
+        {% if can_view_plant_data %}
         <div class="col-md-3 mb-2">
           <div class="dropdown plant-filter-dropdown">
             <button class="form-control dropdown-toggle text-left plant-filter-toggle"
@@ -128,6 +129,7 @@
             </div>
           </div>
         </div>
+        {% endif %}
 
         <!-- Assigned By Filter -->
         <div class="col-md-3 mb-2">

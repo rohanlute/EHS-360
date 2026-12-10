@@ -9,76 +9,63 @@
 <li class="breadcrumb-item"><a href="{% url 'accounts:role-list' %}">Role List</a></li>
 <li class="breadcrumb-item active">Create Role</li>
 {% endblock %}
+
+{% block extra_css %}
+<style>
+  .module-card{border:1px solid #e2e8f0;border-left:3px solid #f97a2b;border-radius:12px;overflow:hidden;margin-bottom:12px}
+  .module-head{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#e3f1fd}
+  .module-head button{flex:1;border:0;background:none;text-align:left;padding:0;font-weight:600}
+  .module-head i{color:#f97a2b;margin-right:8px}
+  .module-count{background:#f97a2b;color:#fff;margin-left:8px}
+  .perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:16px 18px}
+  .perm-item{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer}
+  .perm-item:hover,.perm-item.checked{border-color:#f97a2b;background:#e3f1fd}
+  .module-card input{width:17px;height:17px;accent-color:#f97a2b}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="card shadow-sm">
   <div class="card-body">
     <form method="post" id="role_form">
       {% csrf_token %}
 
-      <!-- Role name -->
       <div class="mb-3">
-        <label class="fw-semibold">
-          Role <span class="text-danger">*</span>
-        </label>
-        <input
-          type="text"
-          class="form-control"
-          name="role_name"
-          id="role_name"
-          required
-        >
+        <label class="fw-semibold">Role <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" name="role_name" id="role_name" required>
       </div>
 
-      <!-- Description -->
       <div class="mb-4">
         <label class="fw-semibold">Description</label>
-        <textarea
-          class="form-control"
-          name="description"
-          id="role_description"
-          rows="3"
-        ></textarea>
+        <textarea class="form-control" name="description" id="role_description" rows="3"></textarea>
       </div>
 
-      <!-- Permissions -->
       <div class="d-flex justify-content-between mb-2">
         <label class="fw-semibold">Permissions</label>
         <div>
-          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAll()">Select All</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll()">Deselect All</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAll(true)">Select All</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAll(false)">Deselect All</button>
         </div>
       </div>
 
-      <div class="permissions-box border rounded p-3" style="max-height:300px;overflow:auto;">
+      <div id="modules"></div>
+
+      <!-- The script moves these into their module panels -->
+      <div id="pool">
         {% for perm in permission %}
-          <div class="form-check mb-2">
-            <input
-              class="form-check-input permission-checkbox"
-              type="checkbox"
-              name="permissions"
-              value="{{ perm.id }}"
-              id="perm_{{ perm.id }}"
-            >
-            <label class="form-check-label" for="perm_{{ perm.id }}">
-              {{ perm.name }}
-              <small class="text-muted">({{ perm.code }})</small>
-            </label>
-          </div>
+        <label class="perm-item" data-text="{{ perm.code }} {{ perm.name }}">
+          <input type="checkbox" class="permission-checkbox" name="permissions" value="{{ perm.id }}">
+          <span>{{ perm.name }}</span>
+        </label>
         {% empty %}
-          <p class="text-muted">No permissions available</p>
+        <p class="text-muted">No permissions available</p>
         {% endfor %}
       </div>
 
-      <!-- Buttons -->
-      <div class="mt-4 text-end">
-        <a href="{% url 'accounts:role-list' %}" class="btn btn-outline-secondary">
-          Cancel
-        </a>
-        <button type="submit" class="btn btn-primary">
-          Create Role
-        </button>
+      <div class="mt-4 text-right">
+        <a href="{% url 'accounts:role-list' %}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Create Role</button>
       </div>
-
     </form>
   </div>
 </div>
@@ -86,12 +73,65 @@
 
 {% block extra_js %}
 <script>
-function selectAll() {
-  document.querySelectorAll(".permission-checkbox").forEach(cb => cb.checked = true);
+// Modules in the order they appear on the page
+const MODULES = ['Dashboard', 'Organization Setup / User Management', 'ENV Data',
+  'Injury', 'Hazard', 'Inspection', 'Induction', 'Other'];
+
+// Checked from top to bottom: the first match wins
+const RULES = [
+  ['Induction', /induction|assign\w* que|que\w* assign/],
+  ['Inspection', /inspection|\bno ans/],
+  ['Injury', /injury|incident/],
+  ['Hazard', /hazard/],
+  ['ENV Data', /\benv|\behs\b|monthly|emission/],
+  ['Dashboard', /dashboard/],
+  ['Organization Setup / User Management', /organi[sz]ation|\busers?\b|\broles?\b/]
+];
+
+function refresh(card) {
+  const boxes = Array.from(card.querySelectorAll('.permission-checkbox'));
+  const on = boxes.filter(b => b.checked).length;
+  boxes.forEach(b => b.closest('.perm-item').classList.toggle('checked', b.checked));
+  card.querySelector('.module-count').textContent = `${on} / ${boxes.length}`;
+  const all = card.querySelector('.module-all');
+  all.checked = on === boxes.length;
+  all.indeterminate = on > 0 && on < boxes.length;
 }
 
-function deselectAll() {
-  document.querySelectorAll(".permission-checkbox").forEach(cb => cb.checked = false);
+function setAll(checked) {
+  document.querySelectorAll('.permission-checkbox').forEach(cb => cb.checked = checked);
+  document.querySelectorAll('.module-card').forEach(refresh);
 }
+
+const items = Array.from(document.querySelectorAll('#pool .perm-item'));
+const moduleOf = item => {
+  const text = item.dataset.text.toLowerCase().replace(/_/g, ' ');
+  const rule = RULES.find(([, pattern]) => pattern.test(text));
+  return rule ? rule[0] : 'Other';
+};
+
+MODULES.forEach((name, index) => {
+  const matched = items.filter(item => moduleOf(item) === name);
+  if (!matched.length) return;
+  const card = document.createElement('div');
+  card.className = 'module-card';
+  card.innerHTML = `
+    <div class="module-head">
+      <button type="button" data-toggle="collapse" data-target="#module_${index}">
+        <i class="fas fa-folder-open"></i>${name}<span class="badge module-count"></span>
+      </button>
+      <label class="mb-0"><input type="checkbox" class="module-all mr-1">All</label>
+    </div>
+    <div class="collapse" id="module_${index}"><div class="perm-grid"></div></div>`;
+  card.querySelector('.perm-grid').append(...matched);
+  card.addEventListener('change', e => {
+    if (e.target.classList.contains('module-all')) {
+      card.querySelectorAll('.permission-checkbox').forEach(b => b.checked = e.target.checked);
+    }
+    refresh(card);
+  });
+  document.getElementById('modules').append(card);
+  refresh(card);
+});
 </script>
 {% endblock extra_js %}

@@ -1,5 +1,4 @@
 <!-- hazards/hazards_dashboard.html -->
-
 {% extends 'base/base.html' %}
 {% load static %}
 
@@ -8,278 +7,111 @@
 
 {% block extra_css %}
 <style>
-/* ... (Aapki CSS styles waise hi rahengi) ... */
 .dashboard-card{border:none;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.1);transition:transform .3s ease,box-shadow .3s ease;margin-bottom:20px}.dashboard-card:hover{transform:translateY(-5px);box-shadow:0 5px 20px rgba(0,0,0,0.15)}.stat-card{padding:20px;border-left:4px solid}.stat-card.danger{border-left-color:#dc3545;background:linear-gradient(135deg,#fff 0%,#ffebee 100%)}.stat-card.warning{border-left-color:#ffc107;background:linear-gradient(135deg,#fff 0%,#fff9e6 100%)}.stat-card.info{border-left-color:#17a2b8;background:linear-gradient(135deg,#fff 0%,#e6f7ff 100%)}.stat-card.success{border-left-color:#28a745;background:linear-gradient(135deg,#fff 0%,#e8f5e9 100%)}.stat-card.primary{border-left-color:#007bff;background:linear-gradient(135deg,#fff 0%,#e3f2fd 100%)}.stat-card .stat-icon{font-size:3rem;opacity:.3;position:absolute;right:20px;top:50%;transform:translateY(-50%)}.stat-card .stat-number{font-size:2.5rem;font-weight:700;margin:0;line-height:1}.stat-card .stat-label{font-size:.9rem;color:#6c757d;margin-top:5px;text-transform:uppercase;letter-spacing:.5px}.filter-section{background:#fff;border-radius:10px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1);margin-bottom:20px}.filter-section .form-label{font-weight:600;color:#495057;margin-bottom:5px;font-size:.9rem}.filter-section .form-control,.filter-section .form-select{border-radius:6px;border:1px solid #ced4da;padding:8px 12px;font-size:.9rem}.filter-section .btn{padding:8px 20px;font-size:.9rem;border-radius:6px}.chart-container{position:relative;height:300px;padding:20px}.hazard-table th{background-color:#f8f9fa;font-weight:600;text-transform:uppercase;font-size:.75rem}.section-header{border-bottom:3px solid #007bff;padding-bottom:10px;margin-bottom:20px}h5{margin:0;font-weight:700}.severity-indicator{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px}.severity-critical{background-color:#dc3545}.severity-high{background-color:#ffc107}.severity-medium{background-color:#17a2b8}.severity-low{background-color:#28a745}.active-filter-badge{display:inline-block;background:#007bff;color:#fff;padding:5px 12px;border-radius:15px;font-size:.85rem;margin:5px}.active-filter-badge i{margin-left:5px;cursor:pointer}.clickable-card{cursor:pointer}
 
-    .quick-actions-container {
-        display: flex;
-        flex-direction: column; /* Stack items vertically */
-        gap: 10px; /* Space between buttons */
-    }
-    .quick-action-btn {
-        display: flex; /* Use flex for internal alignment */
-        align-items: center; /* Center icon and text vertically */
-        justify-content: center; /* Center content horizontally */
-        padding: 12px;
-        border-radius: 8px;
-        color: white;
-        text-decoration: none;
-        transition: all 0.3s ease;
-        text-align: center;
-    }
-    .quick-action-btn:hover {
-        color: white;
-        transform: translateX(5px);
-    }
-    .quick-action-btn i {
-        font-size: 1.2rem;
-        margin-right: 10px; /* Space between icon and text */
-    }
-    .dept-summary-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 12px;
-        margin-bottom: 20px;
-    }
-    .dept-summary-card {
-        border: 1px solid #e9ecef;
-        border-radius: 12px;
-        padding: 14px 16px;
-        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-    }
-    .dept-summary-card .label {
-        display: block;
-        color: #6c757d;
-        font-size: .8rem;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        margin-bottom: 6px;
-    }
-    .dept-summary-card .value {
-        display: block;
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: #1f2937;
-        line-height: 1.1;
-    }
-    .dept-summary-card .meta {
-        display: block;
-        margin-top: 6px;
-        color: #6c757d;
-        font-size: .85rem;
-    }
-    .metric-pill {
-        display: inline-block;
-        min-width: 34px;
-        padding: 2px 8px;
-        border-radius: 999px;
-        text-align: center;
-        font-size: .8rem;
-        font-weight: 700;
-    }
-    .metric-total { background: #e8f1ff; color: #0d6efd; }
-    .metric-reported { background: #e5e7eb; color: #374151; }
-    .metric-assigned { background: #fff4db; color: #b7791f; }
-    .metric-closed { background: #e8f5e9; color: #28a745; }
-    .metric-overdue { background: #fde8e8; color: #dc3545; }
-    .metric-late { background: #ede9fe; color: #6f42c1; }
-    .reported-meta strong {
-        display: block;
-        color: #1f2937;
-    }
-    .reported-meta small {
-        color: #6c757d;
-    }
-    .dept-tracker-panel {
-        border: 1px solid #e5e7eb;
-        border-radius: 14px;
-        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-        overflow: hidden;
-    }
-    .dept-tracker-panel-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 14px 18px;
-        border-bottom: 1px solid #e5e7eb;
-        background: rgba(255,255,255,.92);
-    }
-    .dept-tracker-panel-header .eyebrow {
-        display: block;
-        font-size: .78rem;
-        font-weight: 700;
-        color: #6b7280;
-        text-transform: uppercase;
-        letter-spacing: .08em;
-    }
-    .dept-tracker-panel-header .subcopy {
-        display: block;
-        margin-top: 2px;
-        font-size: .9rem;
-        color: #6c757d;
-    }
-    .dept-tracker-scroll {
-        overflow-x: auto;
-        overflow-y: hidden;
-        padding: 20px 24px 12px;
-    }
-    .dept-tracker-scroll::-webkit-scrollbar {
-        height: 10px;
-    }
-    .dept-tracker-scroll::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 999px;
-    }
-    .dept-chart-stage {
-        min-width: 100%;
-        height: 420px;
-    }
-    .dept-chart-stage canvas {
-        height: 100% !important;
-        width: 100% !important;
-    }
-    .dept-chart-legend-note {
-        padding: 0 18px 16px;
-        font-size: .82rem;
-        color: #6b7280;
-    }
-    .overdue-department-chart {
-        height: 360px;
-        padding: 22px 18px 18px;
-    }
-    .tracker-panel {
-        border: 1px solid #e5e7eb;
-        border-radius: 14px;
-        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-        overflow: hidden;
-    }
-    .tracker-panel-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 14px 18px;
-        border-bottom: 1px solid #e5e7eb;
-        background: rgba(255,255,255,.92);
-    }
-    .tracker-panel-header .tracker-filter-note {
-        display: block;
-        margin-top: 4px;
-        font-size: .9rem;
-        color: #4b5563;
-    }
-    .tracker-panel-header h5 {
-        margin: 0;
-        color: #1f2937;
-        font-size: 1.25rem;
-        font-weight: 700;
-    }
-    .chart-mode-toggle {
-        display: inline-flex;
-        gap: 10px;
-        flex-shrink: 0;
-    }
-    .chart-mode-toggle .mode-btn {
-        min-width: 120px;
-        padding: 9px 18px;
-        border: 1px solid #d1d5db;
-        border-radius: 8px;
-        background: #fff;
-        color: #374151;
-        font-size: .95rem;
-        font-weight: 700;
-        cursor: pointer;
-    }
-    .chart-mode-toggle .mode-btn.active {
-        background: #4e73df;
-        border-color: #4e73df;
-        color: #fff;
-        box-shadow: 0 8px 16px rgba(78, 115, 223, 0.18);
-    }
-    .tracker-scroll {
-        overflow-x: auto;
-        overflow-y: hidden;
-        padding: 18px 18px 8px;
-    }
-    .tracker-scroll::-webkit-scrollbar {
-        height: 10px;
-    }
-    .tracker-scroll::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 999px;
-    }
-    .chart-wrap {
-        min-width: 100%;
-        height: 420px;
-    }
-    .chart-wrap canvas {
-        height: 100% !important;
-    }
-    .tracker-status-table {
-        width: 100%;
-        margin: 18px;
-        width: calc(100% - 36px);
-        border-collapse: separate;
-        border-spacing: 0;
-        overflow: hidden;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        background: #fff;
-        color: #343a40;
-    }
-    .tracker-status-table th,
-    .tracker-status-table td {
-        padding: 14px 18px;
-        border-bottom: 1px solid #edf2f7;
-        text-align: center;
-        font-size: 1rem;
-    }
-    .tracker-status-table th {
-        background: #f8fafc;
-        color: #495057;
-        font-weight: 800;
-    }
-    .tracker-status-table td:first-child,
-    .tracker-status-table th:first-child {
-        text-align: left;
-        font-weight: 800;
-    }
-    .tracker-status-table tbody tr:last-child td {
-        border-bottom: 0;
-    }
-    .status-closed { color: #13855c; }
-    .status-reported { color: #4b5563; }
-    .status-assigned { color: #b7791f; }
-    .status-overdue { color: #bd2130; }
-    .status-late { color: #6f42c1; }
-    .status-total { color: #343a40; font-weight: 800; }
-    .status-percent { color: #13855c; }
-    @media (max-width: 991.98px) {
-        .dept-summary-grid {
-            grid-template-columns: 1fr;
-        }
-        .dept-tracker-panel-header {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-        .tracker-panel-header {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-        .chart-mode-toggle {
-            width: 100%;
-        }
-        .chart-mode-toggle .mode-btn {
-            flex: 1;
-            min-width: 0;
-        }
-        .tracker-status-table th,
-        .tracker-status-table td {
-            padding: 10px 12px;
-            font-size: .9rem;
-        }
-    }
+.quick-actions-container { display: flex; flex-direction: column; gap: 10px; }
+.quick-action-btn { display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: 8px; color: white; text-decoration: none; transition: all 0.3s ease; text-align: center; }
+.quick-action-btn:hover { color: white; transform: translateX(5px); }
+.quick-action-btn i { font-size: 1.2rem; margin-right: 10px; }
+.dept-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.dept-summary-card { border: 1px solid #e9ecef; border-radius: 12px; padding: 14px 16px; background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%); }
+.dept-summary-card .label { display: block; color: #6c757d; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.dept-summary-card .value { display: block; font-size: 1.5rem; font-weight: 700; color: #1f2937; line-height: 1.1; }
+.dept-summary-card .meta { display: block; margin-top: 6px; color: #6c757d; font-size: .85rem; }
+.metric-pill { display: inline-block; min-width: 34px; padding: 2px 8px; border-radius: 999px; text-align: center; font-size: .8rem; font-weight: 700; }
+.metric-total { background: #e8f1ff; color: #0d6efd; }
+.metric-reported { background: #e5e7eb; color: #374151; }
+.metric-assigned { background: #fff4db; color: #b7791f; }
+.metric-closed { background: #e8f5e9; color: #28a745; }
+.metric-overdue { background: #fde8e8; color: #dc3545; }
+.metric-late { background: #ede9fe; color: #6f42c1; }
+.reported-meta strong { display: block; color: #1f2937; }
+.reported-meta small { color: #6c757d; }
+.dept-tracker-panel { border: 1px solid #e5e7eb; border-radius: 14px; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); overflow: hidden; }
+.dept-tracker-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e5e7eb; background: rgba(255,255,255,.92); }
+.dept-tracker-panel-header .eyebrow { display: block; font-size: .78rem; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .08em; }
+.dept-tracker-scroll { overflow-x: auto; overflow-y: hidden; padding: 20px 24px 12px; }
+.dept-tracker-scroll::-webkit-scrollbar { height: 10px; }
+.dept-tracker-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+.dept-chart-stage { min-width: 100%; height: 420px; }
+.dept-chart-stage canvas { height: 100% !important; width: 100% !important; }
+.overdue-department-chart { height: 360px; padding: 22px 18px 18px; }
+.tracker-panel { border: 1px solid #e5e7eb; border-radius: 14px; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); overflow: hidden; }
+.tracker-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e5e7eb; background: rgba(255,255,255,.92); }
+.tracker-panel-header h5 { margin: 0; color: #1f2937; font-size: 1.25rem; font-weight: 700; }
+.chart-mode-toggle { display: inline-flex; gap: 10px; flex-shrink: 0; }
+.chart-mode-toggle .mode-btn { min-width: 120px; padding: 9px 18px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #374151; font-size: .95rem; font-weight: 700; cursor: pointer; }
+.chart-mode-toggle .mode-btn.active { background: #4e73df; border-color: #4e73df; color: #fff; box-shadow: 0 8px 16px rgba(78, 115, 223, 0.18); }
+.tracker-scroll { overflow-x: auto; overflow-y: hidden; padding: 18px 18px 8px; }
+.tracker-scroll::-webkit-scrollbar { height: 10px; }
+.tracker-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+.chart-wrap { min-width: 100%; height: 420px; }
+.chart-wrap canvas { height: 100% !important; }
+.tracker-status-table { width: calc(100% - 36px); margin: 18px; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; color: #343a40; }
+.tracker-status-table th, .tracker-status-table td { padding: 14px 18px; border-bottom: 1px solid #edf2f7; text-align: center; font-size: 1rem; }
+.tracker-status-table th { background: #f8fafc; color: #495057; font-weight: 800; }
+.tracker-status-table td:first-child, .tracker-status-table th:first-child { text-align: left; font-weight: 800; }
+.tracker-status-table tbody tr:last-child td { border-bottom: 0; }
+.status-closed { color: #13855c; }
+.status-reported { color: #4b5563; }
+.status-assigned { color: #b7791f; }
+.status-overdue { color: #bd2130; }
+.status-late { color: #6f42c1; }
+.status-total { color: #343a40; font-weight: 800; }
+
+/* ============================================
+   MULTI-CHECK FILTER DROPDOWN (reused everywhere)
+   ============================================ */
+.multi-filter-dropdown { width: 100%; position: relative; }
+.multi-filter-dropdown .multi-filter-toggle {
+    width: 100%; height: calc(2.25rem + 2px);
+    padding: .375rem 2rem .375rem .75rem;
+    color: #495057; background-color: #fff;
+    border: 1px solid #ced4da; border-radius: .25rem;
+    font-size: 1rem; line-height: 1.5; box-shadow: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    text-align: left;
+}
+.multi-filter-dropdown .multi-filter-toggle:hover,
+.multi-filter-dropdown .multi-filter-toggle:focus {
+    color: #495057; background-color: #fff;
+    border-color: #80bdff; outline: 0;
+    box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .12);
+}
+.multi-filter-dropdown .multi-filter-toggle::after {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-25%);
+}
+.multi-filter-dropdown .multi-filter-menu,
+.multi-filter-dropdown .multi-filter-menu.show {
+    position: absolute !important; top: 100% !important; bottom: auto !important;
+    left: 0 !important; right: auto !important; transform: none !important;
+    width: 100%; min-width: 240px;
+    max-height: min(350px, calc(100vh - 120px));
+    margin-top: 2px !important; padding: 8px; overflow: hidden;
+    background-color: #fff; border: 1px solid rgba(0, 0, 0, .15);
+    border-radius: .25rem; box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
+    z-index: 1050;
+}
+.multi-filter-options { max-height: min(275px, calc(100vh - 195px)); overflow-y: auto; }
+.multi-filter-option {
+    display: flex; align-items: center; gap: 9px;
+    min-height: 36px; padding: 7px 9px; margin: 0;
+    color: #495057; border-radius: .25rem; cursor: pointer;
+    font-size: .95rem; font-weight: 400;
+}
+.multi-filter-option:hover { color: #212529; background-color: #f8f9fa; }
+.multi-filter-option input { flex: 0 0 auto; margin: 0; accent-color: #007bff; }
+.multi-filter-option span { line-height: 1.35; }
+.multi-filter-all-option { font-weight: 600; }
+.multi-filter-footer { padding: 8px 0 0; margin-top: 6px; border-top: 1px solid #dee2e6; }
+
+@media (max-width: 991.98px) {
+    .dept-summary-grid { grid-template-columns: 1fr; }
+    .tracker-panel-header { flex-direction: column; align-items: flex-start; }
+    .chart-mode-toggle { width: 100%; }
+    .chart-mode-toggle .mode-btn { flex: 1; min-width: 0; }
+    .tracker-status-table th, .tracker-status-table td { padding: 10px 12px; font-size: .9rem; }
+}
 </style>
 {% endblock %}
 
@@ -290,110 +122,295 @@
 
 {% block content %}
 
-
-
-
-<!-- Filter Section -->
+<!-- ============================================
+     FILTER SECTION (multi-check dropdowns)
+     ============================================ -->
 <div class="filter-section">
     <form method="GET" action="{% url 'hazards:hazard_dashboard' %}" id="filterForm">
         <div class="row align-items-end">
-            <!-- Row 1 -->
-            <div class="col-md-3 mb-3">
-                <label for="plant_filter" class="form-label small font-weight-bold"><i class="fas fa-industry mr-1"></i> Plant</label>
-                <select name="plant" id="plant_filter" class="form-control">
-                    <option value="">All Plants</option>
-                    {% for plant in plants %}
-                    <option value="{{ plant.id }}" {% if selected_plant == plant.id|stringformat:"s" %}selected{% endif %}>{{ plant.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label for="zone_filter" class="form-label small font-weight-bold"><i class="fas fa-map-marker-alt mr-1"></i> Zone</label>
-                <select name="zone" id="zone_filter" class="form-control">
-                    <option value="">All Zones</option>
-                    {% for zone in zones %}
-                    <option value="{{ zone.id }}" {% if selected_zone == zone.id|stringformat:"s" %}selected{% endif %}>{{ zone.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label for="location_filter" class="form-label small font-weight-bold"><i class="fas fa-location-arrow mr-1"></i> Location</label>
-                <select name="location" id="location_filter" class="form-control">
-                    <option value="">All Locations</option>
-                    {% for location in locations %}
-                    <option value="{{ location.id }}" {% if selected_location == location.id|stringformat:"s" %}selected{% endif %}>{{ location.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label for="sublocation_filter" class="form-label small font-weight-bold"><i class="fas fa-map-pin mr-1"></i> Sub-Location</label>
-                <select name="sublocation" id="sublocation_filter" class="form-control">
-                    <option value="">All Sub-Locations</option>
-                    {% for sublocation in sublocations %}
-                    <option value="{{ sublocation.id }}" {% if selected_sublocation == sublocation.id|stringformat:"s" %}selected{% endif %}>{{ sublocation.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <!-- Row 2 -->
-            <div class="col-md-3 mb-3">
-                <label for="department_filter" class="form-label small font-weight-bold"><i class="fas fa-building mr-1"></i> Assigned Department</label>
-                <select name="department" id="department_filter" class="form-control">
-                    <option value="">All Assigned Departments</option>
-                    {% for dept in all_departments %}
-                    <option value="{{ dept.id }}" {% if selected_department == dept.id|stringformat:"s" %}selected{% endif %}>{{ dept.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label for="hazard_type_filter" class="form-label small font-weight-bold">
-                    <i class="fas fa-exclamation-triangle mr-1"></i> Hazard Type
-                </label>
-                <select name="hazard_type" id="hazard_type_filter" class="form-control">
-                    <option value="">All Types</option>
 
-                    {% for type_key, type_name in hazard_types %}
-                    <option value="{{ type_key }}"
-                        {% if selected_hazard_type == type_key %}selected{% endif %}>
-                        {{ type_name }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
+            <!-- Plant -->
+            {% if can_view_plant_data %}
             <div class="col-md-3 mb-3">
-                <label for="category_filter" class="form-label small font-weight-bold"><i class="fas fa-tags mr-1"></i> Category</label>
-                <select name="category" id="category_filter" class="form-control">
-                    <option value="">All Categories</option>
-                    {% for cat_val, cat_name in all_categories %}
-                    <option value="{{ cat_val }}" {% if selected_category == cat_val %}selected{% endif %}>{{ cat_name }}</option>
-                    {% endfor %}
-                </select>
+                <label class="form-label small font-weight-bold"><i class="fas fa-industry mr-1"></i> Plant</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="plants">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Plants</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_plant_ids %}checked{% endif %}>
+                                <span><strong>All Plants</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for plant in plants %}
+                            <label class="multi-filter-option" data-parent-id="" data-option-id="{{ plant.id }}">
+                                <input type="checkbox" name="plants" value="{{ plant.id }}"
+                                       class="multi-filter-checkbox"
+                                       {% if plant.id in selected_plant_ids %}checked{% endif %}>
+                                <span>{{ plant.name }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="small text-muted px-2 py-2">No plants available.</div>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Zone -->
             <div class="col-md-3 mb-3">
-                <label for="month_filter" class="form-label small font-weight-bold"><i class="fas fa-calendar mr-1"></i> Month</label>
-                <select name="month" id="month_filter" class="form-control">
-                    <option value="">All Time</option>
-                    {% for month in month_options %}
-                    <option value="{{ month.value }}" {% if selected_month == month.value %}selected{% endif %}>{{ month.label }}</option>
-                    {% endfor %}
-                </select>
+                <label class="form-label small font-weight-bold"><i class="fas fa-map-marker-alt mr-1"></i> Zone</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="zones">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Zones</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_zone_ids %}checked{% endif %}>
+                                <span><strong>All Zones</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for zone in all_zones %}
+                            <label class="multi-filter-option" data-parent-id="{{ zone.plant_id }}" data-option-id="{{ zone.id }}">
+                                <input type="checkbox" name="zones" value="{{ zone.id }}"
+                                       class="multi-filter-checkbox"
+                                       {% if zone.id in selected_zone_ids %}checked{% endif %}>
+                                <span>{{ zone.name }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="small text-muted px-2 py-2">No zones available.</div>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Location -->
+            <div class="col-md-3 mb-3">
+                <label class="form-label small font-weight-bold"><i class="fas fa-location-arrow mr-1"></i> Location</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="locations">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Locations</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_location_ids %}checked{% endif %}>
+                                <span><strong>All Locations</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for location in all_locations %}
+                            <label class="multi-filter-option" data-parent-id="{{ location.zone_id }}" data-option-id="{{ location.id }}">
+                                <input type="checkbox" name="locations" value="{{ location.id }}"
+                                       class="multi-filter-checkbox"
+                                       {% if location.id in selected_location_ids %}checked{% endif %}>
+                                <span>{{ location.name }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="small text-muted px-2 py-2">No locations available.</div>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sub-Location -->
+            <div class="col-md-3 mb-3">
+                <label class="form-label small font-weight-bold"><i class="fas fa-map-pin mr-1"></i> Sub-Location</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="sublocations">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Sub-Locations</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_sublocation_ids %}checked{% endif %}>
+                                <span><strong>All Sub-Locations</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for sublocation in all_sublocations %}
+                            <label class="multi-filter-option" data-parent-id="{{ sublocation.location_id }}" data-option-id="{{ sublocation.id }}">
+                                <input type="checkbox" name="sublocations" value="{{ sublocation.id }}"
+                                       class="multi-filter-checkbox"
+                                       {% if sublocation.id in selected_sublocation_ids %}checked{% endif %}>
+                                <span>{{ sublocation.name }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="small text-muted px-2 py-2">No sub-locations available.</div>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Department -->
+            <div class="col-md-3 mb-3">
+                <label class="form-label small font-weight-bold"><i class="fas fa-building mr-1"></i> Assigned Department</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="departments">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Departments</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_department_ids %}checked{% endif %}>
+                                <span><strong>All Departments</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for dept in all_departments %}
+                            <label class="multi-filter-option" data-option-id="{{ dept.id }}">
+                                <input type="checkbox" name="departments" value="{{ dept.id }}"
+                                       class="multi-filter-checkbox"
+                                       {% if dept.id in selected_department_ids %}checked{% endif %}>
+                                <span>{{ dept.name }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="small text-muted px-2 py-2">No departments available.</div>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hazard Type -->
+            <div class="col-md-3 mb-3">
+                <label class="form-label small font-weight-bold"><i class="fas fa-exclamation-triangle mr-1"></i> Hazard Type</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="hazard_types">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Types</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_type_ids %}checked{% endif %}>
+                                <span><strong>All Types</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for type_key, type_name in hazard_types %}
+                            <label class="multi-filter-option" data-option-id="{{ type_key }}">
+                                <input type="checkbox" name="hazard_types" value="{{ type_key }}"
+                                       class="multi-filter-checkbox"
+                                       {% if type_key in selected_type_ids %}checked{% endif %}>
+                                <span>{{ type_name }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category -->
+            <div class="col-md-3 mb-3">
+                <label class="form-label small font-weight-bold"><i class="fas fa-tags mr-1"></i> Category</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="categories">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Categories</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_category_ids %}checked{% endif %}>
+                                <span><strong>All Categories</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for cat_val, cat_name in all_categories %}
+                            <label class="multi-filter-option" data-option-id="{{ cat_val }}">
+                                <input type="checkbox" name="categories" value="{{ cat_val }}"
+                                       class="multi-filter-checkbox"
+                                       {% if cat_val in selected_category_ids %}checked{% endif %}>
+                                <span>{{ cat_name }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Month -->
+            <div class="col-md-3 mb-3">
+                <label class="form-label small font-weight-bold"><i class="fas fa-calendar mr-1"></i> Month</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="months">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Time</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_month_ids %}checked{% endif %}>
+                                <span><strong>All Time</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for month in month_options %}
+                            <label class="multi-filter-option" data-option-id="{{ month.value }}">
+                                <input type="checkbox" name="months" value="{{ month.value }}"
+                                       class="multi-filter-checkbox"
+                                       {% if month.value in selected_month_ids %}checked{% endif %}>
+                                <span>{{ month.label }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status (single-value — computed statuses, no multi) -->
             <div class="col-md-3 mb-3">
                 <label for="status_filter" class="form-label small font-weight-bold"><i class="fas fa-tasks mr-1"></i> Status</label>
                 <select name="status" id="status_filter" class="form-control">
                     <option value="">Reported</option>
                     {% for status_value, status_label in status_choices %}
-                    <!-- <option value="{{ status_value }}" {% if selected_status == status_value %}selected{% endif %}>{{ status_label }}</option> -->
-                     <option value="{{ status_value }}"
-                        {% if selected_status == status_value %}selected{% endif %}>
-                        {% if status_value == 'REPORTED' %}
-                            Un-Assigned
-                        {% else %}
-                            {{ status_label }}
-                        {% endif %}
+                    <option value="{{ status_value }}" {% if selected_status == status_value %}selected{% endif %}>
+                        {% if status_value == 'REPORTED' %}Un-Assigned{% else %}{{ status_label }}{% endif %}
                     </option>
                     {% endfor %}
                 </select>
             </div>
+
+            <!-- Apply -->
             <div class="col-md-3 mb-3">
                 <button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter mr-1"></i> Apply Filters</button>
             </div>
@@ -403,22 +420,18 @@
         <div class="row mt-2">
             <div class="col-md-12">
                 <strong>Active Filters:</strong>
-                {% if selected_plant_name %}<span class="active-filter-badge">Plant: {{ selected_plant_name }}<i class="fas fa-times" onclick="removeFilter('plant')"></i></span>{% endif %}
-                {% if selected_zone_name %}<span class="active-filter-badge">Zone: {{ selected_zone_name }}<i class="fas fa-times" onclick="removeFilter('zone')"></i></span>{% endif %}
-                {% if selected_location_name %}<span class="active-filter-badge">Location: {{ selected_location_name }}<i class="fas fa-times" onclick="removeFilter('location')"></i></span>{% endif %}
-                {% if selected_sublocation_name %}<span class="active-filter-badge">Sub-Location: {{ selected_sublocation_name }}<i class="fas fa-times" onclick="removeFilter('sublocation')"></i></span>{% endif %}
-                {% if selected_department_name %}<span class="active-filter-badge">Assigned Dept: {{ selected_department_name }}<i class="fas fa-times" onclick="removeFilter('department')"></i></span>{% endif %}
-                {% if selected_hazard_type_name %}<span class="active-filter-badge">Hazard Type: {{ selected_hazard_type_name }}<i class="fas fa-times" onclick="removeFilter('hazard_type')"></i></span>{% endif %}
-                {% if selected_category_name %}<span class="active-filter-badge">Category: {{ selected_category_name }}<i class="fas fa-times" onclick="removeFilter('category')"></i></span>{% endif %}
-                {% if selected_month_label %}<span class="active-filter-badge">Month: {{ selected_month_label }}<i class="fas fa-times" onclick="removeFilter('month')"></i></span>{% endif %}
-                {% if selected_severity %}<span class="active-filter-badge">Risk: {{ selected_severity|capfirst }}<i class="fas fa-times" onclick="removeFilter('severity')"></i></span>{% endif %}
-                <!-- {% if selected_status %}<span class="active-filter-badge">Status: {{ selected_status_label|default:selected_status }}<i class="fas fa-times" onclick="removeFilter('status')"></i></span>{% endif %} -->
-                {% if selected_status %}<span class="active-filter-badge">Status:{% if selected_status == 'REPORTED' %}Un-Assigned{% elif selected_status == 'ACTION_ASSIGNED' %}Action Assigned{% elif selected_status == 'CLOSED' %}Closed{% elif selected_status == 'OVERDUE' %}Overdue{% elif selected_status == 'CLOSED_LATE' %}Closed Late{% endif %}
-                    <i class="fas fa-times" onclick="removeFilter('status')"></i>
-                </span>
-                {% endif %}
+                {% for p in plants %}{% if p.id in selected_plant_ids %}<span class="active-filter-badge">Plant: {{ p.name }}<i class="fas fa-times" onclick="removeMultiFilter('plants', '{{ p.id }}')"></i></span>{% endif %}{% endfor %}
+                {% for z in all_zones %}{% if z.id in selected_zone_ids %}<span class="active-filter-badge">Zone: {{ z.name }}<i class="fas fa-times" onclick="removeMultiFilter('zones', '{{ z.id }}')"></i></span>{% endif %}{% endfor %}
+                {% for l in all_locations %}{% if l.id in selected_location_ids %}<span class="active-filter-badge">Location: {{ l.name }}<i class="fas fa-times" onclick="removeMultiFilter('locations', '{{ l.id }}')"></i></span>{% endif %}{% endfor %}
+                {% for s in all_sublocations %}{% if s.id in selected_sublocation_ids %}<span class="active-filter-badge">Sub-Location: {{ s.name }}<i class="fas fa-times" onclick="removeMultiFilter('sublocations', '{{ s.id }}')"></i></span>{% endif %}{% endfor %}
+                {% for d in all_departments %}{% if d.id in selected_department_ids %}<span class="active-filter-badge">Dept: {{ d.name }}<i class="fas fa-times" onclick="removeMultiFilter('departments', '{{ d.id }}')"></i></span>{% endif %}{% endfor %}
+                {% for tv, tn in hazard_types %}{% if tv in selected_type_ids %}<span class="active-filter-badge">Type: {{ tn }}<i class="fas fa-times" onclick="removeMultiFilter('hazard_types', '{{ tv }}')"></i></span>{% endif %}{% endfor %}
+                {% for cv, cn in all_categories %}{% if cv in selected_category_ids %}<span class="active-filter-badge">Category: {{ cn }}<i class="fas fa-times" onclick="removeMultiFilter('categories', '{{ cv }}')"></i></span>{% endif %}{% endfor %}
+                {% for m in month_options %}{% if m.value in selected_month_ids %}<span class="active-filter-badge">Month: {{ m.label }}<i class="fas fa-times" onclick="removeMultiFilter('months', '{{ m.value }}')"></i></span>{% endif %}{% endfor %}
+                {% if selected_severity_ids %}<span class="active-filter-badge">Risk: {{ selected_severity_ids|join:", "|capfirst }}<i class="fas fa-times" onclick="removeMultiFilter('severities', '')"></i></span>{% endif %}
+                {% if selected_status %}<span class="active-filter-badge">Status: {% if selected_status == 'REPORTED' %}Un-Assigned{% elif selected_status == 'ACTION_ASSIGNED' %}Action Assigned{% elif selected_status == 'CLOSED' %}Closed{% elif selected_status == 'OVERDUE' %}Overdue{% elif selected_status == 'CLOSED_LATE' %}Closed Late{% endif %}<i class="fas fa-times" onclick="removeFilter('status')"></i></span>{% endif %}
                 {% if selected_overdue == 'true' %}<span class="active-filter-badge">Overdue<i class="fas fa-times" onclick="removeFilter('overdue')"></i></span>{% endif %}
-                {% if selected_closed == 'true' %}<span class="active-filter-badge">Closed Hazards<i class="fas fa-times" onclick="removeFilter('closed')"></i></span>{% endif %}
+                {% if selected_closed == 'true' %}<span class="active-filter-badge">Closed<i class="fas fa-times" onclick="removeFilter('closed')"></i></span>{% endif %}
                 <a href="{% url 'hazards:hazard_dashboard' %}" class="btn btn-sm btn-outline-danger ml-2"><i class="fas fa-times-circle"></i> Clear All</a>
             </div>
         </div>
@@ -426,916 +439,691 @@
     </form>
 </div>
 
-<!-- Clickable Summary Statistics -->
+<!-- ============================================
+     KPI CARDS
+     ============================================ -->
 <div class="row mb-4">
-    <!-- Card 1: Total Hazards (links to full list) -->
     <div class="col-xl-3 col-md-6">
         <a href="{% url 'hazards:hazard_list' %}" class="text-decoration-none">
-            <div class="dashboard-card clickable-card">
-                <div class="stat-card primary">
-                    <i class="fas fa-shield-alt stat-icon"></i>
-                    <p class="stat-number">{{ total_hazards }}</p>
-                    <p class="stat-label">Total Hazards</p>
-                </div>
-            </div>
+            <div class="dashboard-card clickable-card"><div class="stat-card primary">
+                <i class="fas fa-shield-alt stat-icon"></i>
+                <p class="stat-number">{{ total_hazards }}</p>
+                <p class="stat-label">Total Hazards</p>
+            </div></div>
         </a>
     </div>
-
-    <!-- Card 2: Closed Hazards (links to filtered list view) -->
     <div class="col-xl-3 col-md-6">
         <a href="{% url 'hazards:hazard_dashboard' %}?{{ current_filters }}&closed=true" class="text-decoration-none">
-            <div class="dashboard-card clickable-card">
-                <div class="stat-card success">
-                    <i class="fas fa-check-circle stat-icon"></i>
-                    <p class="stat-number">{{ closed_hazards_count }}</p>
-                    <p class="stat-label">Closed Hazards</p>
-                </div>
-            </div>
+            <div class="dashboard-card clickable-card"><div class="stat-card success">
+                <i class="fas fa-check-circle stat-icon"></i>
+                <p class="stat-number">{{ closed_hazards_count }}</p>
+                <p class="stat-label">Closed Hazards</p>
+            </div></div>
         </a>
     </div>
-
-    <!-- Card 3: This Month's Hazards (links to filtered dashboard) -->
     <div class="col-xl-3 col-md-6">
         <a href="{% url 'hazards:hazard_dashboard' %}?{{ current_filters }}" class="text-decoration-none">
-            <div class="dashboard-card clickable-card">
-                <div class="stat-card warning">
-                    <i class="fas fa-calendar-alt stat-icon"></i>
-                    <p class="stat-number">{{ this_month_hazards }}</p>
-                    <p class="stat-label">{% if selected_month_label %}{{ selected_month_label }}{% else %}This Month{% endif %}</p>
-                </div>
-            </div>
+            <div class="dashboard-card clickable-card"><div class="stat-card warning">
+                <i class="fas fa-calendar-alt stat-icon"></i>
+                <p class="stat-number">{{ this_month_hazards }}</p>
+                <p class="stat-label">{% if selected_month_ids %}{{ selected_month_ids|length }} Month(s){% else %}This Month{% endif %}</p>
+            </div></div>
         </a>
     </div>
-
-    <!-- Card 4: Overdue Hazards (links to filtered dashboard) -->
     <div class="col-xl-3 col-md-6">
         <a href="{% url 'hazards:hazard_dashboard' %}?{{ current_filters }}&overdue=true" class="text-decoration-none">
-            <div class="dashboard-card clickable-card">
-                <div class="stat-card danger">
-                    <i class="fas fa-clock stat-icon"></i>
-                    <p class="stat-number">{{ overdue_hazards_count }}</p>
-                    <p class="stat-label">Overdue Hazards</p>
-                </div>
-            </div>
+            <div class="dashboard-card clickable-card"><div class="stat-card danger">
+                <i class="fas fa-clock stat-icon"></i>
+                <p class="stat-number">{{ overdue_hazards_count }}</p>
+                <p class="stat-label">Overdue Hazards</p>
+            </div></div>
         </a>
     </div>
 </div>
 
-
-<!-- The rest of the page remains the same: Charts, Quick Actions, Recent Hazards -->
+<!-- ============================================
+     CHARTS (Risk, Status, Trend, Actions, etc.)
+     ============================================ -->
 <div class="row mb-4">
-    <!-- Hazards by Risk Level Chart -->
     <div class="col-lg-6 mb-4">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header">
-                    <h5><i class="fas fa-chart-pie mr-2"></i>Hazards by Risk Level</h5>
-                </div>
-                <div class="chart-container"><canvas id="severityChart"></canvas></div>
-            </div>
-        </div>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-chart-pie mr-2"></i>Hazards by Risk Level</h5></div>
+            <div class="chart-container"><canvas id="severityChart"></canvas></div>
+        </div></div>
     </div>
- <!-- Status Distribution Chart (Previously Monthly Trend) -->
     <div class="col-lg-6 mb-4">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header"> 
-                    <h5><i class="fas fa-tasks mr-2"></i>Status Distribution</h5>
-                </div>
-                <div class="chart-container"><canvas id="statusChart"></canvas></div>
-            </div>
-        </div>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-tasks mr-2"></i>Status Distribution</h5></div>
+            <div class="chart-container"><canvas id="statusChart"></canvas></div>
+        </div></div>
     </div>
 </div>
+
 <div class="row">
-    <!-- Monthly Trend Chart (Previously Status Distribution) -->
     <div class="col-lg-8 mb-4">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header">
-                    <h5><i class="fas fa-chart-line mr-2"></i>Monthly Trend</h5>
-                </div>
-                <div class="chart-container"><canvas id="monthlyTrendChart"></canvas></div>
-            </div>
-        </div>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-chart-line mr-2"></i>Monthly Trend</h5></div>
+            <div class="chart-container"><canvas id="monthlyTrendChart"></canvas></div>
+        </div></div>
     </div>
-    <!-- Quick Actions -->
     <div class="col-lg-4 mb-4">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header">
-                    <h5><i class="fas fa-bolt mr-2"></i>Quick Actions</h5>
-                </div>
-                <div class="quick-actions-container">
-                    <a href="{% url 'hazards:hazard_create' %}" class="quick-action-btn bg-danger">
-                        <i class="fas fa-plus-circle"></i>
-                        <span>Report New Hazard</span>
-                    </a>
-                    <a href="{% url 'hazards:hazard_list' %}" class="quick-action-btn bg-primary">
-                        <i class="fas fa-list"></i>
-                        <span>View All Hazards</span>
-                    </a>
-                    <a href="#" id="exportReportBtn" class="quick-action-btn bg-success"><i class="fas fa-file-excel"></i><span>Export Report</span></a>
-                </div>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-bolt mr-2"></i>Quick Actions</h5></div>
+            <div class="quick-actions-container">
+                <a href="{% url 'hazards:hazard_create' %}" class="quick-action-btn bg-danger"><i class="fas fa-plus-circle"></i><span>Report New Hazard</span></a>
+                <a href="{% url 'hazards:hazard_list' %}" class="quick-action-btn bg-primary"><i class="fas fa-list"></i><span>View All Hazards</span></a>
+                <a href="#" id="exportReportBtn" class="quick-action-btn bg-success"><i class="fas fa-file-excel"></i><span>Export Report</span></a>
             </div>
-        </div>
+        </div></div>
     </div>
 </div>
-<!-- NEW: Top 3 Hazard Categories -->
-<!-- <div class="row mb-4">
-    <div class="col-12">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header"><h5><i class="fas fa-star mr-2"></i>Top 3 Hazard Categories</h5></div>
-                <div class="row">
-                    {% for category in top_hazard_categories %}
-                    <div class="col-md-4">
-                        <a href="{% url 'hazards:hazard_list' %}?category={{ category.value }}" class="text-decoration-none">
-                            <div class="stat-card info clickable-card">
-                                <i class="fas fa-exclamation-triangle stat-icon"></i>
-                                <p class="stat-number">{{ category.count }}</p>
-                                <p class="stat-label">{{ category.display_name }}</p>
-                            </div>
-                        </a>
-                    </div>
-                    {% empty %}
-                    <div class="col-12 text-center text-muted py-3">
-                        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
-                        No hazard data available to determine top categories.
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
-</div> -->
-
 
 <div class="row mb-4">
     <div class="col-lg-6">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header">
-                    <h5>
-                        <i class="fas fa-exclamation-triangle mr-2"></i>
-                        Hazard Types
-                    </h5>
-                </div>
-                <div class="chart-container">
-                    <canvas id="hazardTypeChart"></canvas>
-                </div>
-            </div>
-        </div>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-exclamation-triangle mr-2"></i>Hazard Types</h5></div>
+            <div class="chart-container"><canvas id="hazardTypeChart"></canvas></div>
+        </div></div>
     </div>
     <div class="col-lg-6">
-        <div class="dashboard-card">
-            <div class="card-body">
-
-                <div class="section-header">
-                    <h5>
-                        <i class="fas fa-clock mr-2"></i>
-                        Hazard Overdue by Department
-                    </h5>
-                </div>
-
-                <div class="chart-container overdue-department-chart">
-                    <canvas id="overdueDepartmentChart"></canvas>
-                </div>
-
-            </div>
-        </div>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-clock mr-2"></i>Hazard Overdue by Department</h5></div>
+            <div class="chart-container overdue-department-chart"><canvas id="overdueDepartmentChart"></canvas></div>
+        </div></div>
     </div>
 </div>
+
+<!-- All Categories -->
 <div class="row mb-4">
     <div class="col-12">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header">
-                    <h5><i class="fas fa-tags mr-2"></i>All Hazard Categories</h5>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-tags mr-2"></i>All Hazard Categories</h5></div>
+            {% if all_category_labels %}
+                <div class="tracker-panel">
+                    <div class="tracker-panel-header">
+                        <div>
+                            <span class="eyebrow">All Hazard Categories</span>
+                        </div>
+                    </div>
+                    <div class="tracker-scroll">
+                        <div class="chart-wrap" id="categoryChartStage" style="height: 520px;">
+                            <canvas id="allCategoryChart"></canvas>
+                        </div>
+                    </div>
                 </div>
-                {% if all_category_labels %}
-                    <div class="tracker-panel">
-                        <div class="tracker-panel-header">
-                            <div>
-                                <span class="eyebrow">All Hazard Categories</span>
-                                <span class="tracker-filter-note">Stacked by hazard status with values shown on each segment.</span>
-                            </div>
-                        </div>
-                        <div class="tracker-scroll">
-                            <div class="chart-wrap" id="categoryChartStage" style="height: 520px;">
-                                <canvas id="allCategoryChart"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                {% else %}
-                    <div class="col-12 text-center text-muted py-5">
-                        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
-                        No hazard data available to determine category distribution.
-                    </div>
-                {% endif %}
-            </div>
-        </div>
+            {% else %}
+                <div class="col-12 text-center text-muted py-5">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                    No hazard data available to determine category distribution.
+                </div>
+            {% endif %}
+        </div></div>
     </div>
 </div>
 
+<!-- Department tracker -->
 <div class="row mb-4">
     <div class="col-12">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header">
-                    <h5><i class="fas fa-user-check mr-2"></i>Assigned Department Hazard Tracker</h5>
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-user-check mr-2"></i>Assigned Department Hazard Tracker</h5></div>
+            {% if department_chart_data %}
+                <div class="dept-summary-grid">
+                    <div class="dept-summary-card"><span class="label">Departments Covered</span><span class="value">{{ department_summary.departments_covered }}</span><span class="meta">Across assigned users</span></div>
+                    <div class="dept-summary-card"><span class="label">Highest Assigned Dept</span><span class="value">{{ department_summary.top_department_total }}</span><span class="meta">{{ department_summary.top_department_name }}</span></div>
+                    <div class="dept-summary-card"><span class="label">Open In Top Dept</span><span class="value">{{ department_summary.top_department_open }}</span><span class="meta">Still active for {{ department_summary.top_department_name }}</span></div>
                 </div>
-                {% if department_chart_data %}
-                    <div class="dept-summary-grid">
-                        <div class="dept-summary-card">
-                            <span class="label">Departments Covered</span>
-                            <span class="value">{{ department_summary.departments_covered }}</span>
-                            <span class="meta">Across assigned users</span>
-                        </div>
-                        <div class="dept-summary-card">
-                            <span class="label">Highest Assigned Dept</span>
-                            <span class="value">{{ department_summary.top_department_total }}</span>
-                            <span class="meta">{{ department_summary.top_department_name }}</span>
-                        </div>
-                        <div class="dept-summary-card">
-                            <span class="label">Open In Top Dept</span>
-                            <span class="value">{{ department_summary.top_department_open }}</span>
-                            <span class="meta">Still active for {{ department_summary.top_department_name }}</span>
+                <div class="dept-tracker-panel">
+                    <div class="dept-tracker-panel-header">
+                        <div><span class="eyebrow">Assigned Department Hazard Tracker</span></div>
+                        <div class="d-flex align-items-center flex-wrap">
+                            <span class="metric-pill metric-reported mr-2 mb-1">Un-Assigned</span>
+                            <span class="metric-pill metric-assigned mr-2 mb-1">Action Assigned</span>
+                            <span class="metric-pill metric-closed mb-1">Closed</span>
+                            <span class="metric-pill metric-overdue mb-1">Overdue</span>
+                            <span class="metric-pill metric-late mb-1">Closed Late</span>
                         </div>
                     </div>
-                    <div class="dept-tracker-panel">
-                        <div class="dept-tracker-panel-header">
-                            <div>
-                                <span class="eyebrow">Assigned Department Hazard Tracker</span>
-                            </div>
-                            <div class="d-flex align-items-center flex-wrap">
-                                <span class="metric-pill metric-reported mr-2 mb-1">Un-Assigned</span>
-                                <span class="metric-pill metric-assigned mr-2 mb-1">Action Assigned</span>
-                                <span class="metric-pill metric-closed mb-1">Closed</span>
-                                <span class="metric-pill metric-overdue mb-1">Overdue</span>
-                                <span class="metric-pill metric-late mb-1">Closed Late</span>
-                            </div>
-                        </div>
-                        <div class="dept-tracker-scroll">
-                            <div class="dept-chart-stage">
-                                <canvas id="departmentChart"></canvas>
-                            </div>
-                        </div>
+                    <div class="dept-tracker-scroll">
+                        <div class="dept-chart-stage"><canvas id="departmentChart"></canvas></div>
                     </div>
-                {% else %}
-                    <div class="col-12 text-center text-muted py-5">
-                        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
-                        No department-specific hazard data is available for the selected filters.
-                    </div>
-                {% endif %}
-            </div>
-        </div>
+                </div>
+            {% else %}
+                <div class="col-12 text-center text-muted py-5">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                    No department-specific hazard data is available for the selected filters.
+                </div>
+            {% endif %}
+        </div></div>
     </div>
 </div>
 
+<!-- Plant-wise tracker -->
 <div class="row mb-4">
     <div class="col-12">
-        <div class="dashboard-card">
-            <div class="card-body">
-                {% if plant_chart_data %}
-                    <div class="tracker-panel">
-                        <div class="tracker-panel-header">
-                            <div>
-                                <h5>Plant wise hazard status</h5>
-                            </div>
-                            <div class="chart-mode-toggle" aria-label="Chart display mode">
-                                <button type="button" class="mode-btn active" data-chart-mode="stacked">Stacked</button>
-                                <button type="button" class="mode-btn" data-chart-mode="grouped">Grouped</button>
-                            </div>
-                        </div>
-                        <div class="tracker-scroll">
-                            <div class="chart-wrap" id="plantChartStage">
-                                <canvas id="plantHazardStatusChart"></canvas>
-                            </div>
-                        </div>
-                        <div class="table-responsive">
-                            <table class="tracker-status-table">
-                                <thead>
-                                    <tr>
-                                        <th>Plant</th>
-                                        <th class="status-total">Reported</th>
-                                        <th class="status-reported">Un-Assigned</th>
-                                        <th class="status-assigned">Action Assigned</th>
-                                        <th class="status-closed">Closed</th>
-                                        <th class="status-overdue">Overdue</th>
-                                        <th class="status-late">Closed Late</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for row in plant_status_rows %}
-                                    <tr>
-                                        <td>{{ row.plant_name }}</td>
-                                        <td class="status-total">{{ row.total }}</td>
-                                        <td class="status-reported">{{ row.reported_count }}</td>
-                                        <td class="status-assigned">{{ row.action_assigned_count }}</td>
-                                        <td class="status-closed">{{ row.closed_count }}</td>
-                                        <td class="status-overdue">{{ row.overdue_count }}</td>
-                                        <td class="status-late">{{ row.closed_late_count }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+        <div class="dashboard-card"><div class="card-body">
+            {% if plant_chart_data %}
+                <div class="tracker-panel">
+                    <div class="tracker-panel-header">
+                        <div><h5>Plant wise hazard status</h5></div>
+                        <div class="chart-mode-toggle" aria-label="Chart display mode">
+                            <button type="button" class="mode-btn active" data-chart-mode="stacked">Stacked</button>
+                            <button type="button" class="mode-btn" data-chart-mode="grouped">Grouped</button>
                         </div>
                     </div>
-                {% else %}
-                    <div class="text-center text-muted py-5">
-                        <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
-                        No plant-wise hazard data is available for the selected filters.
+                    <div class="tracker-scroll">
+                        <div class="chart-wrap" id="plantChartStage"><canvas id="plantHazardStatusChart"></canvas></div>
                     </div>
-                {% endif %}
-            </div>
-        </div>
+                    <div class="table-responsive">
+                        <table class="tracker-status-table">
+                            <thead>
+                                <tr>
+                                    <th>Plant</th>
+                                    <th class="status-total">Reported</th>
+                                    <th class="status-reported">Un-Assigned</th>
+                                    <th class="status-assigned">Action Assigned</th>
+                                    <th class="status-closed">Closed</th>
+                                    <th class="status-overdue">Overdue</th>
+                                    <th class="status-late">Closed Late</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in plant_status_rows %}
+                                <tr>
+                                    <td>{{ row.plant_name }}</td>
+                                    <td class="status-total">{{ row.total }}</td>
+                                    <td class="status-reported">{{ row.reported_count }}</td>
+                                    <td class="status-assigned">{{ row.action_assigned_count }}</td>
+                                    <td class="status-closed">{{ row.closed_count }}</td>
+                                    <td class="status-overdue">{{ row.overdue_count }}</td>
+                                    <td class="status-late">{{ row.closed_late_count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                    No plant-wise hazard data is available for the selected filters.
+                </div>
+            {% endif %}
+        </div></div>
     </div>
 </div>
 
-
-<!-- Recent Hazards Table -->
+<!-- Recent Hazards + Pagination -->
 <div class="row">
     <div class="col-lg-12 mb-4">
-        <div class="dashboard-card">
-            <div class="card-body">
-                <div class="section-header"><h5><i class="fas fa-clock mr-2"></i>Recent Hazards</h5></div>
-                <div class="table-responsive">
-                    <table class="table table-hover hazard-table">
-                        <thead>
-                            <tr>
-                                <th>Sr No</th>
-                                <th>Report</th>
-                                <th>Reported By / Department</th>
-                                <th>Assigned To / Department</th>
-                                <th>Title</th>
-                                <th>Type</th>
-                                <th>Risk Level</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for hazard in recent_hazards %}
-                            <tr>
-                                <td>
-                                    {{ page_obj.start_index|add:forloop.counter0 }}
-                                </td>
-                                <td><strong>{{ hazard.report_number }}</strong></td>
-                                <td class="reported-meta">
-                                    <strong>{{ hazard.reported_by.get_full_name|default:hazard.reported_by.username }}</strong>
-                                    <small>{{ hazard.reported_by.department.name|default:"Unassigned" }}</small>
-                                </td>
-                                <td class="reported-meta">
-                                    {% with assigned_users=hazard.get_assigned_users %}
-                                        {% for assigned_user in assigned_users %}
-                                            <strong>{{ assigned_user.get_full_name|default:assigned_user.username }}</strong><br>
-                                            <small>{{ assigned_user.department.name|default:"Unassigned" }}</small><br>
-                                        {% empty %}
-                                            <strong>Unassigned</strong><br>
-                                            <small>Unassigned</small>
-                                        {% endfor %}
-                                    {% endwith %}
-                                </td>
-                                <td>{{ hazard.hazard_title|truncatewords:5 }}</td>
-                                <td>{{ hazard.get_hazard_type_display }}</td>
-                                <td>
-                                    <span class="severity-indicator severity-{{ hazard.severity|lower }}"></span>
-                                    {{ hazard.get_severity_display }}
-                                </td>
-                                <td>{{ hazard.incident_datetime|date:"d/m/Y" }}</td>
-                                <td>
-                                    <span class="badge badge-custom {{ hazard.status_badge_class }}">
-                                        {{ hazard.effective_status_display }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <a href="{% url 'hazards:hazard_detail' hazard.pk %}" class="btn btn-sm btn-outline-primary" title="View Details"><i class="fas fa-eye"></i></a>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr><td colspan="10" class="text-center text-muted py-4"><i class="fas fa-inbox fa-3x mb-3 d-block"></i>No recent hazards found</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% comment %} {% if recent_hazards %}<div class="text-center mt-3">
-                    <a href="{% url 'hazards:hazard_list' %}" class="btn btn-outline-primary">
-                        <i class="fas fa-arrow-right mr-2"></i>View All Hazards</a></div>{% endif %} {% endcomment %}
-
-                <!-- Pagination -->
-                {% if is_paginated %}
-                    <nav aria-label="Page navigation" class="mt-4">
-                    <ul class="pagination justify-content-center">
-
-                        {% if page_obj.has_previous %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page=1{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-angle-double-left"></i>
-                            </a>
-                        </li>
-
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-angle-left"></i> Previous
-                            </a>
-                        </li>
-                        {% endif %}
-
-                        <li class="page-item active">
-                            <span class="page-link">
-                                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-                            </span>
-                        </li>
-
-                        {% if page_obj.has_next %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                Next <i class="fas fa-angle-right"></i>
-                            </a>
-                        </li>
-
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-angle-double-right"></i>
-                            </a>
-                        </li>
-                        {% endif %}
-
-                    </ul>
-                    </nav>
-                {% endif %}
+        <div class="dashboard-card"><div class="card-body">
+            <div class="section-header"><h5><i class="fas fa-clock mr-2"></i>Recent Hazards</h5></div>
+            <div class="table-responsive">
+                <table class="table table-hover hazard-table">
+                    <thead>
+                        <tr>
+                            <th>Sr No</th>
+                            <th>Report</th>
+                            <th>Reported By / Department</th>
+                            <th>Assigned To / Department</th>
+                            <th>Title</th>
+                            <th>Type</th>
+                            <th>Risk Level</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for hazard in recent_hazards %}
+                        <tr>
+                            <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                            <td><strong>{{ hazard.report_number }}</strong></td>
+                            <td class="reported-meta">
+                                <strong>{{ hazard.reported_by.get_full_name|default:hazard.reported_by.username }}</strong>
+                                <small>{{ hazard.reported_by.department.name|default:"Unassigned" }}</small>
+                            </td>
+                            <td class="reported-meta">
+                                {% with assigned_users=hazard.get_assigned_users %}
+                                    {% for assigned_user in assigned_users %}
+                                        <strong>{{ assigned_user.get_full_name|default:assigned_user.username }}</strong><br>
+                                        <small>{{ assigned_user.department.name|default:"Unassigned" }}</small><br>
+                                    {% empty %}
+                                        <strong>Unassigned</strong><br>
+                                        <small>Unassigned</small>
+                                    {% endfor %}
+                                {% endwith %}
+                            </td>
+                            <td>{{ hazard.hazard_title|truncatewords:5 }}</td>
+                            <td>{{ hazard.get_hazard_type_display }}</td>
+                            <td>
+                                <span class="severity-indicator severity-{{ hazard.severity|lower }}"></span>
+                                {{ hazard.get_severity_display }}
+                            </td>
+                            <td>{{ hazard.incident_datetime|date:"d/m/Y" }}</td>
+                            <td><span class="badge badge-custom {{ hazard.status_badge_class }}">{{ hazard.effective_status_display }}</span></td>
+                            <td>
+                                <a href="{% url 'hazards:hazard_detail' hazard.pk %}" class="btn btn-sm btn-outline-primary" title="View Details"><i class="fas fa-eye"></i></a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="10" class="text-center text-muted py-4"><i class="fas fa-inbox fa-3x mb-3 d-block"></i>No recent hazards found</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-        </div>
+            {% if is_paginated %}
+            <nav aria-label="Page navigation" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page=1{% if querystring %}&{{ querystring }}{% endif %}"><i class="fas fa-angle-double-left"></i></a></li>
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}"><i class="fas fa-angle-left"></i> Previous</a></li>
+                    {% endif %}
+                    <li class="page-item active"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Next <i class="fas fa-angle-right"></i></a></li>
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if querystring %}&{{ querystring }}{% endif %}"><i class="fas fa-angle-double-right"></i></a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div></div>
     </div>
 </div>
 
 {% endblock %}
+
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
 
-
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    
-    // --- CASCADING DROPDOWNS LOGIC ---
-    // ... (This section remains unchanged) ...
-    const plantSelect = document.getElementById('plant_filter');
-    const zoneSelect = document.getElementById('zone_filter');
-    const locationSelect = document.getElementById('location_filter');
-    const sublocationSelect = document.getElementById('sublocation_filter');
+document.addEventListener('DOMContentLoaded', function () {
 
-    plantSelect.addEventListener('change', function() {
-        const plantId = this.value;
-        zoneSelect.innerHTML = '<option value="">All Zones</option>';
-        locationSelect.innerHTML = '<option value="">All Locations</option>';
-        sublocationSelect.innerHTML = '<option value="">All Sub-Locations</option>';
-        if (plantId) {
-            fetch(`{% url 'hazards:ajax_get_zones' %}?plant_id=${plantId}`)
-                .then(response => response.json())
-                .then(data => {
-                    data.forEach(zone => {
-                        zoneSelect.add(new Option(zone.name, zone.id));
-                    });
-                });
+    // ============================================================
+    // GENERIC MULTI-FILTER SETUP
+    // ============================================================
+    function setupMultiFilter(dropdownEl, opts) {
+        opts = opts || {};
+        const filterName = dropdownEl.dataset.filter;
+        const labelEl = dropdownEl.querySelector('.multi-filter-label');
+        const allCb = dropdownEl.querySelector('.multi-filter-all');
+        const optionEls = Array.from(dropdownEl.querySelectorAll('.multi-filter-option[data-option-id]'));
+        const checkboxes = optionEls.map(el => el.querySelector('.multi-filter-checkbox')).filter(Boolean);
+        const doneBtn = dropdownEl.querySelector('.multi-filter-done');
+        const menu = dropdownEl.querySelector('.multi-filter-menu');
+
+        if (menu) menu.addEventListener('click', e => e.stopPropagation());
+
+        function updateLabel() {
+            const selected = checkboxes.filter(cb => cb.checked);
+            const allChecked = allCb && allCb.checked;
+            const every = checkboxes.length > 0 && selected.length === checkboxes.length;
+
+            if (!labelEl) return;
+            if (allChecked || selected.length === 0 || every) {
+                labelEl.textContent = opts.allLabel || 'All';
+            } else if (selected.length === 1) {
+                const span = selected[0].closest('.multi-filter-option').querySelector('span');
+                labelEl.textContent = span ? span.textContent.trim() : '1 selected';
+            } else {
+                labelEl.textContent = selected.length + ' selected';
+            }
         }
-    });
 
-    document.getElementById('zone_filter').addEventListener('change', function() {
-        const zoneId = this.value;
-        locationSelect.innerHTML = '<option value="">All Locations</option>';
-        sublocationSelect.innerHTML = '<option value="">All Sub-Locations</option>';
-        if (zoneId) {
-            fetch(`{% url 'hazards:ajax_get_locations' %}?zone_id=${zoneId}`)
-                .then(response => response.json())
-                .then(data => {
-                    data.forEach(location => {
-                        locationSelect.add(new Option(location.name, location.id));
-                    });
-                });
+        function setAllMode() {
+            checkboxes.forEach(cb => cb.checked = false);
+            if (allCb) allCb.checked = true;
+            updateLabel();
+            if (opts.onChange) opts.onChange();
         }
-    });
 
-    locationSelect.addEventListener('change', function() {
-        const locationId = this.value;
-        const sublocationSelect = document.getElementById('sublocation_filter');
-        sublocationSelect.innerHTML = '<option value="">All Sub-Locations</option>';
-        if (locationId) {
-            fetch(`{% url 'hazards:ajax_get_sublocations' %}?location_id=${locationId}`)
-                .then(response => response.json())
-                .then(data => {
-                    data.forEach(sublocation => {
-                        sublocationSelect.add(new Option(sublocation.name, sublocation.id));
-                    });
-                });
+        if (allCb) {
+            allCb.addEventListener('change', function () {
+                if (allCb.checked) {
+                    setAllMode();
+                } else if (checkboxes.every(cb => !cb.checked)) {
+                    allCb.checked = true;
+                }
+                updateLabel();
+                if (opts.onChange) opts.onChange();
+            });
         }
-    });
 
-    // --- EXPORT BUTTON LOGIC ---
-    document.getElementById('exportReportBtn').addEventListener('click', function(e) {
-        e.preventDefault();
-        const currentParams = window.location.search;
-        const exportUrl = "{% url 'hazards:export_hazards' %}" + currentParams;
-        window.location.href = exportUrl;
-    });
+        checkboxes.forEach(cb => {
+            cb.addEventListener('change', function () {
+                if (cb.checked && allCb) allCb.checked = false;
+                if (checkboxes.every(c => !c.checked)) {
+                    setAllMode();
+                } else {
+                    updateLabel();
+                }
+                if (opts.onChange) opts.onChange();
+            });
+        });
 
-    // --- CHART INITIALIZATION ---
+        if (doneBtn) {
+            doneBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
+                    jQuery(dropdownEl.querySelector('.multi-filter-toggle')).dropdown('hide');
+                }
+                if (opts.autoSubmit) {
+                    const form = document.getElementById('filterForm');
+                    if (form) form.submit();
+                }
+            });
+        }
+
+        updateLabel();
+
+        return {
+            filterName, checkboxes, optionEls, allCb, updateLabel, setAllMode,
+            getSelectedValues: () => checkboxes.filter(cb => cb.checked).map(cb => cb.value)
+        };
+    }
+
+    // ============================================================
+    // FILTER CONTROLS
+    // ============================================================
+    const plantDD = document.querySelector('.multi-filter-dropdown[data-filter="plants"]');
+    const zoneDD = document.querySelector('.multi-filter-dropdown[data-filter="zones"]');
+    const locationDD = document.querySelector('.multi-filter-dropdown[data-filter="locations"]');
+    const sublocationDD = document.querySelector('.multi-filter-dropdown[data-filter="sublocations"]');
+
+    const plantCtrl = plantDD ? setupMultiFilter(plantDD, {
+        allLabel: 'All Plants', onChange: cascadeZoneOptions
+    }) : null;
+    const zoneCtrl = zoneDD ? setupMultiFilter(zoneDD, {
+        allLabel: 'All Zones', onChange: cascadeLocationOptions
+    }) : null;
+    const locationCtrl = locationDD ? setupMultiFilter(locationDD, {
+        allLabel: 'All Locations', onChange: cascadeSublocationOptions
+    }) : null;
+    const sublocationCtrl = sublocationDD ? setupMultiFilter(sublocationDD, {
+        allLabel: 'All Sub-Locations'
+    }) : null;
+
+    setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="departments"]'), { allLabel: 'All Departments' });
+    setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="hazard_types"]'), { allLabel: 'All Types' });
+    setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="categories"]'), { allLabel: 'All Categories' });
+    setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="months"]'), { allLabel: 'All Time' });
+
+    // ============================================================
+    // CASCADING (client-side, no AJAX)
+    // ============================================================
+    function filterOptionsByParents(ctrl, parentValues) {
+        if (!ctrl) return;
+        const allowAll = !parentValues || parentValues.length === 0;
+
+        ctrl.optionEls.forEach(el => {
+            const parentId = el.dataset.parentId;
+            const matches = allowAll || parentValues.includes(String(parentId));
+            el.style.display = matches ? '' : 'none';
+            if (!matches) {
+                const cb = el.querySelector('.multi-filter-checkbox');
+                if (cb && cb.checked) cb.checked = false;
+            }
+        });
+
+        const anyChecked = ctrl.checkboxes.some(cb => cb.checked && cb.closest('.multi-filter-option').style.display !== 'none');
+        if (!anyChecked && ctrl.allCb) ctrl.allCb.checked = true;
+        else if (ctrl.allCb) ctrl.allCb.checked = false;
+        ctrl.updateLabel();
+    }
+
+    function cascadeZoneOptions() {
+        const selectedPlants = plantCtrl ? plantCtrl.getSelectedValues() : [];
+        filterOptionsByParents(zoneCtrl, selectedPlants);
+        cascadeLocationOptions();
+    }
+
+    function cascadeLocationOptions() {
+        const selectedZones = zoneCtrl ? zoneCtrl.getSelectedValues() : [];
+        filterOptionsByParents(locationCtrl, selectedZones);
+        cascadeSublocationOptions();
+    }
+
+    function cascadeSublocationOptions() {
+        const selectedLocations = locationCtrl ? locationCtrl.getSelectedValues() : [];
+        filterOptionsByParents(sublocationCtrl, selectedLocations);
+    }
+
+    if (plantCtrl) cascadeZoneOptions();
+
+    // ============================================================
+    // REMOVE FILTER HELPERS
+    // ============================================================
+    window.removeMultiFilter = function (filterName, value) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const current = urlParams.getAll(filterName);
+        urlParams.delete(filterName);
+        current.forEach(v => {
+            if (String(v) !== String(value)) urlParams.append(filterName, v);
+        });
+        window.location.href = window.location.pathname + '?' + urlParams.toString();
+    };
+
+    window.removeFilter = function (filterName) {
+        const urlParams = new URLSearchParams(window.location.search);
+        urlParams.delete(filterName);
+        if (filterName === 'plants') {
+            urlParams.delete('zones'); urlParams.delete('locations'); urlParams.delete('sublocations');
+        }
+        if (filterName === 'zones') { urlParams.delete('locations'); urlParams.delete('sublocations'); }
+        if (filterName === 'locations') { urlParams.delete('sublocations'); }
+        window.location.href = window.location.pathname + '?' + urlParams.toString();
+    };
+
+    // ============================================================
+    // EXPORT
+    // ============================================================
+    const exportBtn = document.getElementById('exportReportBtn');
+    if (exportBtn) {
+        exportBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            window.location.href = "{% url 'hazards:export_hazards' %}" + window.location.search;
+        });
+    }
+
+    // ============================================================
+    // CHARTS
+    // ============================================================
     const colors = {danger: '#dc3545', warning: '#ffc107', info: '#17a2b8', success: '#28a745', primary: '#007bff'};
-    
-    // Severity Chart (Hazards by Risk Level)
-    const severityCtx = document.getElementById('severityChart').getContext('2d');
-    const severityChart = new Chart(severityCtx, {
-        type: 'doughnut',
-        data: { labels: {{ severity_labels|safe }}, datasets: [{ data: {{ severity_data|safe }}, backgroundColor: [colors.success, colors.warning, colors.danger, colors.orange] }] },
-        options: {
-            responsive: true, 
-            maintainAspectRatio: false, 
-            plugins: { 
-                legend: { position: 'bottom' },
-                datalabels: {
-                    color: '#fff',
-                    font: { weight: 'bold', size: 16 },
-                    formatter: (value) => value > 0 ? value : ''
-                }
-            },
-            onClick: (e, elements) => {
-                if (elements.length > 0) {
-                    const label = severityChart.data.labels[elements[0].index].toLowerCase();
-                    const currentParams = new URLSearchParams(window.location.search);
-                    currentParams.set('severity', label);
-                    window.location.href = window.location.pathname + '?' + currentParams.toString();
-                }
-            }
-        },
-        plugins: [ChartDataLabels]
-    });
 
-    // Monthly Trend Chart
-    new Chart(document.getElementById('monthlyTrendChart').getContext('2d'), { type: 'line', data: { labels: {{ monthly_labels|safe }}, datasets: [{ label: 'Hazards', data: {{ monthly_data|safe }}, borderColor: colors.primary, backgroundColor: 'rgba(0,123,255,0.1)', tension: 0.4, fill: true }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
-    
-    // Status Chart (Status Distribution) - UPDATED
-    const statusChartCtx = document.getElementById('statusChart').getContext('2d');
-    new Chart(statusChartCtx, { 
-        type: 'bar', 
-        data: { 
-            labels: {{ status_labels|safe }}, 
-            datasets: [{ 
-                label: 'Hazards', 
-                data: {{ status_data|safe }}, 
-                backgroundColor: '#563d7c',
-                barPercentage: 0.4
-            }] 
-        }, 
-        options: { 
-            responsive: true, maintainAspectRatio: false, 
-            plugins: { 
-                legend: { display: false },
-                datalabels: {
-                    anchor: 'end',
-                    align: 'bottom',
-                    color: '#fff',
-                    offset: 4,
-                    font: { weight: 'bold' },
-                    formatter: (value) => value > 0 ? value : ''
-                }
-            }, 
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-            onClick: (e, elements) => {
-                if (elements.length > 0) {
-                    // This array holds the actual status keys like 'REPORTED', 'CLOSED', etc.
-                    const statusKeys = {{ status_keys|safe }};
-                    // It finds the key corresponding to the bar you clicked.
-                    const clickedStatusKey = statusKeys[elements[0].index];
-                    
-                    const currentParams = new URLSearchParams(window.location.search);
-                    // It correctly sets the URL parameter to the specific key (e.g., status=CLOSED).
-                    currentParams.set('status', clickedStatusKey);
-                    window.location.href = window.location.pathname + '?' + currentParams.toString();
-                }
-            }
-        },
-        plugins: [ChartDataLabels] // Registering the plugin
-    });
-
-    const hazardTypeCtx = document.getElementById('hazardTypeChart');
-    if(hazardTypeCtx){
-
-        const hazardTypeChart =
-        new Chart(
-            hazardTypeCtx.getContext('2d'),
-            {
-
-            type: 'bar',
-
+    const severityCtx = document.getElementById('severityChart');
+    if (severityCtx) {
+        const severityChart = new Chart(severityCtx.getContext('2d'), {
+            type: 'doughnut',
             data: {
-                labels: {{ hazard_type_labels|safe }},
-
-                datasets: [{
-                    label: 'Hazards',
-
-                    data: {{ hazard_type_counts|safe }},
-
-                    backgroundColor: [
-                        '#dc3545',
-                        '#ffc107',
-                        '#17a2b8',
-                        '#28a745',
-                        '#6f42c1'
-                    ],
-
-                    borderRadius: 10,
-                    barThickness: 35
-                }]
+                labels: {{ severity_labels|safe }},
+                datasets: [{ data: {{ severity_data|safe }},
+                    backgroundColor: [colors.success, colors.warning, colors.danger, '#fd7e14'] }]
             },
-
             options: {
-
-                responsive: true,
-                maintainAspectRatio: false,
-
+                responsive: true, maintainAspectRatio: false,
                 plugins: {
-
-                    legend: {
-                        display: false
-                    },
-
+                    legend: { position: 'bottom' },
                     datalabels: {
-                        anchor: 'center',
-                        align: 'center',
                         color: '#fff',
-
-                        font: {
-                            weight: 'bold',
-                            size: 14
-                        }
+                        font: { weight: 'bold', size: 16 },
+                        formatter: (value) => value > 0 ? value : ''
                     }
                 },
-
-                scales: {
-
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            precision: 0
-                        }
-                    }
-                },
-
                 onClick: (e, elements) => {
-
-                    if(elements.length > 0){
-
-                        const hazardTypeValues = {{ hazard_type_values|safe }};
-                        const hazardType =
-                            hazardTypeValues[elements[0].index];
-
-                        const currentParams =
-                            new URLSearchParams(
-                                window.location.search
-                            );
-
-                        currentParams.set(
-                            'hazard_type',
-                            hazardType
-                        );
-
-                        window.location.href =
-                            window.location.pathname +
-                            '?' +
-                            currentParams.toString();
+                    if (elements.length > 0) {
+                        const label = severityChart.data.labels[elements[0].index].toLowerCase();
+                        const p = new URLSearchParams(window.location.search);
+                        p.delete('severities');
+                        p.append('severities', label);
+                        window.location.href = window.location.pathname + '?' + p.toString();
                     }
                 }
             },
-
             plugins: [ChartDataLabels]
         });
     }
 
-    const overdueDepartmentCtx = document.getElementById('overdueDepartmentChart');
-    if (overdueDepartmentCtx) {
-
-        new Chart(
-            overdueDepartmentCtx.getContext('2d'),
-            {
-
-                type: 'bar',
-
-                data: {
-
-                    labels:
-                        {{ overdue_department_labels|safe }},
-
-                    datasets: [{
-
-                        label: 'Overdue Hazards',
-
-                        data:
-                            {{ overdue_department_counts|safe }},
-
-                        backgroundColor: '#dc3545',
-
-                        borderRadius: 10,
-
-                        barPercentage: 0.55,
-                        categoryPercentage: 0.72,
-                        maxBarThickness: 26
-                    }]
-                },
-
-                options: {
-
-                    responsive: true,
-
-                    maintainAspectRatio: false,
-
-                    layout: {
-                        padding: {
-                            top: 12,
-                            right: 8,
-                            left: 8
-                        }
-                    },
-
-                    plugins: {
-
-                        legend: {
-                            display: false
-                        },
-
-                        datalabels: {
-
-                            anchor: 'center',
-
-                            align: 'center',
-
-                            color: '#111827',
-
-                            font: {
-                                weight: 'bold',
-                                size: 14
-                            }
-                        }
-                    },
-
-                    scales: {
-                        x: {
-                            grid: {
-                                display: false
-                            },
-                            ticks: {
-                                color: '#4b5563',
-                                maxRotation: 45,
-                                minRotation: 45,
-                                font: {
-                                    size: 11
-                                }
-                            }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            grid: {
-                                color: '#e5e7eb'
-                            },
-                            ticks: {
-                                precision: 0,
-                                color: '#111827'
-                            }
-                        }
-                    }
-                },
-
-                plugins: [ChartDataLabels]
-            }
-        );
+    const monthlyTrendCtx = document.getElementById('monthlyTrendChart');
+    if (monthlyTrendCtx) {
+        new Chart(monthlyTrendCtx.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: {{ monthly_labels|safe }},
+                datasets: [{ label: 'Hazards', data: {{ monthly_data|safe }},
+                    borderColor: colors.primary, backgroundColor: 'rgba(0,123,255,0.1)',
+                    tension: 0.4, fill: true }]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } } }
+        });
     }
 
-    // All Hazard Categories Chart
+    const statusChartCtx = document.getElementById('statusChart');
+    if (statusChartCtx) {
+        new Chart(statusChartCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: {{ status_labels|safe }},
+                datasets: [{ label: 'Hazards', data: {{ status_data|safe }},
+                    backgroundColor: '#563d7c', barPercentage: 0.4 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    datalabels: {
+                        anchor: 'end', align: 'bottom', color: '#fff', offset: 4,
+                        font: { weight: 'bold' }, formatter: (value) => value > 0 ? value : ''
+                    }
+                },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                onClick: (e, elements) => {
+                    if (elements.length > 0) {
+                        const statusKeys = {{ status_keys|safe }};
+                        const clickedStatusKey = statusKeys[elements[0].index];
+                        const p = new URLSearchParams(window.location.search);
+                        p.set('status', clickedStatusKey);
+                        window.location.href = window.location.pathname + '?' + p.toString();
+                    }
+                }
+            },
+            plugins: [ChartDataLabels]
+        });
+    }
+
+    const hazardTypeCtx = document.getElementById('hazardTypeChart');
+    if (hazardTypeCtx) {
+        new Chart(hazardTypeCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: {{ hazard_type_labels|safe }},
+                datasets: [{ label: 'Hazards', data: {{ hazard_type_counts|safe }},
+                    backgroundColor: ['#dc3545', '#ffc107', '#17a2b8', '#28a745', '#6f42c1'],
+                    borderRadius: 10, barThickness: 35 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    datalabels: { anchor: 'center', align: 'center', color: '#fff',
+                        font: { weight: 'bold', size: 14 } }
+                },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                onClick: (e, elements) => {
+                    if (elements.length > 0) {
+                        const hv = {{ hazard_type_values|safe }};
+                        const ht = hv[elements[0].index];
+                        const p = new URLSearchParams(window.location.search);
+                        p.delete('hazard_types');
+                        p.append('hazard_types', ht);
+                        window.location.href = window.location.pathname + '?' + p.toString();
+                    }
+                }
+            },
+            plugins: [ChartDataLabels]
+        });
+    }
+
+    const overdueDeptCtx = document.getElementById('overdueDepartmentChart');
+    if (overdueDeptCtx) {
+        new Chart(overdueDeptCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: {{ overdue_department_labels|safe }},
+                datasets: [{ label: 'Overdue Hazards', data: {{ overdue_department_counts|safe }},
+                    backgroundColor: '#dc3545', borderRadius: 10,
+                    barPercentage: 0.55, categoryPercentage: 0.72, maxBarThickness: 26 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                layout: { padding: { top: 12, right: 8, left: 8 } },
+                plugins: {
+                    legend: { display: false },
+                    datalabels: { anchor: 'center', align: 'center', color: '#111827',
+                        font: { weight: 'bold', size: 14 } }
+                },
+                scales: {
+                    x: { grid: { display: false },
+                        ticks: { color: '#4b5563', maxRotation: 45, minRotation: 45, font: { size: 11 } } },
+                    y: { beginAtZero: true, grid: { color: '#e5e7eb' },
+                        ticks: { precision: 0, color: '#111827' } }
+                }
+            },
+            plugins: [ChartDataLabels]
+        });
+    }
+
     const allCategoryCtx = document.getElementById('allCategoryChart');
     if (allCategoryCtx) {
         const categoryLabels = {{ all_category_labels|safe }};
         const categoryValues = {{ all_category_values|safe }};
         const categoryStatusData = {{ all_category_status_data|safe }};
-        const categoryChartStage = document.getElementById('categoryChartStage');
-        if (categoryChartStage) {
-            categoryChartStage.style.height = `${Math.max(420, categoryLabels.length * 34 + 120)}px`;
-        }
+        const catStage = document.getElementById('categoryChartStage');
+        if (catStage) catStage.style.height = `${Math.max(420, categoryLabels.length * 34 + 120)}px`;
 
-        const categoryChart = new Chart(allCategoryCtx.getContext('2d'), {
+        new Chart(allCategoryCtx.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: categoryLabels,
                 datasets: [
                 {% if not selected_status %}
-                {
-                    label: 'Reported',
-                    data: {{ all_category_counts|safe }},
-                    backgroundColor: '#007bff',
-                    borderRadius: 8,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                },
+                { label: 'Reported', data: {{ all_category_counts|safe }}, backgroundColor: '#007bff', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
                 {% endif %}
-                {
-                    label: 'Un-Assigned',
-                    data: categoryStatusData.REPORTED,
-                    backgroundColor: '#6c757d',
-                    borderRadius: 8,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Action Assigned',
-                    data: categoryStatusData.ACTION_ASSIGNED,
-                    backgroundColor: '#f0ad4e',
-                    borderRadius: 8,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Closed',
-                    data: categoryStatusData.CLOSED,
-                    backgroundColor: '#28a745',
-                    borderRadius: 8,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Overdue',
-                    data: categoryStatusData.OVERDUE,
-                    backgroundColor: '#dc3545',
-                    borderRadius: 8,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Closed Late',
-                    data: categoryStatusData.CLOSED_LATE,
-                    backgroundColor: '#6f42c1',
-                    borderRadius: 8,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }]
+                { label: 'Un-Assigned', data: categoryStatusData.REPORTED, backgroundColor: '#6c757d', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Action Assigned', data: categoryStatusData.ACTION_ASSIGNED, backgroundColor: '#f0ad4e', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Closed', data: categoryStatusData.CLOSED, backgroundColor: '#28a745', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Overdue', data: categoryStatusData.OVERDUE, backgroundColor: '#dc3545', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Closed Late', data: categoryStatusData.CLOSED_LATE, backgroundColor: '#6f42c1', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 }
+                ]
             },
             options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
+                indexAxis: 'y', responsive: true, maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        display: true,
-                        position: 'top',
-                        align: 'start',
-                        labels: {
-                            color: '#4b5563',
-                            boxWidth: 14,
-                            padding: 22,
-                            font: {
-                                size: 14
-                            }
-                        }
-                    },
+                    legend: { display: true, position: 'top', align: 'start',
+                        labels: { color: '#4b5563', boxWidth: 14, padding: 22, font: { size: 14 } } },
                     datalabels: {
-                        display: (context) => context.dataset.data[context.dataIndex] > 0,
-                        anchor: 'center',
-                        align: 'center',
-                        color: '#ffffff',
+                        display: (ctx) => ctx.dataset.data[ctx.dataIndex] > 0,
+                        anchor: 'center', align: 'center', color: '#fff',
                         font: { weight: 'bold', size: 12 },
                         formatter: (value) => value > 0 ? value : ''
                     }
                 },
                 scales: {
-                    x: {
-                        beginAtZero: true,
-                        stacked: true,
-                        grid: {
-                            color: '#e5e7eb'
-                        },
-                        ticks: {
-                            precision: 0,
-                            color: '#111827'
-                        }
-                    },
-                    y: {
-                        stacked: true,
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            color: '#4b5563',
-                            font: {
-                                size: 11,
-                                weight: 'bold'
-                            }
-                        }
-                    }
+                    x: { beginAtZero: true, stacked: true, grid: { color: '#e5e7eb' },
+                        ticks: { precision: 0, color: '#111827' } },
+                    y: { stacked: true, grid: { display: false },
+                        ticks: { color: '#4b5563', font: { size: 11, weight: 'bold' } } }
                 },
                 onClick: (e, elements) => {
                     if (elements.length > 0) {
-                        const clickedCategoryValue = categoryValues[elements[0].index];
-                        if (!clickedCategoryValue) {
-                            return;
-                        }
-                        const currentParams = new URLSearchParams(window.location.search);
-                        currentParams.set('category', clickedCategoryValue);
-                        window.location.href = window.location.pathname + '?' + currentParams.toString();
+                        const cv = categoryValues[elements[0].index];
+                        if (!cv) return;
+                        const p = new URLSearchParams(window.location.search);
+                        p.delete('categories');
+                        p.append('categories', cv);
+                        window.location.href = window.location.pathname + '?' + p.toString();
                     }
                 }
             },
@@ -1343,126 +1131,53 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Department Chart (Hazards by Department) - UPDATED
-    const departmentChartCtx = document.getElementById('departmentChart');
-    if (departmentChartCtx) {
-        const departmentLabels = {{ department_labels|safe }};
-        const departmentIds = {{ department_ids|safe }};
-        const departmentChartStage = departmentChartCtx.closest('.dept-chart-stage');
-        if (departmentChartStage) {
-            departmentChartStage.style.width = `${Math.max(1400, departmentLabels.length * 150)}px`;
-        }
-        new Chart(departmentChartCtx.getContext('2d'), {
+    const deptChartCtx = document.getElementById('departmentChart');
+    if (deptChartCtx) {
+        const deptLabels = {{ department_labels|safe }};
+        const deptIds = {{ department_ids|safe }};
+        const stage = deptChartCtx.closest('.dept-chart-stage');
+        if (stage) stage.style.width = `${Math.max(1400, deptLabels.length * 150)}px`;
+
+        new Chart(deptChartCtx.getContext('2d'), {
             type: 'bar',
             data: {
-                labels: departmentLabels,
+                labels: deptLabels,
                 datasets: [
                 {% if not selected_status %}
-                {
-                    label: 'Reported',
-                    data: {{ department_total_data|safe }},
-                    backgroundColor: '#007bff',
-                    barPercentage: 0.56,
-                    categoryPercentage: 0.72,
-                    maxBarThickness: 26
-                },
+                { label: 'Reported', data: {{ department_total_data|safe }}, backgroundColor: '#007bff', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
                 {% endif %}
-                {
-                    label: 'Un-Assigned',
-                    data: {{ department_reported_data|safe }},
-                    backgroundColor: '#6c757d',
-                    barPercentage: 0.56,
-                    categoryPercentage: 0.72,
-                    maxBarThickness: 26
-                }, {
-                    label: 'Action Assigned',
-                    data: {{ department_action_assigned_data|safe }},
-                    backgroundColor: '#f0ad4e',
-                    barPercentage: 0.56,
-                    categoryPercentage: 0.72,
-                    maxBarThickness: 26
-                }, {
-                    label: 'Closed',
-                    data: {{ department_closed_data|safe }},
-                    backgroundColor: '#28a745',
-                    barPercentage: 0.56,
-                    categoryPercentage: 0.72,
-                    maxBarThickness: 26
-                }, {
-                    label: 'Overdue',
-                    data: {{ department_overdue_data|safe }},
-                    backgroundColor: '#dc3545',
-                    barPercentage: 0.56,
-                    categoryPercentage: 0.72,
-                    maxBarThickness: 26
-                }, {
-                    label: 'Closed Late',
-                    data: {{ department_closed_late_data|safe }},
-                    backgroundColor: '#6f42c1',
-                    barPercentage: 0.56,
-                    categoryPercentage: 0.72,
-                    maxBarThickness: 26
-                }]
+                { label: 'Un-Assigned', data: {{ department_reported_data|safe }}, backgroundColor: '#6c757d', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
+                { label: 'Action Assigned', data: {{ department_action_assigned_data|safe }}, backgroundColor: '#f0ad4e', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
+                { label: 'Closed', data: {{ department_closed_data|safe }}, backgroundColor: '#28a745', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
+                { label: 'Overdue', data: {{ department_overdue_data|safe }}, backgroundColor: '#dc3545', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
+                { label: 'Closed Late', data: {{ department_closed_late_data|safe }}, backgroundColor: '#6f42c1', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 }
+                ]
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                layout: {
-                    padding: {
-                        top: 18,
-                        right: 10,
-                        left: 10
-                    }
-                },
+                responsive: true, maintainAspectRatio: false,
+                layout: { padding: { top: 18, right: 10, left: 10 } },
                 plugins: {
                     legend: { position: 'bottom' },
-                    // ✅ CHANGED: Data labels configuration for Department chart
                     datalabels: {
-                        anchor: 'end',
-                        align: 'top',
-                        color: '#111827',
-                        offset: 6,
-                        font: {
-                            weight: 'bold',
-                            size: 12
-                        },
+                        anchor: 'end', align: 'top', color: '#111827', offset: 6,
+                        font: { weight: 'bold', size: 12 },
                         formatter: (value) => value > 0 ? value : ''
                     }
                 },
                 scales: {
-                    x: {
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            color: '#4b5563',
-                            maxRotation: 45,
-                            minRotation: 45,
-                            font: {
-                                size: 11
-                            }
-                        }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        grid: {
-                            color: '#e5e7eb'
-                        },
-                        ticks: {
-                            precision: 0,
-                            color: '#111827'
-                        }
-                    }
+                    x: { grid: { display: false },
+                        ticks: { color: '#4b5563', maxRotation: 45, minRotation: 45, font: { size: 11 } } },
+                    y: { beginAtZero: true, grid: { color: '#e5e7eb' },
+                        ticks: { precision: 0, color: '#111827' } }
                 },
                 onClick: (e, elements) => {
                     if (elements.length > 0) {
-                        const clickedDepartmentId = departmentIds[elements[0].index];
-                        if (!clickedDepartmentId) {
-                            return;
-                        }
-                        const currentParams = new URLSearchParams(window.location.search);
-                        currentParams.set('department', clickedDepartmentId);
-                        window.location.href = window.location.pathname + '?' + currentParams.toString();
+                        const id = deptIds[elements[0].index];
+                        if (!id) return;
+                        const p = new URLSearchParams(window.location.search);
+                        p.delete('departments');
+                        p.append('departments', id);
+                        window.location.href = window.location.pathname + '?' + p.toString();
                     }
                 }
             },
@@ -1470,230 +1185,92 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Plant Wise Hazard Status Tracker
-    const plantHazardStatusCtx = document.getElementById('plantHazardStatusChart');
-    if (plantHazardStatusCtx) {
+    const plantChartCtx = document.getElementById('plantHazardStatusChart');
+    if (plantChartCtx) {
         const plantLabels = {{ plant_chart_labels|safe }};
         const plantIds = {{ plant_chart_ids|safe }};
-        const plantChartStage = document.getElementById('plantChartStage');
-        const chartModeButtons = Array.from(document.querySelectorAll('[data-chart-mode]'));
-        const chartColors = {
-            tota_reported: '#007bff',
-            reported: '#6c757d',
-            assigned: '#f0ad4e',
-            closed: '#1cc88a',
-            overdue: '#e74a3b',
-            late: '#6f42c1'
-        };
-        let plantStatusChart;
+        const plantStage = document.getElementById('plantChartStage');
+        const modeButtons = Array.from(document.querySelectorAll('[data-chart-mode]'));
+        const chColors = { total: '#007bff', reported: '#6c757d', assigned: '#f0ad4e', closed: '#1cc88a', overdue: '#e74a3b', late: '#6f42c1' };
+        let chart;
 
-        function resizePlantChart(mode) {
-            if (!plantChartStage) {
-                return;
-            }
+        function resize(mode) {
+            if (!plantStage) return;
             const rowHeight = mode === 'grouped' ? 86 : 58;
-            plantChartStage.style.width = '100%';
-            plantChartStage.style.height = `${Math.max(460, plantLabels.length * rowHeight + 120)}px`;
+            plantStage.style.width = '100%';
+            plantStage.style.height = `${Math.max(460, plantLabels.length * rowHeight + 120)}px`;
         }
 
-        function setChartMode(mode) {
-            const isStacked = mode === 'stacked';
-            plantStatusChart.options.scales.x.stacked = isStacked;
-            plantStatusChart.options.scales.y.stacked = isStacked;
-            plantStatusChart.data.datasets.forEach((dataset) => {
-                dataset.barPercentage = isStacked ? 0.72 : 0.95;
-                dataset.categoryPercentage = isStacked ? 0.58 : 0.82;
+        function setMode(mode) {
+            const stacked = mode === 'stacked';
+            chart.options.scales.x.stacked = stacked;
+            chart.options.scales.y.stacked = stacked;
+            chart.data.datasets.forEach(ds => {
+                ds.barPercentage = stacked ? 0.72 : 0.95;
+                ds.categoryPercentage = stacked ? 0.58 : 0.82;
             });
-            chartModeButtons.forEach((button) => {
-                button.classList.toggle('active', button.dataset.chartMode === mode);
-            });
-            resizePlantChart(mode);
-            plantStatusChart.update();
+            modeButtons.forEach(b => b.classList.toggle('active', b.dataset.chartMode === mode));
+            resize(mode);
+            chart.update();
         }
 
-        resizePlantChart('stacked');
-        plantStatusChart = new Chart(plantHazardStatusCtx.getContext('2d'), {
+        resize('stacked');
+        chart = new Chart(plantChartCtx.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: plantLabels,
                 datasets: [
                 {% if not selected_status %}
-                {
-                    label: 'Reported',
-                    data: {{ plant_total_data|safe }},
-                    backgroundColor: chartColors.tota_reported,
-                    borderColor: chartColors.tota_reported,
-                    borderWidth: 0,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                },
+                { label: 'Reported', data: {{ plant_total_data|safe }}, backgroundColor: chColors.total, barPercentage: 0.72, categoryPercentage: 0.58 },
                 {% endif %}
-                {
-                    label: 'Un-Assigned',
-                    data: {{ plant_reported_data|safe }},
-                    backgroundColor: chartColors.reported,
-                    borderColor: chartColors.reported,
-                    borderWidth: 0,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Action Assigned',
-                    data: {{ plant_action_assigned_data|safe }},
-                    backgroundColor: chartColors.assigned,
-                    borderColor: chartColors.assigned,
-                    borderWidth: 0,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Closed',
-                    data: {{ plant_closed_data|safe }},
-                    backgroundColor: chartColors.closed,
-                    borderColor: chartColors.closed,
-                    borderWidth: 0,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Overdue',
-                    data: {{ plant_overdue_data|safe }},
-                    backgroundColor: chartColors.overdue,
-                    borderColor: chartColors.overdue,
-                    borderWidth: 0,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }, {
-                    label: 'Closed Late',
-                    data: {{ plant_closed_late_data|safe }},
-                    backgroundColor: chartColors.late,
-                    borderColor: chartColors.late,
-                    borderWidth: 0,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.58
-                }]
+                { label: 'Un-Assigned', data: {{ plant_reported_data|safe }}, backgroundColor: chColors.reported, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Action Assigned', data: {{ plant_action_assigned_data|safe }}, backgroundColor: chColors.assigned, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Closed', data: {{ plant_closed_data|safe }}, backgroundColor: chColors.closed, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Overdue', data: {{ plant_overdue_data|safe }}, backgroundColor: chColors.overdue, barPercentage: 0.72, categoryPercentage: 0.58 },
+                { label: 'Closed Late', data: {{ plant_closed_late_data|safe }}, backgroundColor: chColors.late, barPercentage: 0.72, categoryPercentage: 0.58 }
+                ]
             },
             options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
+                indexAxis: 'y', responsive: true, maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        display: true,
-                        position: 'top',
-                        align: 'start',
-                        labels: {
-                            color: '#4b5563',
-                            boxWidth: 14,
-                            padding: 22,
-                            font: {
-                                size: 14
-                            }
-                        }
-                    },
-                    tooltip: {
-                        mode: 'nearest',
-                        intersect: true,
-                        backgroundColor: '#1f2937',
-                        titleColor: '#fff',
-                        bodyColor: '#f5f5f5',
-                        borderColor: '#e5e7eb',
-                        borderWidth: 1
-                    },
+                    legend: { display: true, position: 'top', align: 'start',
+                        labels: { color: '#4b5563', boxWidth: 14, padding: 22, font: { size: 14 } } },
+                    tooltip: { mode: 'nearest', intersect: true,
+                        backgroundColor: '#1f2937', titleColor: '#fff', bodyColor: '#f5f5f5',
+                        borderColor: '#e5e7eb', borderWidth: 1 },
                     datalabels: {
-                        display: (context) => context.dataset.data[context.dataIndex] > 0,
-                        anchor: 'center',
-                        align: 'center',
-                        color: '#ffffff',
-                        backgroundColor: 'rgba(17, 24, 39, 0.72)',
-                        borderRadius: 4,
-                        padding: {
-                            top: 2,
-                            bottom: 2,
-                            left: 4,
-                            right: 4
-                        },
-                        clamp: true,
-                        clip: false,
-                        font: {
-                            weight: 'bold',
-                            size: 11
-                        },
-                        formatter: (value) => value > 0 ? value : ''
+                        display: (ctx) => ctx.dataset.data[ctx.dataIndex] > 0,
+                        anchor: 'center', align: 'center', color: '#fff',
+                        backgroundColor: 'rgba(17,24,39,0.72)', borderRadius: 4,
+                        padding: { top: 2, bottom: 2, left: 4, right: 4 },
+                        clamp: true, clip: false,
+                        font: { weight: 'bold', size: 11 },
+                        formatter: (v) => v > 0 ? v : ''
                     }
                 },
                 scales: {
-                    x: {
-                        stacked: true,
-                        grid: {
-                            color: 'rgba(148, 163, 184, 0.22)',
-                            zeroLineColor: 'rgba(75, 85, 99, 0.28)'
-                        },
-                        ticks: {
-                            beginAtZero: true,
-                            precision: 0,
-                            color: '#6b7280',
-                            font: {
-                                weight: 'bold'
-                            }
-                        }
-                    },
-                    y: {
-                        stacked: true,
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            color: '#4b5563',
-                            font: {
-                                weight: 'bold',
-                                size: 13
-                            }
-                        }
-                    }
+                    x: { stacked: true,
+                        grid: { color: 'rgba(148,163,184,0.22)', zeroLineColor: 'rgba(75,85,99,0.28)' },
+                        ticks: { beginAtZero: true, precision: 0, color: '#6b7280', font: { weight: 'bold' } } },
+                    y: { stacked: true, grid: { display: false },
+                        ticks: { color: '#4b5563', font: { weight: 'bold', size: 13 } } }
                 },
                 onClick: (e, elements) => {
                     if (elements.length > 0) {
-                        const clickedPlantId = plantIds[elements[0].index];
-                        if (!clickedPlantId) {
-                            return;
-                        }
-                        const currentParams = new URLSearchParams(window.location.search);
-                        currentParams.set('plant', clickedPlantId);
-                        window.location.href = window.location.pathname + '?' + currentParams.toString();
+                        const id = plantIds[elements[0].index];
+                        if (!id) return;
+                        const p = new URLSearchParams(window.location.search);
+                        p.delete('plants');
+                        p.append('plants', id);
+                        window.location.href = window.location.pathname + '?' + p.toString();
                     }
                 }
             },
             plugins: [ChartDataLabels]
         });
 
-        chartModeButtons.forEach((button) => {
-            button.addEventListener('click', () => {
-                setChartMode(button.dataset.chartMode);
-            });
-        });
+        modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.chartMode)));
     }
-
-}); // DOMContentLoaded listener ends here.
-
-// --- REMOVE FILTER FUNCTION ---
-// ... (This section remains unchanged) ...
-function removeFilter(filterName) {
-    const urlParams = new URLSearchParams(window.location.search);
-    urlParams.delete(filterName);
-    
-    if (filterName === 'plant') {
-        urlParams.delete('zone');
-        urlParams.delete('location'); 
-        urlParams.delete('sublocation');
-    }
-    if (filterName === 'zone') {
-        urlParams.delete('location');
-        urlParams.delete('sublocation');
-    }
-    if (filterName === 'location') {
-        urlParams.delete('sublocation');
-    }
-    
-    window.location.href = window.location.pathname + '?' + urlParams.toString();
-}
-
+});
 </script>
 {% endblock %}

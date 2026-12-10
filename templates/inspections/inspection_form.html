@@ -401,17 +401,25 @@
                 {% endif %}
                 
                 <!-- Remarks -->
+                {% if tq.question.is_remarks_mandatory %}
                 <div class="form-group mb-2">
                     <label class="font-weight-bold">
-                        Remarks 
-                        {% if tq.question.is_remarks_mandatory %}<span class="text-danger">*</span>{% endif %}
+                        Remarks <span class="text-danger">*</span>
                     </label>
-                    <textarea name="remarks_{{ tq.question.id }}" 
-                              class="form-control {% if tq.remarks_error %}is-invalid{% endif %}" 
-                              rows="2"
-                              placeholder="Add your observations or comments...">{{ tq.prefill_remarks }}</textarea>
-                    <div class="invalid-feedback" style="{% if tq.remarks_error %}display:block;{% endif %}" id="error_remarks_{{ tq.question.id }}">{% if tq.remarks_error %}{{ tq.remarks_error }}{% endif %}</div>
+                    <textarea
+                        name="remarks_{{ tq.question.id }}"
+                        class="form-control {% if tq.remarks_error %}is-invalid{% endif %}"
+                        rows="2"
+                        placeholder="Enter your remarks or observations..."
+                        required>{{ tq.prefill_remarks }}</textarea>
+                    <div
+                        class="invalid-feedback"
+                        style="{% if tq.remarks_error %}display:block;{% endif %}"
+                        id="error_remarks_{{ tq.question.id }}">
+                        {% if tq.remarks_error %}{{ tq.remarks_error }}{% endif %}
+                    </div>
                 </div>
+                {% endif %}
                 
                 <!-- Photo Upload -->
                 {% if tq.question.is_photo_required %}

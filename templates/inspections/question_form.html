@@ -235,19 +235,43 @@ $(document).ready(function() {
     // Auto-resize textarea
     $('textarea').each(function () {
         this.style.height = this.scrollHeight + 'px';
-        this.style.overflowY='hidden';
+        this.style.overflowY = 'hidden';
     }).on('input', function() {
         this.style.height = 'auto';
-        this.style.height = (this.scrollHeight) + 'px';
+        this.style.height = this.scrollHeight + 'px';
+    });
+
+    // Remarks Mandatory based on Question Type
+    function handleRemarksMandatory() {
+        let questionType = $('#id_question_type').val();
+        let remarksCheckbox = $('#id_is_remarks_mandatory');
+
+        if (questionType === 'TEXT') {
+            // Uncheck and disable
+            remarksCheckbox.prop('checked', false);
+            remarksCheckbox.prop('disabled', true);
+        } else {
+            // Enable for other question types
+            remarksCheckbox.prop('disabled', false);
+        }
+    }
+
+    // Run on page load (also handles edit form)
+    handleRemarksMandatory();
+
+    // Run whenever Question Type changes
+    $('#id_question_type').on('change', function() {
+        handleRemarksMandatory();
     });
 
     // Show tooltip for flags
     $('[data-toggle="tooltip"]').tooltip();
-        let formSubmitting = false;
-    $('form').on('submit', function(e) {
 
+    let formSubmitting = false;
+
+    $('form').on('submit', function(e) {
         if (formSubmitting) {
-            e.preventDefault();   // Stop second submission
+            e.preventDefault();
             return false;
         }
 
@@ -255,6 +279,7 @@ $(document).ready(function() {
 
         let form = $(this);
         form.find('button[type="submit"]').prop('disabled', true);
+
         form.find('button[type="submit"]').each(function() {
             let btn = $(this);
             btn.data('original-text', btn.html());

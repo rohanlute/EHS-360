@@ -32,13 +32,17 @@
                 <i class="fas fa-ban"></i> Cancel Schedule
             </a>
             {% endif %}
-
             {% if can_restart %}
-            <a href="{% url 'inspections:schedule_restart' schedule.pk %}" class="btn btn-danger">
-                <i class="fas fa-redo"></i> Restart Inspection
-            </a>
+            <form method="post"
+                action="{% url 'inspections:schedule_restart' schedule.pk %}"
+                style="display:inline;"
+                onsubmit="return confirm('Restart this overdue inspection? Any draft will be cleared.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">
+                    <i class="fas fa-redo"></i> Restart Inspection
+                </button>
+            </form>
             {% endif %}
-            
             {% if schedule.status != 'COMPLETED' and schedule.status != 'LATE_CLOSE' and schedule.status != 'CANCELLED' %}
             <a href="{% url 'inspections:schedule_send_reminder' schedule.pk %}" class="btn btn-info" id="sendReminderBtn">
                 <i class="fas fa-bell"></i> Send Reminder

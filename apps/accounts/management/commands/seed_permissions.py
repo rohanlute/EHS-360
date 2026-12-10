@@ -51,6 +51,9 @@ class Command(BaseCommand):
              'INJURY', 'CLOSE', 7),
             ('EXPORT_INJURY_PDF','Export Injury PDF','Can export injuries pdf',
             'INJURY','EXPORT',8),
+            ('ACCESS_PLANT_INJURY_DATA', 'Access Plant Injury Data',
+            'Can view all Injury Reported items within their assigned plants',
+            'INJURY', 'VIEW', 9),
             
             # === HAZARD MODULE ===
             ('ACCESS_HAZARD_MODULE', 'Access Hazard Module', 'Can access hazard module', 
@@ -69,6 +72,9 @@ class Command(BaseCommand):
              'HAZARD', 'MANAGE', 5),
             ('EXPORT_HAZARD_PDF','Export Hazard PDF','Can export hazards pdf',
             'HAZARD','EXPORT',6),
+            ('ACCESS_PLANT_HAZARD_DATA', 'Access Plant Hazard Data',
+            'Can view all Hazard Reported items within their assigned plants',
+            'HAZARD', 'VIEW', 7),
             # ('DELETE_HAZARD_ACTION', 'Delete Hazard Action', 'Can delete action items', 
             #  'HAZARD', 'MANAGE', 6),
             # ('APPROVE_HAZARD', 'Approve Hazard', 'Can approve hazards', 
@@ -81,7 +87,7 @@ class Command(BaseCommand):
              'INSPECTION', 'MODULE_ACCESS', 0),
             ('CREATE_INSPECTION', 'Create Inspection', 'Can create inspections', 
              'INSPECTION', 'CREATE', 1),
-            ('CONDUCT_INSPECTION', 'Conduct Inspection', 'Can conduct inspections', 
+            ('CONDUCT_INSPECTION', 'Conduct/My Inspection', 'Can conduct inspections', 
              'INSPECTION', 'MANAGE', 2),
             ('VIEW_INSPECTION', 'View Inspection', 'Can view inspections', 
              'INSPECTION', 'VIEW', 3),
@@ -93,6 +99,9 @@ class Command(BaseCommand):
             'INSPECTION', 'VIEW', 5),
             ('MANAGE_INSPECTION_CONFIGURATION', 'Manage Inspection Configuration', 'Can manage inspection configuration',
             'INSPECTION', 'MANAGE', 6),
+            ('ACCESS_PLANT_DATA', 'Access Plant Inspection Data',
+            'Can view all inspection schedules and records within their assigned plants',
+            'INSPECTION', 'VIEW', 7),
             # === REPORTS MODULE ===
             # ('ACCESS_REPORTS_MODULE', 'Access Reports Module', 'Can access reports module', 
             #  'REPORTS', 'MODULE_ACCESS', 0),
@@ -120,6 +129,35 @@ class Command(BaseCommand):
             #  'ENV_DATA', 'MANAGE', 5),
             ('EXPORT_ENV_DATA', 'Export Env Data', 'Can export data', 
              'ENV_DATA', 'EXPORT', 3),
+            
+            # ==========================================================
+            # INDUCTION MANAGEMENT
+            # ==========================================================
+
+            # Induction Dashboard and Scorecard
+            ('ACCESS_INDUCTION', 'Access Induction',
+            'Can access induction dashboard and scorecard',
+            'INDUCTION', 'MODULE_ACCESS', 1),
+
+            # Question Management
+            ('ACCESS_INDUCTION_QUE', 'Access Induction Questions',
+            'Can access and manage induction questions',
+            'INDUCTION', 'MODULE_ACCESS', 2),
+
+            # Video Management
+            ('ACCESS_INDUCTION_VIDEO', 'Access Induction Videos',
+            'Can access and manage induction videos',
+            'INDUCTION', 'MODULE_ACCESS', 3),
+
+            # Assign Questions - View
+            ('VIEW_ASSIGN_QUE', 'View Assigned Questions',
+            'Can view assigned induction questions',
+            'INDUCTION', 'VIEW', 4),
+
+            # Assign Questions - Add
+            ('ADD/EDIT_ASSIGN_QUE', 'Add/Edit Assigned Questions',
+            'Can assign and edit question assignments',
+            'INDUCTION', 'CREATE', 5),
         ]
 
         created = 0

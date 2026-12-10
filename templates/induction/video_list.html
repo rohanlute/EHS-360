@@ -13,46 +13,67 @@
 
 {% block content %}
 <style>
-  .ind-stat { border-radius: 10px; padding: 16px 20px; background: #fff; border: 1px solid #e3e6f0; display: flex; align-items: center; gap: 14px; transition: transform .15s ease, box-shadow .15s ease; height: 100%; }
-  .ind-stat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.06); }
-  .ind-stat-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0; }
-  .ind-stat-body b { display: block; font-size: 22px; line-height: 1.1; color: #2c3e50; }
-  .ind-stat-body span { font-size: 12.5px; color: #6c757d; text-transform: uppercase; letter-spacing: .04em; }
-  .ind-stat-icon.bg-primary  { background: linear-gradient(135deg, #4e73df, #2e59d9); }
-  .ind-stat-icon.bg-success  { background: linear-gradient(135deg, #1cc88a, #13855c); }
-  .ind-stat-icon.bg-warning  { background: linear-gradient(135deg, #f6c23e, #dda20a); }
-  .ind-stat-icon.bg-info     { background: linear-gradient(135deg, #36b9cc, #258391); }
-  .ind-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; background: #f8f9fc; border-radius: 10px; margin-bottom: 16px; border: 1px solid #e3e6f0; }
-  .ind-toolbar .search-wrap { flex: 1 1 280px; position: relative; }
-  .ind-toolbar .search-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #adb5bd; pointer-events: none; }
-  .ind-toolbar .search-wrap input { padding-left: 36px; border-radius: 8px; border: 1px solid #d1d3e2; height: 40px; }
-  .ind-toolbar .search-wrap input:focus { border-color: #4e73df; box-shadow: 0 0 0 .15rem rgba(78,115,223,.2); }
-  .vid-table thead th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: #6c757d; background: #f8f9fc; border-top: none; padding: 12px 16px; font-weight: 600; }
+  /* ============================================================
+     VIDEO TABLE — matches category_list.html theme
+     ============================================================ */
+  .vid-table thead th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: #6c757d;
+    background: #f8f9fc;
+    border-top: none;
+    padding: 12px 16px;
+    font-weight: 600;
+  }
   .vid-table tbody td { padding: 14px 16px; vertical-align: middle; }
-  .vid-table tbody tr { transition: background .1s; }
   .vid-table tbody tr:hover { background: #f8f9fc; }
-  .vid-lang-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; background: rgba(78,115,223,.1); color: #4e73df; font-size: 12px; font-weight: 600; }
+
+  .vid-lang-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 99px;
+    background: rgba(78,115,223,.1); color: #4e73df;
+    font-size: 12px; font-weight: 600;
+  }
   .vid-lang-badge .code { opacity: .65; font-size: 10.5px; text-transform: uppercase; }
+
   .vid-file { display: flex; align-items: center; gap: 10px; }
-  .vid-file .icon { width: 36px; height: 36px; border-radius: 8px; background: #f1f3f8; color: #4e73df; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .vid-file .icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: #f1f3f8; color: #4e73df;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
   .vid-file .meta { min-width: 0; }
-  .vid-file .name { font-size: 13.5px; font-weight: 500; color: #2c3e50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vid-file .name {
+    font-size: 13.5px; font-weight: 500; color: #2c3e50;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .vid-file .sub { font-size: 11.5px; color: #858796; }
-  .vid-actions .btn { width: 32px; height: 32px; padding: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; transition: all .15s; }
+
+  /* table-actions column matches category_list.html */
+  .vid-actions .btn {
+    width: 32px; height: 32px; padding: 0; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid transparent; transition: all .15s;
+  }
   .vid-actions .btn-play { color: #1cc88a; }
   .vid-actions .btn-play:hover { background: rgba(28,200,138,.1); border-color: rgba(28,200,138,.3); }
   .vid-actions .btn-edit { color: #4e73df; }
   .vid-actions .btn-edit:hover { background: rgba(78,115,223,.1); border-color: rgba(78,115,223,.3); }
   .vid-actions .btn-del { color: #e74a3b; }
   .vid-actions .btn-del:hover { background: rgba(231,74,59,.1); border-color: rgba(231,74,59,.3); }
+
+  /* Empty state matches category_list.html */
   .vid-empty { padding: 60px 20px; text-align: center; }
   .vid-empty i { font-size: 54px; color: #d1d3e2; margin-bottom: 16px; display: block; }
   .vid-empty h5 { color: #5a5c69; margin-bottom: 8px; }
   .vid-empty p { color: #858796; margin-bottom: 20px; }
+
   #videoPreviewModal video { width: 100%; border-radius: 8px; background: #000; max-height: 60vh; }
 
   /* ============================================================
-     UPLOAD MODAL
+     UPLOAD MODAL — unchanged from your working version
      ============================================================ */
   #videoModal { --a:#4e73df; --a-soft:rgba(78,115,223,.09); --a-line:#c9d6f7; --ink:#1f2d3d; --mut:#7b8794; --line:#e4e8f0; --ok:#16a34a; --bad:#dc2626; }
   #videoModal .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px -20px rgba(31,45,61,.45); }
@@ -71,7 +92,6 @@
   .uv-step-head h6 { margin: 0; font-size: 14px; font-weight: 800; color: var(--ink); }
   .uv-step-head .hint { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--mut); background: #eef2f8; padding: 4px 10px; border-radius: 99px; white-space: nowrap; }
 
-  /* language picker */
   .uv-search { position: relative; margin-bottom: 10px; }
   .uv-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 12px; }
   .uv-search input { width: 100%; height: 38px; border: 1px solid #d6dce8; border-radius: 10px; padding: 0 12px 0 34px; font-size: 13px; }
@@ -92,7 +112,6 @@
   .uv-note.show { display: block; }
   .uv-all-done { background: #e7f7ee; color: #13855c; border-radius: 10px; }
 
-  /* dropzone */
   .uv-zone { border: 2px dashed #cdd5e1; border-radius: 14px; padding: 26px 16px; text-align: center; background: #fafbff; cursor: pointer; transition: .15s; }
   .uv-zone:hover, .uv-zone.dragover { border-color: var(--a); background: var(--a-soft); }
   .uv-zone:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
@@ -102,7 +121,6 @@
   .uv-zone input { display: none; }
   .uv-zone.locked { opacity: .5; pointer-events: none; }
 
-  /* file card */
   .uv-file { display: none; gap: 14px; align-items: center; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; background: #fff; }
   .uv-file.show { display: flex; }
   .uv-thumb { width: 120px; height: 72px; border-radius: 10px; background: #0f172a; overflow: hidden; flex-shrink: 0; position: relative; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 22px; }
@@ -117,7 +135,6 @@
   .uv-current { display: none; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--mut); background: #eef2f8; border-radius: 10px; padding: 8px 12px; }
   .uv-current.show { display: block; }
 
-  /* progress */
   .uv-progress { display: none; margin-top: 12px; }
   .uv-progress.show { display: block; }
   .uv-progress .top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #4a5568; margin-bottom: 6px; }
@@ -136,160 +153,160 @@
   @media (prefers-reduced-motion: reduce) { #videoModal * { transition: none !important; } }
 </style>
 
-<!-- ===================== STATS ===================== -->
-<div class="row mb-3">
-  <div class="col-6 col-md-3 mb-2">
-    <div class="ind-stat">
-      <div class="ind-stat-icon bg-primary"><i class="fas fa-video"></i></div>
-      <div class="ind-stat-body"><b>{{ total_count|default:"0" }}</b><span>{% translate "Total Videos" %}</span></div>
+<!-- ===================== HEADER (matches category_list.html) ===================== -->
+<div class="row">
+  <div class="col-md-12">
+    <div class="mb-3">
+      <button class="btn btn-primary" onclick="vModal()">
+        <i class="fas fa-upload"></i> {% translate "Upload Video" %}
+      </button>
     </div>
-  </div>
-  <div class="col-6 col-md-3 mb-2">
-    <div class="ind-stat">
-      <div class="ind-stat-icon bg-success"><i class="fas fa-language"></i></div>
-      <div class="ind-stat-body"><b>{{ language_count|default:"0" }}</b><span>{% translate "Languages" %}</span></div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3 mb-2">
-    <div class="ind-stat">
-      <div class="ind-stat-icon bg-info"><i class="fas fa-hdd"></i></div>
-      <div class="ind-stat-body"><b>{{ total_size|default:"0" }} MB</b><span>{% translate "Storage Used" %}</span></div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3 mb-2">
-    <div class="ind-stat">
-      <div class="ind-stat-icon bg-warning"><i class="fas fa-exclamation-triangle"></i></div>
-      <div class="ind-stat-body"><b>{{ missing_count|default:"0" }}</b><span>{% translate "Missing" %}</span></div>
-    </div>
-  </div>
-</div>
 
-<!-- ===================== MAIN CARD ===================== -->
-<div class="ehs-card">
-  <div class="card-header">
-    <div class="row align-items-center">
-      <div class="col">
-        <h3 class="card-title mb-0"><i class="fas fa-video mr-2"></i>{% translate "All Induction Videos" %}</h3>
-      </div>
-      <div class="col-auto">
-        <button class="btn btn-primary btn-sm" onclick="vModal()">
-          <i class="fas fa-upload mr-1"></i> {% translate "Upload Video" %}
-        </button>
+    <!-- Search Card (matches category_list.html) -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <form method="get" class="form-inline">
+          <div class="input-group" style="width: 100%;">
+            <input type="text" name="q" class="form-control"
+                   placeholder="{% translate 'Search by language or filename...' %}"
+                   value="{{ q }}">
+            <div class="input-group-append">
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-search"></i> {% translate "Search" %}
+              </button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
-  </div>
 
-  <div class="card-body">
-
-    <form method="GET" class="ind-toolbar">
-      <div class="search-wrap">
-        <i class="fas fa-search"></i>
-        <input type="text" name="q" class="form-control"
-               placeholder="{% translate 'Search by language or filename...' %}"
-               value="{{ q }}" onchange="this.form.submit()">
+    <!-- Videos Table Card (matches category_list.html) -->
+    <div class="ehs-card">
+      <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-video"></i> {% translate "All Induction Videos" %}</h3>
       </div>
-    </form>
-
-    {% if page.object_list %}
-    <div class="table-responsive">
-      <table class="table vid-table mb-0">
-        <thead>
-          <tr>
-            <th style="width:50px">#</th>
-            <th style="width:150px">{% translate "Language" %}</th>
-            <th>{% translate "File" %}</th>
-            <th style="width:110px" class="text-center">{% translate "Duration" %}</th>
-            <th style="width:100px" class="text-center">{% translate "Size" %}</th>
-            <th style="width:130px">{% translate "Uploaded" %}</th>
-            <th style="width:130px">{% translate "Actions" %}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for video in page %}
-          <tr>
-            <td class="text-muted">{{ forloop.counter0|add:page.start_index }}</td>
-            <td>
-              <span class="vid-lang-badge">
-                <i class="fas fa-language"></i>
-                {{ video.language.name }}
-                <span class="code">{{ video.language.code }}</span>
-              </span>
-            </td>
-            <td>
-              <div class="vid-file">
-                <div class="icon"><i class="fas fa-file-video"></i></div>
-                <div class="meta">
-                  <div class="name" title="{{ video.file_name }}">{{ video.file_name|default:video.file.name }}</div>
-                  <div class="sub">
-                    {% if video.duration_seconds %}
-                      <span class="js-duration" data-seconds="{{ video.duration_seconds }}">{{ video.duration_seconds }}s</span>
-                    {% else %}{% translate "Duration unknown" %}{% endif %}
+      <div class="card-body">
+        {% if page.object_list %}
+        <div class="table-responsive">
+          <table class="table table-striped table-hover vid-table">
+            <thead>
+              <tr>
+                <th style="width:50px">#</th>
+                <th style="width:150px">{% translate "Language" %}</th>
+                <th>{% translate "File" %}</th>
+                <th style="width:110px" class="text-center">{% translate "Duration" %}</th>
+                <th style="width:100px" class="text-center">{% translate "Size" %}</th>
+                <th style="width:130px">{% translate "Uploaded" %}</th>
+                <th style="width:130px">{% translate "Actions" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for video in page %}
+              <tr>
+                <td class="text-muted">{{ forloop.counter0|add:page.start_index }}</td>
+                <td>
+                  <span class="vid-lang-badge">
+                    <i class="fas fa-language"></i>
+                    {{ video.language.name }}
+                    <span class="code">{{ video.language.code }}</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="vid-file">
+                    <div class="icon"><i class="fas fa-file-video"></i></div>
+                    <div class="meta">
+                      <div class="name" title="{{ video.file_name }}">{{ video.file_name|default:video.file.name }}</div>
+                      <div class="sub">
+                        {% if video.duration_seconds %}
+                          <span class="js-duration" data-seconds="{{ video.duration_seconds }}">{{ video.duration_seconds }}s</span>
+                        {% else %}{% translate "Duration unknown" %}{% endif %}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </td>
-            <td class="text-center">
-              {% if video.duration_seconds %}
-                <span class="badge badge-light border js-duration" data-seconds="{{ video.duration_seconds }}">{{ video.duration_seconds }}s</span>
-              {% else %}<span class="text-muted small">—</span>{% endif %}
-            </td>
-            <td class="text-center">
-              {% if video.file_size %}
-                <span class="text-muted small">{% widthratio video.file_size 1048576 1 %} MB</span>
-              {% else %}<span class="text-muted small">—</span>{% endif %}
-            </td>
-            <td class="text-muted small">{{ video.uploaded_at|date:"d M Y" }}</td>
-            <td class="vid-actions">
-              <button class="btn btn-play" title="{% translate 'Play' %}"
-                      onclick="vPlay('{{ video.file.url }}', '{{ video.title|escapejs }}')">
-                <i class="fas fa-play"></i>
-              </button>
-              <button class="btn btn-edit" title="{% translate 'Edit' %}"
-                      data-id="{{ video.id }}" data-lang="{{ video.language_id }}"
-                      data-file="{{ video.file_name }}" data-size="{{ video.file_size|default:0 }}"
-                      data-duration="{{ video.duration_seconds|default:0 }}"
-                      onclick="vModal(this)">
-                <i class="fas fa-pen"></i>
-              </button>
-              <form method="post" action="{% url 'induction:video_delete' video.id %}" style="display:inline"
-                    onsubmit="return confirm('{% translate "Delete this video? This cannot be undone." %}');">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-del" title="{% translate 'Delete' %}"><i class="fas fa-trash"></i></button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+                </td>
+                <td class="text-center">
+                  {% if video.duration_seconds %}
+                    <span class="badge badge-light border js-duration" data-seconds="{{ video.duration_seconds }}">{{ video.duration_seconds }}s</span>
+                  {% else %}<span class="text-muted small">—</span>{% endif %}
+                </td>
+                <td class="text-center">
+                  {% if video.file_size %}
+                    <span class="text-muted small">{% widthratio video.file_size 1048576 1 %} MB</span>
+                  {% else %}<span class="text-muted small">—</span>{% endif %}
+                </td>
+                <td class="text-muted small">{{ video.uploaded_at|date:"d M Y" }}</td>
+                <td class="table-actions vid-actions">
+                  <button class="btn btn-play" title="{% translate 'Play' %}"
+                          onclick="vPlay('{{ video.file.url }}', '{{ video.title|escapejs }}')">
+                    <i class="fas fa-play"></i>
+                  </button>
+                  <button class="btn btn-edit" title="{% translate 'Edit' %}"
+                          data-id="{{ video.id }}" data-lang="{{ video.language_id }}"
+                          data-file="{{ video.file_name }}" data-size="{{ video.file_size|default:0 }}"
+                          data-duration="{{ video.duration_seconds|default:0 }}"
+                          onclick="vModal(this)">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                  <form method="post" action="{% url 'induction:video_delete' video.id %}" style="display:inline"
+                        onsubmit="return confirm('{% translate "Delete this video? This cannot be undone." %}');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-del" title="{% translate 'Delete' %}"><i class="fas fa-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
 
-    {% if page.has_other_pages %}
-    <nav class="mt-3">
-      <ul class="pagination pagination-sm justify-content-center mb-0">
-        {% if page.has_previous %}
-        <li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}{% if q %}&q={{ q }}{% endif %}"><i class="fas fa-chevron-left"></i></a></li>
+        <!-- Pagination (matches category_list.html) -->
+        {% if page.has_other_pages %}
+        <nav aria-label="Page navigation">
+          <ul class="pagination justify-content-center mt-3">
+            {% if page.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page.previous_page_number }}{% if q %}&q={{ q }}{% endif %}">
+                <i class="fas fa-chevron-left"></i>
+              </a>
+            </li>
+            {% endif %}
+
+            {% for num in page.paginator.page_range %}
+            {% if page.number == num %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% else %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ num }}{% if q %}&q={{ q }}{% endif %}">{{ num }}</a>
+            </li>
+            {% endif %}
+            {% endfor %}
+
+            {% if page.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page.next_page_number }}{% if q %}&q={{ q }}{% endif %}">
+                <i class="fas fa-chevron-right"></i>
+              </a>
+            </li>
+            {% endif %}
+          </ul>
+        </nav>
         {% endif %}
-        <li class="page-item disabled"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
-        {% if page.has_next %}
-        <li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}{% if q %}&q={{ q }}{% endif %}"><i class="fas fa-chevron-right"></i></a></li>
+
+        {% else %}
+        <div class="text-center py-5">
+          <i class="fas fa-video-slash fa-4x text-muted mb-3"></i>
+          <p class="text-muted">{% translate "No videos yet." %}</p>
+          <button class="btn btn-primary" onclick="vModal()">
+            <i class="fas fa-upload"></i> {% translate "Upload First Video" %}
+          </button>
+        </div>
         {% endif %}
-      </ul>
-    </nav>
-    {% endif %}
-
-    {% else %}
-    <div class="vid-empty">
-      <i class="fas fa-video-slash"></i>
-      <h5>{% translate "No videos yet" %}</h5>
-      <p>{% translate "Upload your first induction video to get started." %}</p>
-      <button class="btn btn-primary" onclick="vModal()"><i class="fas fa-upload mr-1"></i> {% translate "Upload Video" %}</button>
+      </div>
     </div>
-    {% endif %}
-
   </div>
 </div>
 
-<!-- ===================== UPLOAD / EDIT MODAL ===================== -->
+<!-- ===================== UPLOAD / EDIT MODAL (unchanged) ===================== -->
 <div class="modal fade" id="videoModal" tabindex="-1" role="dialog" aria-hidden="true" aria-labelledby="vModalTitle">
   <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
     <div class="modal-content">
@@ -385,7 +402,7 @@
   </div>
 </div>
 
-<!-- ===================== PREVIEW MODAL ===================== -->
+<!-- ===================== PREVIEW MODAL (unchanged) ===================== -->
 <div class="modal fade" id="videoPreviewModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
@@ -403,6 +420,9 @@
 
 {% block extra_js %}
 <script>
+/* =====================================================================
+   ALL JAVASCRIPT IS UNCHANGED — copy verbatim from your current file.
+   ===================================================================== */
 const V_CSRF = "{{ csrf_token }}";
 const V_URLS = {
   create: "{% url 'induction:video_create' %}",
@@ -417,7 +437,6 @@ const $id = id => document.getElementById(id);
 function fmtDur(s) { s = parseInt(s, 10); if (isNaN(s) || s <= 0) return '—'; return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 
-/* ---------- format durations in the table ---------- */
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.js-duration').forEach(el => {
     const s = parseInt(el.dataset.seconds, 10);
@@ -425,9 +444,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-/* =====================================================================
-   LANGUAGES: already-used ones are hidden (except the one being edited)
-   ===================================================================== */
 function langButtons() { return Array.from($id('uvLangs').querySelectorAll('.uv-lang')); }
 
 function refreshLanguages() {
@@ -435,7 +451,7 @@ function refreshLanguages() {
   let free = 0, shown = 0;
 
   langButtons().forEach(b => {
-    const used = b.dataset.used === '1' && b.dataset.id !== V.editLang;   // keep own language when editing
+    const used = b.dataset.used === '1' && b.dataset.id !== V.editLang;
     const text = (b.dataset.name + ' ' + b.dataset.code).toLowerCase();
     const match = !q || text.indexOf(q) > -1;
     if (!used) free++;
@@ -460,9 +476,6 @@ $id('uvLangs').addEventListener('click', e => {
 });
 $id('uvLangSearch').addEventListener('input', refreshLanguages);
 
-/* =====================================================================
-   OPEN / CLOSE
-   ===================================================================== */
 function vModal(btn) {
   const editing = btn && btn.dataset && btn.dataset.id;
   V.editId = editing ? parseInt(btn.dataset.id, 10) : 0;
@@ -498,9 +511,6 @@ function closeVModal() {
   hideModal('videoModal');
 }
 
-/* =====================================================================
-   FILE: browse, drop, validate, preview
-   ===================================================================== */
 const zone = $id('uvZone'), input = $id('vFile');
 zone.addEventListener('click', () => input.click());
 zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
@@ -556,9 +566,6 @@ function clearFile(silent) {
   if (V.thumbUrl) { URL.revokeObjectURL(V.thumbUrl); V.thumbUrl = null; }
 }
 
-/* =====================================================================
-   STATE: step ticks, Save button, status line
-   ===================================================================== */
 function refreshState() {
   const hasLang = !!V.langId, hasFile = !!V.file || !!V.editId;
   $id('uvStep1').classList.toggle('done', hasLang);
@@ -574,9 +581,6 @@ function refreshState() {
                  : '{% translate "Ready to save" %}';
 }
 
-/* =====================================================================
-   SAVE (XHR so we can show real upload progress)
-   ===================================================================== */
 function vSave() {
   if (V.uploading) return;
   if (!V.langId) { showError('{% translate "Please choose a language." %}'); return; }
@@ -638,9 +642,6 @@ function setProgress(p) {
 function showError(m) { const e = $id('uvError'); e.textContent = m; e.classList.add('show'); }
 function hideError() { $id('uvError').classList.remove('show'); }
 
-/* =====================================================================
-   PREVIEW
-   ===================================================================== */
 function vPlay(url, title) {
   $id('previewTitle').innerHTML = '<i class="fas fa-play-circle mr-2 text-success"></i>' + (title || '{% translate "Preview" %}');
   const v = $id('previewVideo'); v.src = url; v.play();
@@ -651,9 +652,6 @@ function closePreview() {
   hideModal('videoPreviewModal');
 }
 
-/* =====================================================================
-   MODAL HELPERS
-   ===================================================================== */
 function showModal(id) {
   const el = $id(id);
   el.classList.add('show'); el.style.display = 'block'; el.style.backgroundColor = 'rgba(0,0,0,.5)';

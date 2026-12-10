@@ -178,6 +178,15 @@ class TemplateQuestionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['question'].empty_label = "Select Question"
+    def clean(self):
+        cleaned_data = super().clean()
+
+        question_type = cleaned_data.get('question_type')
+
+        if question_type == 'TEXT':
+            cleaned_data['is_remarks_mandatory'] = False
+
+        return cleaned_data
 
 
 class BulkAddQuestionsForm(forms.Form):

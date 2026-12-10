@@ -13,8 +13,6 @@ from .models import Language
 PORTAL_LANGUAGES = [
     ('as', 'Assamese'),
     ('bn', 'Bengali'),
-    ('brx', 'Bodo'),
-    ('doi', 'Dogri'),
     ('en', 'English'),
     ('gu', 'Gujarati'),
     ('hi', 'Hindi'),
