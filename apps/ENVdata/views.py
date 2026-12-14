@@ -3,8 +3,11 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.db import models
+import os
 from django.http import FileResponse, Http404, JsonResponse
 from django.http import HttpResponse
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_POST  
 from datetime import datetime
 from django.core.paginator import Paginator 
 from apps.accounts.models import User
@@ -16,7 +19,7 @@ from .models import *
 from .utils import *
 from django.shortcuts import render, redirect, get_object_or_404
 from apps.notifications.services import NotificationService
-
+from django.urls import reverse
 from django.views.generic import TemplateView
 from django.db.models import Count, Sum, Q
 from django.utils import timezone
@@ -28,7 +31,12 @@ from datetime import datetime
 # =========================================================
 # API ENDPOINTS FOR QUESTIONS MANAGER
 # =========================================================
-
+def _is_ajax(request):
+    """True if the request came from fetch()/XMLHttpRequest rather than a normal form post."""
+    return (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.POST.get('_ajax') == '1'
+    )
 class GetSourceFieldsAPIView(LoginRequiredMixin, View):
     """
     API to get available fields and their choices for a source type
@@ -1558,11 +1566,14 @@ class ExportExcelView(LoginRequiredMixin, View):
 
 import os 
 
-
+@method_decorator(require_POST, name='dispatch')
 class UploadAttachmentView(LoginRequiredMixin, View):
     """
     Handles file upload for a specific plant + indicator + month cell.
-    If attachment already exists for that cell, it replaces it.
+    Replaces any existing file for that cell.
+
+    Returns JSON when called via AJAX (keeps page state intact);
+    falls back to a normal redirect for non-AJAX posts.
     """
     def post(self, request):
         plant_id     = request.POST.get('plant_id')
@@ -1570,32 +1581,33 @@ class UploadAttachmentView(LoginRequiredMixin, View):
         month        = request.POST.get('month')
         upload_file  = request.FILES.get('attachment_file')
 
+        ajax = _is_ajax(request)
+
+        def _error(msg, status=400):
+            if ajax:
+                return JsonResponse({'success': False, 'error': msg}, status=status)
+            messages.error(request, msg)
+            return redirect(request.META.get('HTTP_REFERER', '/'))
+
         if not all([plant_id, indicator_id, month, upload_file]):
-            messages.error(request, "Missing required fields for attachment upload.")
-            return redirect(f"{request.META.get('HTTP_REFERER', '/')}") 
+            return _error("Missing required fields for attachment upload.")
 
         try:
             plant     = Plant.objects.get(id=plant_id)
             indicator = EnvironmentalQuestion.objects.get(id=indicator_id)
         except (Plant.DoesNotExist, EnvironmentalQuestion.DoesNotExist):
-            messages.error(request, "Invalid plant or indicator.")
-            return redirect(request.META.get('HTTP_REFERER', '/'))
+            return _error("Invalid plant or indicator.")
 
-        # If attachment already exists for this cell, delete old file and replace
+        # Replace any existing attachment for this cell
         existing = MonthlyIndicatorAttachment.objects.filter(
-            plant=plant,
-            indicator=indicator,
-            month=month
+            plant=plant, indicator=indicator, month=month
         ).first()
 
         if existing:
-            # Delete old file from storage
-            if existing.file:
-                if os.path.isfile(existing.file.path):
-                    os.remove(existing.file.path)
+            if existing.file and os.path.isfile(existing.file.path):
+                os.remove(existing.file.path)
             existing.delete()
 
-        # Save new attachment
         original_name = upload_file.name
         attachment = MonthlyIndicatorAttachment.objects.create(
             plant=plant,
@@ -1605,6 +1617,15 @@ class UploadAttachmentView(LoginRequiredMixin, View):
             file_name=original_name,
             uploaded_by=request.user,
         )
+
+        if ajax:
+            return JsonResponse({
+                'success': True,
+                'attachment_id': attachment.id,
+                'file_name': attachment.file_name,
+                'download_url': reverse('environmental:attachment-download', args=[attachment.id]),
+                'delete_url':   reverse('environmental:attachment-delete',   args=[attachment.id]),
+            })
 
         messages.success(request, f"✓ File '{original_name}' attached successfully!")
         return redirect(request.META.get('HTTP_REFERER', '/'))
@@ -1630,26 +1651,38 @@ class DownloadAttachmentView(LoginRequiredMixin, View):
         )
         return response
 
-
 class DeleteAttachmentView(LoginRequiredMixin, View):
     """
     Deletes an attachment and removes the file from storage.
+    Supports both AJAX (JSON) and regular (redirect) calls.
+    Accepts POST (recommended) and GET (fallback).
     """
-    def get(self, request, attachment_id):
+
+    def _delete(self, request, attachment_id):
+        ajax = _is_ajax(request)
+
         try:
             attachment = MonthlyIndicatorAttachment.objects.get(id=attachment_id)
         except MonthlyIndicatorAttachment.DoesNotExist:
+            if ajax:
+                return JsonResponse({'success': False, 'error': 'Attachment not found.'}, status=404)
             messages.error(request, "Attachment not found.")
             return redirect(request.META.get('HTTP_REFERER', '/'))
 
-        # Delete file from disk
         if attachment.file and os.path.isfile(attachment.file.path):
             os.remove(attachment.file.path)
 
         file_name = attachment.file_name
         attachment.delete()
 
+        if ajax:
+            return JsonResponse({'success': True, 'file_name': file_name})
+
         messages.success(request, f"✓ Attachment '{file_name}' removed successfully.")
         return redirect(request.META.get('HTTP_REFERER', '/'))
 
+    def post(self, request, attachment_id):
+        return self._delete(request, attachment_id)
 
+    def get(self, request, attachment_id):
+        return self._delete(request, attachment_id)
