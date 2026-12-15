@@ -1,53 +1,13 @@
 {% extends 'base/base.html' %}
 {% load static %}
-{% load permission_tags %}
 
-{% block title %}Injury Reports{% endblock %}
-{% block page_title %}Injury Reports{% endblock %}
-
-{% block breadcrumb %}
-<li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
-<li class="breadcrumb-item"><a href="{% url 'accidents:dashboard' %}">Injury Management</a></li>
-<li class="breadcrumb-item active">All Injuries</li>
-{% endblock %}
+{% block title %}Incidents{% endblock %}
+{% block page_title %}Incidents{% endblock %}
 
 {% block extra_css %}
 <style>
-.table-responsive {
-    overflow-x: auto;
-}
-
-.table thead th {
-    vertical-align: middle;
-    border-bottom: 2px solid #dee2e6;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.table td {
-    vertical-align: middle;
-}
-
-.badge {
-    font-size: 0.875rem;
-    padding: 0.375rem 0.75rem;
-}
-
-.filter-section {
-    background-color: #f8f9fa;
-    border-radius: 8px;
-    padding: 20px;
-    margin-bottom: 20px;
-}
-
-.btn-actions {
-    white-space: nowrap;
-}
-
-/* Multi-plant checkbox dropdown */
-.plant-filter-dropdown { width: 100%; position: relative; }
-
-.plant-filter-dropdown .plant-filter-toggle {
+.ms-filter { width: 100%; position: relative; }
+.ms-filter .ms-toggle {
     width: 100%;
     height: calc(2.25rem + 2px);
     padding: .375rem 2rem .375rem .75rem;
@@ -62,22 +22,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.plant-filter-dropdown .plant-filter-toggle:hover,
-.plant-filter-dropdown .plant-filter-toggle:focus {
-    color: #495057;
-    background-color: #fff;
+.ms-filter .ms-toggle:hover,
+.ms-filter .ms-toggle:focus {
     border-color: #80bdff;
     outline: 0;
     box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .12);
 }
-.plant-filter-dropdown .plant-filter-toggle::after {
+.ms-filter .ms-toggle::after {
     position: absolute;
     right: 12px;
     top: 50%;
     transform: translateY(-25%);
 }
-.plant-filter-dropdown .plant-filter-menu,
-.plant-filter-dropdown .plant-filter-menu.show {
+.ms-filter .ms-menu,
+.ms-filter .ms-menu.show {
     position: absolute !important;
     top: 100% !important;
     bottom: auto !important;
@@ -86,7 +44,6 @@
     transform: none !important;
     width: 100%;
     min-width: 260px;
-    max-height: min(350px, calc(100vh - 120px));
     margin-top: 2px !important;
     padding: 8px;
     overflow: hidden;
@@ -96,11 +53,8 @@
     box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
     z-index: 1050;
 }
-.plant-filter-options {
-    max-height: min(275px, calc(100vh - 195px));
-    overflow-y: auto;
-}
-.plant-filter-option {
+.ms-options { max-height: 240px; overflow-y: auto; }
+.ms-option {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -113,372 +67,377 @@
     font-size: .95rem;
     font-weight: 400;
 }
-.plant-filter-option:hover { color: #212529; background-color: #f8f9fa; }
-.plant-filter-option input { flex: 0 0 auto; margin: 0; accent-color: #007bff; }
-.plant-filter-option span { line-height: 1.35; }
-.plant-filter-all-option { font-weight: 600; }
-.plant-filter-footer {
+.ms-option:hover { color: #212529; background-color: #f8f9fa; }
+.ms-option input { flex: 0 0 auto; margin: 0; accent-color: #007bff; }
+.ms-option span { line-height: 1.35; }
+.ms-all { font-weight: 600; }
+.ms-footer {
     padding: 8px 0 0;
     margin-top: 6px;
     border-top: 1px solid #dee2e6;
 }
+.action-buttons-container {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: flex-start;
+}
+.action-buttons-container .btn {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
 </style>
 {% endblock %}
 
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
+<li class="breadcrumb-item"><a href="{% url 'accidents:dashboard' %}">Injury Management</a></li>
+<li class="breadcrumb-item active">All Incidents</li>
+{% endblock %}
+
 {% block content %}
-<div class="ehs-card">
-  <div class="card-header">
-    <div class="row align-items-center">
-      <div class="col">
-        <h3 class="card-title mb-0">
-          <i class="fas fa-file-medical mr-2"></i>All Injury Reports
-        </h3>
-      </div>
-      {% if user|has_perm:'CREATE_INJURY' %}
-      <div class="col-auto">
-        <a href="{% url 'accidents:incident_create' %}" class="btn btn-warning">
-          <i class="fas fa-plus mr-1"></i> Report New Injury
+<div class="row mb-3">
+    <div class="col-md-12">
+        <a href="{% url 'accidents:incident_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus mr-1"></i> Report New Incident
         </a>
-      </div>
-      {% endif %}
     </div>
-  </div>
+</div>
 
-  <div class="card-body">
-    <!-- Search and Filter Section -->
-    <div class="filter-section">
-      <form method="GET">
-        <div class="row">
-          <!-- Search Input -->
-          <div class="col-md-3 mb-3">
-            <label class="small font-weight-bold">Search</label>
-            <input type="text" 
-                   name="search" 
-                   class="form-control"
-                   placeholder="Report no, person name..."
-                   value="{{ search_query }}">
-          </div>
+<!-- Filters -->
+<div class="card mb-3" style="background: var(--light-blue);">
+    <div class="card-body">
+        <form method="get">
+            <div class="row align-items-end">
 
-          <!-- Incident Type Filter -->
-          <div class="col-md-3 mb-3">
-            <label class="small font-weight-bold">Injury Type</label>
-            <select name="incident_type" class="form-control">
-              <option value="">All Types</option>
-              {% for incident_type in incident_types %}
-              <option value="{{ incident_type.id }}" 
-                      {% if selected_incident_type == incident_type.id|stringformat:"s" %}selected{% endif %}>
-                  {{ incident_type.code }} - {{ incident_type.name }}
-              </option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <!-- Status Filter -->
-          <div class="col-md-2 mb-3">
-            <label class="small font-weight-bold">Status</label>
-            <select name="status" class="form-control">
-              <option value="">All Status</option>
-              {% for status_key, status_name in status_choices %}
-              <option value="{{ status_key }}" {% if selected_status == status_key %}selected{% endif %}>
-                {{ status_name }}
-              </option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <!-- Multi-Plant Filter -->
-          {% if can_view_plant_data %}
-          <div class="col-md-2 mb-3">
-            <label class="small font-weight-bold">Plant</label>
-            <div class="dropdown plant-filter-dropdown">
-              <button class="form-control dropdown-toggle text-left plant-filter-toggle"
-                      type="button"
-                      id="plantFilterDropdown"
-                      data-toggle="dropdown"
-                      data-display="static"
-                      aria-haspopup="true"
-                      aria-expanded="false">
-                <i class="fas fa-industry mr-1 text-muted"></i>
-                <span id="plantFilterLabel">All Plants</span>
-              </button>
-
-              <div class="dropdown-menu plant-filter-menu" aria-labelledby="plantFilterDropdown">
-                <div class="plant-filter-options">
-                  <label class="plant-filter-option plant-filter-all-option">
-                    <input type="checkbox" id="allPlantsCheckbox"
-                           {% if not selected_plant_ids %}checked{% endif %}>
-                    <span><strong>All Plants</strong></span>
-                  </label>
-
-                  <div class="dropdown-divider my-1"></div>
-
-                  {% for plant in filter_plants %}
-                  <label class="plant-filter-option">
-                    <input type="checkbox"
-                           name="plants"
-                           value="{{ plant.pk }}"
-                           class="plant-filter-checkbox"
-                           {% if plant.pk in selected_plant_ids %}checked{% endif %}>
-                    <span>{{ plant.name }}</span>
-                  </label>
-                  {% empty %}
-                  <div class="small text-muted px-2 py-2">No plants available.</div>
-                  {% endfor %}
+                <!-- Plant (only when user has ACCESS_PLANT_INJURY_DATA) -->
+                {% if can_view_plant_data %}
+                <div class="col-md-3">
+                    <label class="form-label">Plant</label>
+                    <div class="dropdown ms-filter" id="plantMs"
+                         data-all-label="All Plants" data-noun="Plant">
+                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
+                                data-toggle="dropdown" data-display="static"
+                                aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-industry mr-1 text-muted"></i>
+                            <span class="ms-label">All Plants</span>
+                        </button>
+                        <div class="dropdown-menu ms-menu">
+                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
+                                   placeholder="Search plant..." autocomplete="off">
+                            <div class="ms-options">
+                                <label class="ms-option ms-all">
+                                    <input type="checkbox" class="ms-all-cb">
+                                    <span>All Plants</span>
+                                </label>
+                                <div class="dropdown-divider my-1 ms-divider"></div>
+                                {% for plant in filter_plants %}
+                                <label class="ms-option ms-item" data-text="{{ plant.name|lower }}">
+                                    <input type="checkbox" name="plants" value="{{ plant.pk }}"
+                                           class="ms-cb"
+                                           {% if plant.pk in selected_plant_ids %}checked{% endif %}>
+                                    <span>{{ plant.name }}</span>
+                                </label>
+                                {% endfor %}
+                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No plants available.</div>
+                            </div>
+                            <div class="ms-footer">
+                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="plant-filter-footer">
-                  <button type="button" class="btn btn-primary btn-sm btn-block" id="donePlantSelection">
-                    Done
-                  </button>
+                <!-- Zone (only when permission) -->
+                <div class="col-md-3">
+                    <label class="form-label">Zone</label>
+                    <div class="dropdown ms-filter" id="zoneMs"
+                         data-all-label="All Zones" data-noun="Zone">
+                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
+                                data-toggle="dropdown" data-display="static"
+                                aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-map-pin mr-1 text-muted"></i>
+                            <span class="ms-label">All Zones</span>
+                        </button>
+                        <div class="dropdown-menu ms-menu">
+                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
+                                   placeholder="Search zone..." autocomplete="off">
+                            <div class="ms-options">
+                                <label class="ms-option ms-all">
+                                    <input type="checkbox" class="ms-all-cb">
+                                    <span>All Zones</span>
+                                </label>
+                                <div class="dropdown-divider my-1 ms-divider"></div>
+                                {% for zone in all_zones %}
+                                <label class="ms-option ms-item" data-text="{{ zone.name|lower }}">
+                                    <input type="checkbox" name="zones" value="{{ zone.id }}"
+                                           class="ms-cb"
+                                           {% if zone.id in selected_zone_ids %}checked{% endif %}>
+                                    <span>{{ zone.name }}</span>
+                                </label>
+                                {% endfor %}
+                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No zones available.</div>
+                            </div>
+                            <div class="ms-footer">
+                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-              </div>
+
+                <!-- Location (only when permission) -->
+                <div class="col-md-3">
+                    <label class="form-label">Location</label>
+                    <div class="dropdown ms-filter" id="locationMs"
+                         data-all-label="All Locations" data-noun="Location">
+                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
+                                data-toggle="dropdown" data-display="static"
+                                aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-map-marker-alt mr-1 text-muted"></i>
+                            <span class="ms-label">All Locations</span>
+                        </button>
+                        <div class="dropdown-menu ms-menu">
+                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
+                                   placeholder="Search location..." autocomplete="off">
+                            <div class="ms-options">
+                                <label class="ms-option ms-all">
+                                    <input type="checkbox" class="ms-all-cb">
+                                    <span>All Locations</span>
+                                </label>
+                                <div class="dropdown-divider my-1 ms-divider"></div>
+                                {% for loc in all_locations %}
+                                <label class="ms-option ms-item" data-text="{{ loc.name|lower }}">
+                                    <input type="checkbox" name="locations" value="{{ loc.id }}"
+                                           class="ms-cb"
+                                           {% if loc.id in selected_location_ids %}checked{% endif %}>
+                                    <span>{{ loc.name }}</span>
+                                </label>
+                                {% endfor %}
+                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No locations available.</div>
+                            </div>
+                            <div class="ms-footer">
+                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-Location (only when permission) -->
+                <div class="col-md-3">
+                    <label class="form-label">Sub-Location</label>
+                    <div class="dropdown ms-filter" id="sublocationMs"
+                         data-all-label="All Sub-Locations" data-noun="Sub-Location">
+                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
+                                data-toggle="dropdown" data-display="static"
+                                aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-map-marker mr-1 text-muted"></i>
+                            <span class="ms-label">All Sub-Locations</span>
+                        </button>
+                        <div class="dropdown-menu ms-menu">
+                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
+                                   placeholder="Search sub-location..." autocomplete="off">
+                            <div class="ms-options">
+                                <label class="ms-option ms-all">
+                                    <input type="checkbox" class="ms-all-cb">
+                                    <span>All Sub-Locations</span>
+                                </label>
+                                <div class="dropdown-divider my-1 ms-divider"></div>
+                                {% for sub in all_sublocations %}
+                                <label class="ms-option ms-item" data-text="{{ sub.name|lower }}">
+                                    <input type="checkbox" name="sublocations" value="{{ sub.id }}"
+                                           class="ms-cb"
+                                           {% if sub.id in selected_sublocation_ids %}checked{% endif %}>
+                                    <span>{{ sub.name }}</span>
+                                </label>
+                                {% endfor %}
+                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No sub-locations available.</div>
+                            </div>
+                            <div class="ms-footer">
+                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Incident Type -->
+                <div class="col-md-3">
+                    <label class="form-label">Incident Type</label>
+                    <select name="incident_type" class="form-control">
+                        <option value="">All Types</option>
+                        {% for it in incident_types %}
+                        <option value="{{ it.id }}" {% if selected_incident_type == it.id|stringformat:"s" %}selected{% endif %}>
+                            {{ it.code }} - {{ it.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Status -->
+                <div class="col-md-3">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-control">
+                        <option value="">All Statuses</option>
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Search -->
+                <div class="col-md-3">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control"
+                           placeholder="Report number, affected person..."
+                           value="{{ search_query }}">
+                </div>
+
+                <!-- From / To -->
+                <div class="col-md-3 mt-2">
+                    <label class="form-label">From Date</label>
+                    <input type="date" name="date_from" class="form-control"
+                           value="{{ request.GET.date_from|default:'' }}">
+                </div>
+                <div class="col-md-3 mt-2">
+                    <label class="form-label">To Date</label>
+                    <input type="date" name="date_to" class="form-control"
+                           value="{{ request.GET.date_to|default:'' }}">
+                </div>
+
+                <!-- Buttons -->
+                <div class="col-md-1 mt-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter"></i>
+                    </button>
+                </div>
+                <div class="col-md-1 mt-2">
+                    <a href="{% url 'accidents:incident_list' %}" class="btn btn-outline-secondary w-100">
+                        <i class="fas fa-times"></i>
+                    </a>
+                </div>
             </div>
-          </div>
-          {% endif %}
+        </form>
+    </div>
+</div>
 
-          <!-- Filter Buttons -->
-          <div class="col-md-2 mb-3">
-            <label class="small font-weight-bold d-block">&nbsp;</label>
-            <button type="submit" class="btn btn-primary btn-block">
-              <i class="fas fa-search"></i> Filter
-            </button>
-          </div>
+<!-- Incidents table -->
+<div class="ehs-card">
+    <div class="card-header">
+        <h3 class="card-title mb-0">
+            <i class="fas fa-list mr-2"></i>All Incidents
+        </h3>
+    </div>
+    <div class="card-body">
+        {% if incidents %}
+        <div class="table-responsive">
+            <table class="table table-hover table-striped">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Report No.</th>
+                        <th>Type</th>
+                        <th>Incident Date</th>
+                        <th>Plant</th>
+                        <th>Affected Person</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for incident in incidents %}
+                    <tr>
+                        <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                        <td><strong>{{ incident.report_number }}</strong></td>
+                        <td>
+                            {% if incident.incident_type %}
+                                <span class="badge badge-info">{{ incident.incident_type.code }}</span>
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>{{ incident.incident_date|date:"d M Y" }}</td>
+                        <td>
+                            {% if incident.plant %}
+                                <span class="badge badge-secondary">{{ incident.plant.name }}</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ incident.affected_person_name|default:"—" }}</td>
+                        <td>
+                            <span class="badge
+                                {% if incident.status == 'CLOSED' %}badge-success
+                                {% elif incident.status == 'REJECTED' %}badge-danger
+                                {% elif incident.status == 'PENDING_APPROVAL' or incident.status == 'PENDING_CLOSE' %}badge-warning
+                                {% elif incident.status == 'REPORTED' %}badge-primary
+                                {% else %}badge-secondary{% endif %}">
+                                {{ incident.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="action-buttons-container">
+                                <a href="{% url 'accidents:incident_detail' incident.pk %}"
+                                   class="btn btn-sm btn-info" title="View">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'accidents:incident_update' incident.pk %}"
+                                   class="btn btn-sm btn-warning" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <a href="{% url 'accidents:incident_pdf' incident.pk %}"
+                                   class="btn btn-sm btn-danger" title="Download PDF">
+                                    <i class="fas fa-file-pdf"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
 
-        <!-- Date Range Filters -->
-        <div class="row">
-          <div class="col-md-3 mb-2">
-            <label class="small font-weight-bold">Date From</label>
-            <input type="date" 
-                   name="date_from" 
-                   class="form-control"
-                   value="{{ request.GET.date_from }}">
-          </div>
-          <div class="col-md-3 mb-2">
-            <label class="small font-weight-bold">Date To</label>
-            <input type="date" 
-                   name="date_to" 
-                   class="form-control"
-                   value="{{ request.GET.date_to }}">
-          </div>
-          <div class="col-md-2 mb-2">
-            <label class="small font-weight-bold d-block">&nbsp;</label>
-            <a href="{% url 'accidents:incident_list' %}" class="btn btn-secondary btn-block">
-              <i class="fas fa-redo"></i> Reset
+        {% if is_paginated %}
+        <nav class="mt-3">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                    <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
+                </li>
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="fas fa-inbox fa-3x mb-3"></i>
+            <p>No incidents found.</p>
+            <a href="{% url 'accidents:incident_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus mr-1"></i> Report First Incident
             </a>
-          </div>
         </div>
-      </form>
-    </div>
-
-    <!-- Results Info -->
-    <div class="mb-3">
-      <p class="text-muted mb-0">
-        <i class="fas fa-list mr-2"></i>
-        Showing {{ incidents|length }} Injuries
-      </p>
-    </div>
-
-    <!-- Incidents Table -->
-    <div class="table-responsive">
-      <table class="table table-bordered table-hover">
-        <thead class="thead-light">
-          <tr>
-            <th style="width: 5%;">#</th>
-            <th style="width: 15%;">Report No.</th>
-            <th style="width: 12%;">Type</th>
-            <th style="width: 15%;">Affected Person</th>
-            <th style="width: 12%;">Date & Time</th>
-            <th style="width: 15%;">Plant / Location</th>
-            <th style="width: 12%;">Status</th>
-            <th style="width: 14%;" class="text-center">Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {% for incident in incidents %}
-          <tr>
-            <!-- Serial Number -->
-            <td class="text-center">{{ forloop.counter }}</td>
-            
-            <!-- Report Number -->
-            <td>
-              <a href="{% url 'accidents:incident_detail' incident.pk %}" class="font-weight-bold">
-                {{ incident.report_number }}
-              </a>
-            </td>
-            
-            <!-- Incident Type -->
-            <td>
-              <span class="badge badge-info">
-                {{ incident.incident_type.code }}
-              </span>
-            </td>
-            
-            <!-- Affected Person -->
-            <td>{{ incident.affected_person_name|truncatechars:25 }}</td>
-            
-            <!-- Date & Time -->
-            <td>
-              <div>{{ incident.incident_date|date:"d M Y" }}</div>
-              <small class="text-muted">{{ incident.incident_time|time:"H:i" }}</small>
-            </td>
-            
-            <!-- Plant / Location -->
-            <td>
-              <div><strong>{{ incident.plant.name }}</strong></div>
-              <small class="text-muted">{{ incident.location.name }}</small>
-            </td>
-            
-            <!-- Status -->
-            <td>
-              {% if incident.status == 'REPORTED' %}
-                <span class="badge badge-warning">{{ incident.get_status_display }}</span>
-              {% elif incident.status == 'UNDER_INVESTIGATION' %}
-                <span class="badge badge-info">{{ incident.get_status_display }}</span>
-              {% elif incident.status == 'ACTION_IN_PROGRESS' %}
-                <span class="badge badge-primary">{{ incident.get_status_display }}</span>
-              {% elif incident.status == 'COMPLETED' %}
-                <span class="badge badge-success">{{ incident.get_status_display }}</span>
-              {% elif incident.status == 'CLOSED' %}
-                <span class="badge badge-secondary">{{ incident.get_status_display }}</span>
-              {% else %}
-                <span class="badge badge-light">{{ incident.get_status_display }}</span>
-              {% endif %}
-            </td>
-            
-            <!-- Actions -->
-            <td class="text-center btn-actions">
-              {% if user|has_perm:'VIEW_INJURY' %}
-              <a href="{% url 'accidents:incident_detail' incident.pk %}" 
-                 class="btn btn-sm btn-info" 
-                 title="View Details">
-                <i class="fas fa-eye"></i>
-              </a>
-              {% endif %}
-              {% if user|has_perm:'EDIT_INJURY' %}
-              <a href="{% url 'accidents:incident_update' incident.pk %}" 
-                 class="btn btn-sm btn-warning" 
-                 title="Edit">
-                <i class="fas fa-edit"></i>
-              </a>
-              {% endif %}
-              {% if user|has_perm:'EXPORT_INJURY_PDF' %}
-              <a href="{% url 'accidents:incident_pdf' incident.pk %}" class="btn btn-sm btn-danger" >
-              <i class="fas fa-file-pdf"></i>
-              </a>
-              {% endif %}
-              {% if request.user.is_admin_user  %}
-              <button type="button" class="btn btn-sm btn-danger" data-toggle="modal" data-target="#deleteModal{{ incident.id }}" title="Delete">
-                  <i class="fas fa-trash"></i>
-              </button>
-              {% endif %}
-            </td>
-          </tr>
-          <div class="modal fade" id="deleteModal{{ incident.id }}" tabindex="-1" role="dialog" aria-hidden="true">
-              <div class="modal-dialog modal-dialog-centered" role="document">
-                  <div class="modal-content">
-                      
-                      <div class="modal-header bg-danger text-white">
-                          <h5 class="modal-title">
-                              <i class="fas fa-exclamation-triangle mr-2"></i>
-                              Confirm Delete
-                          </h5>
-                          <button type="button" class="close text-white" data-dismiss="modal">
-                              <span>&times;</span>
-                          </button>
-                      </div>
-
-                      <div class="modal-body text-center">
-                          <i class="fas fa-trash-alt fa-3x text-danger mb-3"></i>
-
-                          <h5>Are you sure?</h5>
-
-                          <p class="mb-1">
-                              This incident will be <strong>permanently deleted</strong>.
-                          </p>
-
-                          <p class="text-danger mb-0">
-                              This action cannot be undone.
-                          </p>
-                      </div>
-
-                      <div class="modal-footer">
-                          <button type="button"
-                                  class="btn btn-secondary"
-                                  data-dismiss="modal">
-                              Cancel
-                          </button>
-
-                          <form method="POST"
-                                action="{% url 'accidents:incident_delete' incident.id %}">
-                              {% csrf_token %}
-                              <button type="submit" class="btn btn-danger">
-                                  Yes, Delete
-                              </button>
-                          </form>
-                      </div>
-
-                  </div>
-              </div>
-          </div>
-          {% empty %}
-          <tr>
-            <td colspan="8" class="text-center py-5">
-              <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
-              <p class="text-muted mb-0">No incidents found matching your criteria.</p>
-              {% if search_query or selected_incident_type or selected_status or selected_plant_ids %}
-              <a href="{% url 'accidents:incident_list' %}" class="btn btn-sm btn-secondary mt-3">
-                <i class="fas fa-redo mr-1"></i>Clear Filters
-              </a>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Pagination -->
-    {% if is_paginated %}
-    <nav aria-label="Page navigation" class="mt-4">
-      <ul class="pagination justify-content-center">
-        {% if page_obj.has_previous %}
-        <li class="page-item">
-          <a class="page-link" href="?{{ query_params.urlencode }}&page=1">
-            <i class="fas fa-angle-double-left"></i> First
-          </a>
-        </li>
-        <li class="page-item">
-          <a class="page-link" href="?{{ query_params.urlencode }}&page={{ page_obj.previous_page_number }}">
-            <i class="fas fa-angle-left"></i> Previous
-          </a>
-        </li>
         {% endif %}
-
-        <li class="page-item active">
-          <span class="page-link">
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-          </span>
-        </li>
-
-        {% if page_obj.has_next %}
-        <li class="page-item">
-          <a class="page-link" href="?{{ query_params.urlencode }}&page={{ page_obj.next_page_number }}">
-            Next <i class="fas fa-angle-right"></i>
-          </a>
-        </li>
-        <li class="page-item">
-          <a class="page-link" href="?{{ query_params.urlencode }}&page={{ page_obj.paginator.num_pages }}">
-            Last <i class="fas fa-angle-double-right"></i>
-          </a>
-        </li>
-        {% endif %}
-      </ul>
-    </nav>
-    {% endif %}
-
-  </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -486,90 +445,74 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    // ---- Row hover highlight ----
-    document.querySelectorAll('tbody tr').forEach(function (row) {
-        row.addEventListener('mouseenter', function () {
-            if (!this.querySelector('td[colspan]')) {
-                this.style.backgroundColor = '#f0f8ff';
-            }
-        });
-        row.addEventListener('mouseleave', function () {
-            this.style.backgroundColor = '';
-        });
-    });
+    function initMultiSelect(root) {
+        const toggle = root.querySelector('.ms-toggle');
+        const menu = root.querySelector('.ms-menu');
+        const label = root.querySelector('.ms-label');
+        const search = root.querySelector('.ms-search');
+        const allRow = root.querySelector('.ms-all');
+        const divider = root.querySelector('.ms-divider');
+        const allCb = root.querySelector('.ms-all-cb');
+        const emptyMsg = root.querySelector('.ms-empty');
+        const doneBtn = root.querySelector('.ms-done');
+        const allLabel = root.dataset.allLabel;
+        const noun = root.dataset.noun;
 
-    // ---- Multi-plant filter ----
-    const plantMenu = document.querySelector('.plant-filter-menu');
-    const plantCheckboxes = Array.from(document.querySelectorAll('.plant-filter-checkbox'));
-    const allPlantsCheckbox = document.getElementById('allPlantsCheckbox');
-    const plantLabel = document.getElementById('plantFilterLabel');
-    const doneBtn = document.getElementById('donePlantSelection');
-    const plantToggle = document.getElementById('plantFilterDropdown');
+        function items() { return Array.from(root.querySelectorAll('.ms-item')); }
+        function checks() { return Array.from(root.querySelectorAll('.ms-cb')); }
 
-    // Keep the menu open while ticking several plants
-    if (plantMenu) {
-        plantMenu.addEventListener('click', function (e) { e.stopPropagation(); });
-    }
-
-    function updatePlantLabel() {
-        const count = plantCheckboxes.filter(function (c) { return c.checked; }).length;
-        const all = allPlantsCheckbox && allPlantsCheckbox.checked;
-        const everyPlant = plantCheckboxes.length > 0 && count === plantCheckboxes.length;
-
-        if (!plantLabel) return;
-        if (all || count === 0 || everyPlant) {
-            plantLabel.textContent = 'All Plants';
-        } else if (count === 1) {
-            plantLabel.textContent = '1 Plant Selected';
-        } else {
-            plantLabel.textContent = count + ' Plants Selected';
+        function updateLabel() {
+            const n = checks().filter(c => c.checked).length;
+            allCb.checked = (n === 0);
+            label.textContent = n === 0 ? allLabel
+                : `${n} ${noun}${n > 1 ? 's' : ''} Selected`;
         }
-    }
 
-    function setAllPlantsMode() {
-        plantCheckboxes.forEach(function (c) { c.checked = false; });
-        if (allPlantsCheckbox) allPlantsCheckbox.checked = true;
-        updatePlantLabel();
-    }
+        function applySearch() {
+            const q = search.value.trim().toLowerCase();
+            let visible = 0;
+            items().forEach(el => {
+                const match = !q || (el.dataset.text || '').includes(q);
+                el.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            allRow.style.display = q ? 'none' : '';
+            divider.style.display = q ? 'none' : '';
+            emptyMsg.style.display = visible === 0 ? '' : 'none';
+        }
 
-    if (allPlantsCheckbox) {
-        allPlantsCheckbox.addEventListener('change', function () {
-            if (allPlantsCheckbox.checked) {
-                setAllPlantsMode();
-            } else if (plantCheckboxes.every(function (c) { return !c.checked; })) {
-                allPlantsCheckbox.checked = true;
-            }
-            updatePlantLabel();
-        });
-    }
-
-    plantCheckboxes.forEach(function (checkbox) {
-        checkbox.addEventListener('change', function () {
-            if (checkbox.checked && allPlantsCheckbox) {
-                allPlantsCheckbox.checked = false;
-            }
-            if (plantCheckboxes.every(function (c) { return !c.checked; })) {
-                setAllPlantsMode();
-            } else {
-                updatePlantLabel();
-            }
-        });
-    });
-
-    // "Done" only closes the dropdown; the Filter button submits the form
-    if (doneBtn) {
-        doneBtn.addEventListener('click', function (e) {
-            e.preventDefault();
-            e.stopPropagation();
+        function closeMenu() {
             if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
-                jQuery(plantToggle).dropdown('hide');
-            } else if (plantToggle) {
-                plantToggle.click();
+                jQuery(toggle).dropdown('hide');
+            } else {
+                toggle.click();
             }
+        }
+
+        menu.addEventListener('click', e => e.stopPropagation());
+
+        allCb.addEventListener('change', () => {
+            if (allCb.checked) checks().forEach(c => c.checked = false);
+            updateLabel();
         });
+
+        root.addEventListener('change', e => {
+            if (e.target.classList && e.target.classList.contains('ms-cb')) updateLabel();
+        });
+
+        search.addEventListener('input', applySearch);
+        doneBtn.addEventListener('click', e => { e.preventDefault(); closeMenu(); });
+
+        if (typeof jQuery !== 'undefined') {
+            jQuery(root).on('shown.bs.dropdown', () => search.focus());
+            jQuery(root).on('hidden.bs.dropdown', () => { search.value = ''; applySearch(); });
+        }
+
+        root.refresh = () => { updateLabel(); applySearch(); };
+        root.refresh();
     }
 
-    updatePlantLabel();
+    document.querySelectorAll('.ms-filter').forEach(initMultiSelect);
 });
 </script>
 {% endblock %}

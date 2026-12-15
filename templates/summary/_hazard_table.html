@@ -1,0 +1,84 @@
+{% load summary_extras %}
+
+{% if data and data.blocks %}
+{% url 'hazards:hazard_list' as list_url %}
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Hazard Type</th>
+        <th class="l">Risk Level</th>
+        {% for s in data.statuses %}
+          <th>{{ s|replace_underscore|title }}</th>
+        {% endfor %}
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for block in data.blocks %}
+        <tr class="grp">
+          <td colspan="{{ data.statuses|length|add:3 }}">{{ block.index }}) {{ block.label }}</td>
+        </tr>
+
+        {% for row in block.sub_rows %}
+          <tr>
+            <td></td>
+            <td class="l">{{ row.label }}</td>
+            {% for s in data.statuses %}
+              <td>
+                <a class="n"
+                   href="{{ list_url }}?{{ data.qs }}&hazard_type={{ row.hazard_type }}&risk_level={{ row.severity }}&status={{ s }}">
+                  {{ row.counts|get_item:s }}
+                </a>
+              </td>
+            {% endfor %}
+            <td>
+              <a class="n"
+                 href="{{ list_url }}?{{ data.qs }}&hazard_type={{ row.hazard_type }}&risk_level={{ row.severity }}">
+                {{ row.total }}
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+
+        <tr class="st">
+          <td colspan="2">Sub-total</td>
+          {% for s in data.statuses %}
+            <td>
+              <a class="n"
+                 href="{{ list_url }}?{{ data.qs }}&hazard_type={{ block.hazard_type }}&status={{ s }}">
+                {{ block.sub_counts|get_item:s }}
+              </a>
+            </td>
+          {% endfor %}
+          <td>
+            <a class="n"
+               href="{{ list_url }}?{{ data.qs }}&hazard_type={{ block.hazard_type }}">
+              {{ block.sub_total }}
+            </a>
+          </td>
+        </tr>
+      {% endfor %}
+
+      <tr class="gt">
+        <td colspan="2">Total (Hazard)</td>
+        {% for s in data.statuses %}
+          <td>
+            <a class="n"
+               href="{{ list_url }}?{{ data.qs }}&status={{ s }}">
+              {{ data.grand_counts|get_item:s }}
+            </a>
+          </td>
+        {% endfor %}
+        <td>
+          <a class="n" href="{{ list_url }}?{{ data.qs }}">
+            {{ data.grand_total }}
+          </a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">No records match the selected filters.</div>
+{% endif %}

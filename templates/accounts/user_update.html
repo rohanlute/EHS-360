@@ -53,6 +53,25 @@
     background: #e9ecef;
     border-radius: 5px;
   }
+
+  /* Force Reset Password button to top-right corner of card header */
+  .ehs-card .card-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap;
+  }
+
+  .ehs-card .card-header .card-title {
+    margin-right: auto;
+    margin-bottom: 0;
+  }
+
+  .ehs-card .card-header .btn {
+    margin-left: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
 </style>
 {% endblock %}
 
@@ -60,10 +79,19 @@
 <div class="row">
   <div class="col-md-10 offset-md-1">
     <div class="ehs-card">
-      <div class="card-header">
-        <h3 class="card-title">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title mb-0">
           <i class="fas fa-user-edit mr-2"></i>Edit User: {{ object.username }}
         </h3>
+
+        {% if can_reset_password and object.is_active and object.email %}
+        <a href="{% url 'accounts:admin_open_password_reset' object.pk %}"
+           class="btn btn-warning btn-sm"
+           style="margin-left: auto; white-space: nowrap;"
+           onclick="return confirm('Send a password reset link to {{ object.email|escapejs }}?');">
+          <i class="fas fa-key mr-1"></i> Reset Password
+        </a>
+        {% endif %}
       </div>
       
       <div class="card-body">
@@ -207,7 +235,6 @@
               <label for="{{ form.role.id_for_label }}">Role *</label>
               {{ form.role }}
               
-              <!-- Display help text if it exists (for non-admins) -->
               {% if form.role.help_text %}
                 <small class="form-helper-text">{{ form.role.help_text }}</small>
               {% endif %}
@@ -220,7 +247,6 @@
               <label for="{{ form.department.id_for_label }}">Department</label>
               {{ form.department }}
 
-              <!-- Display help text if it exists (for non-admins) -->
               {% if form.department.help_text %}
                 <small class="form-helper-text">{{ form.department.help_text }}</small>
               {% endif %}
@@ -236,16 +262,12 @@
           <!-- Location Assignment Section - ALL CHECKBOXES -->
           <h5 class="mb-3"><i class="fas fa-map-marked-alt mr-2"></i>Location Assignment</h5>
 
-          <!-- Check if the logged-in user is a superuser or admin -->
-          
-            {% if can_edit_location_assignment %}
+          {% if can_edit_location_assignment %}
             
             <!-- EDITABLE VIEW FOR ADMINS -->
-            <!-- This block contains the interactive checkboxes for location assignment -->
 
-            <!-- Plants (Multiple Checkboxes) - LOADED FROM BACKEND -->
+            <!-- Plants (Multiple Checkboxes) -->
             <div class="mb-4">
-              <!-- ... your existing code for Plants checkbox grid ... -->
               <label><strong>Assigned Plants</strong></label>
               <small class="form-helper-text d-block mb-2">Select multiple plants</small>
               <div class="select-all-section">
@@ -264,68 +286,66 @@
               </div>
             </div>
 
-          <!-- Zones (Multiple Checkboxes) -->
-          <div class="mb-4">
-            <label><strong>Assigned Zones</strong></label>
-            <small class="form-helper-text d-block mb-2">Select plants first, then select zones</small>
-            
-            <div class="select-all-section" id="zoneSelectAllSection" style="display: none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllZones()">
-                <i class="fas fa-check-square mr-1"></i>Select All
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="deselectAllZones()">
-                <i class="fas fa-square mr-1"></i>Deselect All
-              </button>
-            </div>
-            
-            <div class="checkbox-grid" id="zonesCheckboxGrid">
-              <div class="text-muted">Please select plants first</div>
-            </div>
-          </div>
-
-          <!-- Locations (Multiple Checkboxes) -->
-          <div class="mb-4">
-            <label><strong>Assigned Locations</strong></label>
-            <small class="form-helper-text d-block mb-2">Select zones first, then select locations</small>
-            
-            <div class="select-all-section" id="locationSelectAllSection" style="display: none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllLocations()">
-                <i class="fas fa-check-square mr-1"></i>Select All
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="deselectAllLocations()">
-                <i class="fas fa-square mr-1"></i>Deselect All
-              </button>
-            </div>
-            
-            <div class="checkbox-grid" id="locationsCheckboxGrid">
-              <div class="text-muted">Please select zones first</div>
-            </div>
-          </div>
-
-          <!-- Sub-Locations (Multiple Checkboxes) -->
-          <div class="mb-4">
-            <label><strong>Assigned Sub-Locations</strong></label>
-            <small class="form-helper-text d-block mb-2">Select locations first, then select sub-locations</small>
-
-            <div class="select-all-section" id="sublocationSelectAllSection" style="display: none;">
-              <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllSublocations()">
-                <i class="fas fa-check-square mr-1"></i>Select All
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="deselectAllSublocations()">
-                <i class="fas fa-square mr-1"></i>Deselect All
-              </button>
+            <!-- Zones (Multiple Checkboxes) -->
+            <div class="mb-4">
+              <label><strong>Assigned Zones</strong></label>
+              <small class="form-helper-text d-block mb-2">Select plants first, then select zones</small>
+              
+              <div class="select-all-section" id="zoneSelectAllSection" style="display: none;">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllZones()">
+                  <i class="fas fa-check-square mr-1"></i>Select All
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="deselectAllZones()">
+                  <i class="fas fa-square mr-1"></i>Deselect All
+                </button>
+              </div>
+              
+              <div class="checkbox-grid" id="zonesCheckboxGrid">
+                <div class="text-muted">Please select plants first</div>
+              </div>
             </div>
 
-            <div class="checkbox-grid" id="sublocationsCheckboxGrid">
-              <div class="text-muted">Please select locations first</div>
+            <!-- Locations (Multiple Checkboxes) -->
+            <div class="mb-4">
+              <label><strong>Assigned Locations</strong></label>
+              <small class="form-helper-text d-block mb-2">Select zones first, then select locations</small>
+              
+              <div class="select-all-section" id="locationSelectAllSection" style="display: none;">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllLocations()">
+                  <i class="fas fa-check-square mr-1"></i>Select All
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="deselectAllLocations()">
+                  <i class="fas fa-square mr-1"></i>Deselect All
+                </button>
+              </div>
+              
+              <div class="checkbox-grid" id="locationsCheckboxGrid">
+                <div class="text-muted">Please select zones first</div>
+              </div>
             </div>
-          </div>
+
+            <!-- Sub-Locations (Multiple Checkboxes) -->
+            <div class="mb-4">
+              <label><strong>Assigned Sub-Locations</strong></label>
+              <small class="form-helper-text d-block mb-2">Select locations first, then select sub-locations</small>
+
+              <div class="select-all-section" id="sublocationSelectAllSection" style="display: none;">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllSublocations()">
+                  <i class="fas fa-check-square mr-1"></i>Select All
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary ml-2" onclick="deselectAllSublocations()">
+                  <i class="fas fa-square mr-1"></i>Deselect All
+                </button>
+              </div>
+
+              <div class="checkbox-grid" id="sublocationsCheckboxGrid">
+                <div class="text-muted">Please select locations first</div>
+              </div>
+            </div>
 
           {% else %}
             
             <!-- READ-ONLY VIEW FOR OTHER USERS -->
-            <!-- This block displays the assigned locations as a simple list -->
-
             <div class="alert alert-info">
               <i class="fas fa-info-circle mr-2"></i>
               Location assignments can only be changed by an administrator.
@@ -381,41 +401,24 @@
           <hr class="my-4">
 
           <!-- Active Status -->
-            <div class="row">
-                <div class="col-md-12 mb-3">
-
-                    <div>
-                        <label>User Status</label>
-
-                        <div class="mt-1">
-
-                            {% if object.is_active %}
-
-                                <span class="badge badge-success"
-                                    style="font-size: 1rem; padding: 0.5em 0.8em;">
-
-                                    <i class="fas fa-check-circle mr-1"></i>
-                                    Active
-
-                                </span>
-
-                            {% else %}
-
-                                <span class="badge badge-danger"
-                                    style="font-size: 1rem; padding: 0.5em 0.8em;">
-
-                                    <i class="fas fa-times-circle mr-1"></i>
-                                    Inactive
-
-                                </span>
-
-                            {% endif %}
-
-                        </div>
-                    </div>
-
+          <div class="row">
+            <div class="col-md-12 mb-3">
+              <div>
+                <label>User Status</label>
+                <div class="mt-1">
+                  {% if object.is_active %}
+                    <span class="badge badge-success" style="font-size: 1rem; padding: 0.5em 0.8em;">
+                      <i class="fas fa-check-circle mr-1"></i> Active
+                    </span>
+                  {% else %}
+                    <span class="badge badge-danger" style="font-size: 1rem; padding: 0.5em 0.8em;">
+                      <i class="fas fa-times-circle mr-1"></i> Inactive
+                    </span>
+                  {% endif %}
                 </div>
+              </div>
             </div>
+          </div>
 
           <!-- Form Actions -->
           <div class="row mt-4">
@@ -530,7 +533,6 @@ function loadZonesForSelectedPlants() {
                 return;
             }
             
-            // Group by plant
             var grouped = {};
             for (var i = 0; i < data.length; i++) {
                 var plantName = data[i].plant_name;
@@ -540,21 +542,17 @@ function loadZonesForSelectedPlants() {
                 grouped[plantName].push(data[i]);
             }
             
-            // Display grouped
             for (var plantName in grouped) {
-                // Plant header
                 var header = document.createElement('div');
                 header.style.cssText = 'grid-column: 1 / -1; background: #d1ecf1; padding: 8px 12px; font-weight: 600; border-radius: 4px; font-size: 0.9rem; color: #0c5460; border-left: 3px solid #17a2b8;';
                 header.innerHTML = '<i class="fas fa-industry mr-2"></i>' + plantName;
                 grid.appendChild(header);
                 
-                // Zones
                 for (var j = 0; j < grouped[plantName].length; j++) {
                     var zone = grouped[plantName][j];
                     var div = document.createElement('div');
                     div.className = 'checkbox-item';
                     
-                    // Check if this zone is in user's assigned zones
                     var isChecked = userAssignedZones.indexOf(zone.id) !== -1;
                     
                     div.innerHTML = '<input type="checkbox" name="assigned_zones" value="' + zone.id + '" id="zone_' + zone.id + '" class="zone-checkbox" onchange="loadLocationsForSelectedZones()" ' + (isChecked ? 'checked' : '') + '><label for="zone_' + zone.id + '" class="mb-0"><strong>' + zone.name + '</strong> (' + zone.code + ')</label>';
@@ -564,7 +562,6 @@ function loadZonesForSelectedPlants() {
             
             document.getElementById('zoneSelectAllSection').style.display = 'block';
             
-            // Auto-load locations if there are checked zones
             setTimeout(function() {
                 var checkedZones = document.querySelectorAll('.zone-checkbox:checked');
                 if (checkedZones.length > 0) {
@@ -614,7 +611,6 @@ function loadLocationsForSelectedZones() {
                 return;
             }
             
-            // Group by zone
             var grouped = {};
             for (var i = 0; i < data.length; i++) {
                 var zoneName = data[i].zone_name;
@@ -624,21 +620,17 @@ function loadLocationsForSelectedZones() {
                 grouped[zoneName].push(data[i]);
             }
             
-            // Display grouped
             for (var zoneName in grouped) {
-                // Zone header
                 var header = document.createElement('div');
                 header.style.cssText = 'grid-column: 1 / -1; background: #d1ecf1; padding: 8px 12px; font-weight: 600; border-radius: 4px; font-size: 0.9rem; color: #0c5460; border-left: 3px solid #17a2b8;';
                 header.innerHTML = '<i class="fas fa-map-pin mr-2"></i>' + zoneName;
                 grid.appendChild(header);
                 
-                // Locations
                 for (var j = 0; j < grouped[zoneName].length; j++) {
                     var location = grouped[zoneName][j];
                     var div = document.createElement('div');
                     div.className = 'checkbox-item';
                     
-                    // Check if this location is in user's assigned locations
                     var isChecked = userAssignedLocations.indexOf(location.id) !== -1;
                     
                     div.innerHTML = '<input type="checkbox" name="assigned_locations" value="' + location.id + '" id="location_' + location.id + '" class="location-checkbox" onchange="loadSublocationsForSelectedLocations()" ' + (isChecked ? 'checked' : '') + '><label for="location_' + location.id + '" class="mb-0"><strong>' + location.name + '</strong> (' + location.code + ')</label>';
@@ -648,7 +640,6 @@ function loadLocationsForSelectedZones() {
             
             document.getElementById('locationSelectAllSection').style.display = 'block';
             
-            // Auto-load sublocations if there are checked locations
             setTimeout(function() {
                 var checkedLocations = document.querySelectorAll('.location-checkbox:checked');
                 if (checkedLocations.length > 0) {
@@ -696,7 +687,6 @@ function loadSublocationsForSelectedLocations() {
                 return;
             }
             
-            // Group by location
             var grouped = {};
             for (var i = 0; i < data.length; i++) {
                 var locationName = data[i].location_name;
@@ -706,22 +696,18 @@ function loadSublocationsForSelectedLocations() {
                 grouped[locationName].push(data[i]);
             }
             
-            // Display grouped
             for (var locationName in grouped) {
-                // Location header
                 var header = document.createElement('div');
                 header.style.cssText = 'grid-column: 1 / -1; background: #d1ecf1; padding: 8px 12px; font-weight: 600; border-radius: 4px; font-size: 0.9rem; color: #0c5460; border-left: 3px solid #17a2b8;';
                 header.innerHTML = '<i class="fas fa-map-marker-alt mr-2"></i>' + locationName;
                 grid.appendChild(header);
                 
-                // Sublocations
                 for (var j = 0; j < grouped[locationName].length; j++) {
                     var sublocation = grouped[locationName][j];
                     var div = document.createElement('div');
                     div.className = 'checkbox-item';
                     var codeText = sublocation.code ? ' (' + sublocation.code + ')' : '';
                     
-                    // Check if this sublocation is in user's assigned sublocations
                     var isChecked = userAssignedSublocations.indexOf(sublocation.id) !== -1;
                     
                     div.innerHTML = '<input type="checkbox" name="assigned_sublocations" value="' + sublocation.id + '" id="sublocation_' + sublocation.id + '" class="sublocation-checkbox" ' + (isChecked ? 'checked' : '') + '><label for="sublocation_' + sublocation.id + '" class="mb-0">' + sublocation.name + codeText + '</label>';

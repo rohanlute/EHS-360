@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, get_object_or_404, render
 from django.http import JsonResponse
 from django.db.models import Q
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.contenttypes.models import ContentType
 from .models import User,Role,Permissions
 from .forms import UserCreationFormCustom, UserUpdateForm
@@ -135,13 +136,11 @@ class ForgetPasswordView(View):
 
 
 class CustomLogoutView(LogoutView):
-    """Custom Logout View"""
-    next_page = 'accounts:login'
-    
-    def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated:
-            messages.info(request, 'You have been successfully logged out.')
-        return super().dispatch(request, *args, **kwargs)
+    next_page = reverse_lazy('accounts:login')
+    http_method_names = ['get', 'post', 'options']
+
+    def get(self, request, *args, **kwargs):
+        return self.post(request, *args, **kwargs)
 
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -188,31 +187,69 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class UserListView(LoginRequiredMixin,CanCreateUsersMixin,ListView):
+class UserListView(LoginRequiredMixin, CanCreateUsersMixin, ListView):
     """List all users - Only accessible by Admin"""
     model = User
     template_name = 'accounts/user_list.html'
     context_object_name = 'users'
     paginate_by = 20
-    
-    def get_queryset(self):
-        # Exclude superuser accounts
-        queryset = User.objects.filter(is_superuser=False).select_related('role').order_by('-date_joined')
 
-        # ============================================
-        # Non-admin: show only users from their plants
-        # ============================================
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+    def _base_queryset(self):
+        """Queryset already scoped to what this user is allowed to see."""
+        queryset = (
+            User.objects
+            .filter(is_superuser=False)
+            .select_related('role')
+            .order_by('-date_joined')
+        )
+
         user = self.request.user
         if not (user.is_superuser or user.is_admin_user):
-            creator_plant_ids = list(user.assigned_plants.values_list('id', flat=True))
+            creator_plant_ids = list(
+                user.assigned_plants.values_list('id', flat=True)
+            )
             if user.plant:
                 creator_plant_ids.append(user.plant.id)
             queryset = queryset.filter(
                 assigned_plants__id__in=creator_plant_ids
             ).distinct()
 
-        # Search functionality
-        search = self.request.GET.get('search')
+        return queryset
+
+    def _selected_role_ids(self):
+        """Collect ?roles=... values (multi) + legacy ?role=... (single)."""
+        role_ids = []
+        for raw in self.request.GET.getlist('roles'):
+            if raw and str(raw).isdigit():
+                iv = int(raw)
+                if iv not in role_ids:
+                    role_ids.append(iv)
+        # legacy single param
+        legacy = self.request.GET.get('role', '')
+        if legacy and str(legacy).isdigit() and int(legacy) not in role_ids:
+            role_ids.append(int(legacy))
+        return role_ids
+
+    def _selected_statuses(self):
+        """Collect ?statuses=active&statuses=inactive + legacy ?status=..."""
+        statuses = []
+        for raw in self.request.GET.getlist('statuses'):
+            if raw in ('active', 'inactive') and raw not in statuses:
+                statuses.append(raw)
+        legacy = self.request.GET.get('status', '')
+        if legacy in ('active', 'inactive') and legacy not in statuses:
+            statuses.append(legacy)
+        return statuses
+
+    # ------------------------------------------------------------------
+    def get_queryset(self):
+        queryset = self._base_queryset()
+
+        # ---- Search ----
+        search = self.request.GET.get('search', '').strip()
         if search:
             queryset = queryset.filter(
                 Q(username__icontains=search) |
@@ -222,39 +259,41 @@ class UserListView(LoginRequiredMixin,CanCreateUsersMixin,ListView):
                 Q(employee_id__icontains=search)
             )
 
-        role_id = self.request.GET.get('role')
-        if role_id:
-            queryset = queryset.filter(role_id=role_id)
+        # ---- Multi-check roles ----
+        role_ids = self._selected_role_ids()
+        if role_ids:
+            queryset = queryset.filter(role_id__in=role_ids)
 
-        status = self.request.GET.get('status')
-        if status == 'active':
-            queryset = queryset.filter(is_active=True)
-        elif status == 'inactive':
-            queryset = queryset.filter(is_active=False)
+        # ---- Multi-check statuses ----
+        statuses = self._selected_statuses()
+        if statuses and len(statuses) < 2:
+            # Single status selected → filter
+            if statuses == ['active']:
+                queryset = queryset.filter(is_active=True)
+            elif statuses == ['inactive']:
+                queryset = queryset.filter(is_active=False)
+        # If both (or none) are selected, no status filter is applied
 
         return queryset
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        user = self.request.user
-        base_queryset = User.objects.filter(is_superuser=False)
+        base = self._base_queryset()
 
-        if not (user.is_superuser or user.is_admin_user):
-            creator_plant_ids = list(user.assigned_plants.values_list('id', flat=True))
-            if user.plant:
-                creator_plant_ids.append(user.plant.id)
-
-            base_queryset = base_queryset.filter(assigned_plants__id__in=creator_plant_ids).distinct()
-
-        context['total_users'] = base_queryset.count()
-        context['active_users'] = base_queryset.filter(is_active=True).count()
-        context['inactive_users'] = base_queryset.filter(is_active=False).count()
-        context['roles'] = Role.objects.all()
+        context['total_users'] = base.count()
+        context['active_users'] = base.filter(is_active=True).count()
+        context['inactive_users'] = base.filter(is_active=False).count()
+        context['roles'] = Role.objects.all().order_by('name')
 
         context['search_query'] = self.request.GET.get('search', '')
-        context['selected_role'] = self.request.GET.get('role', '')
-        context['selected_status'] = self.request.GET.get('status', '')
-        
+        context['selected_role_ids'] = self._selected_role_ids()
+        context['selected_statuses'] = self._selected_statuses()
+
+        # Build a clean query string for pagination links
+        query_params = self.request.GET.copy()
+        query_params.pop('page', None)
+        context['query_params'] = query_params.urlencode()
+
         return context
 
 
@@ -388,14 +427,22 @@ class UserCreateView(LoginRequiredMixin, CanCreateUsersMixin, CreateView):
         messages.error(self.request, 'Please correct the errors below.')
         return super().form_invalid(form)
 
-    
-from django.contrib.auth import get_user_model, update_session_auth_hash
 
 class UserUpdateView(LoginRequiredMixin, UpdateView):
-    """Update user - Only accessible by Admin"""
+    """Update user - Accessible by Admin OR users with can_edit_users permission"""
     model = User
     form_class = UserUpdateForm
     template_name = 'accounts/user_update.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        if not (
+            request.user.is_superuser
+            or getattr(request.user, 'is_admin_user', False)
+            or getattr(request.user, 'can_edit_users', False)
+        ):
+            messages.error(request, 'You do not have permission to edit users.')
+            return redirect('dashboards:home')
+        return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse_lazy('accounts:user_detail', kwargs={'pk': self.object.pk})
@@ -408,106 +455,106 @@ class UserUpdateView(LoginRequiredMixin, UpdateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.object
-        
-        # context['all_plants'] = Plant.objects.filter(is_active=True).order_by('name')
-        # Admin → all plants
-        if self.request.user.is_superuser or self.request.user.is_admin_user:
 
-            context['all_plants'] = Plant.objects.filter(
-                is_active=True
-            ).order_by('name')
-
-        # Safety Manager → only assigned plants
-        elif (
-            self.request.user.role
-            and self.request.user.role.name == 'SAFETY MANAGER'
-        ):
-
-            context['all_plants'] = self.request.user.assigned_plants.filter(
-                is_active=True
-            ).order_by('name')
-
-        # Other users
+        if self.request.user.is_superuser:
+            context['all_plants'] = Plant.objects.filter(is_active=True).order_by('name')
         else:
+            context['all_plants'] = self.request.user.assigned_plants.filter(is_active=True).order_by('name')
 
-            context['all_plants'] = Plant.objects.none()
-        
         context['user_assigned_plants'] = list(user.assigned_plants.values_list('id', flat=True))
         context['user_assigned_zones'] = list(user.assigned_zones.values_list('id', flat=True))
         context['user_assigned_locations'] = list(user.assigned_locations.values_list('id', flat=True))
         context['user_assigned_sublocations'] = list(user.assigned_sublocations.values_list('id', flat=True))
-        
-        if not (self.request.user.is_superuser or self.request.user.is_admin_user):
+
+        if not self.request.user.is_superuser:
             context['user_assigned_plants_details'] = user.assigned_plants.all().order_by('name')
             context['user_assigned_zones_details'] = user.assigned_zones.all().order_by('name')
             context['user_assigned_locations_details'] = user.assigned_locations.all().order_by('name')
             context['user_assigned_sublocations_details'] = user.assigned_sublocations.all().order_by('name')
 
-        context['can_edit_location_assignment'] = (self.request.user.is_superuser or self.request.user.is_admin_user
-            or (self.request.user.role and self.request.user.role.name == 'SAFETY MANAGER')
-)
-        context['cancel_url'] = (self.request.GET.get('next') or self.request.META.get('HTTP_REFERER') or '/')
+        context['can_edit_location_assignment'] = True
+        context['cancel_url'] = (
+            self.request.GET.get('next')
+            or self.request.META.get('HTTP_REFERER')
+            or '/'
+        )
+        req_user = self.request.user
+        context['can_reset_password'] = (
+            req_user.is_superuser or getattr(req_user, 'is_admin_user', False)
+        )
         return context
-    
+
     def form_valid(self, form):
         old_user = User.objects.get(pk=self.object.pk)
         old_role = old_user.role
-        
+        old_is_active = old_user.is_active
+
         user = form.save(commit=False)
-        user.is_active = old_user.is_active
-        
-        if not (self.request.user.is_superuser or self.request.user.is_admin_user):
-            user.role = old_user.role
-            user.department = old_user.department
-            user.is_active = old_user.is_active
-        
+
+        # ✅ Preserve is_active if the form does not include that field.
+        #    This is what stops the "active → inactive" flip on every save.
+        if 'is_active' not in form.fields:
+            user.is_active = old_is_active
+
         user.save()
 
-        # ✅ FIX: Immediately after first save, re-bind session to logged-in admin
-        # This prevents Django from switching the session to the updated user
-        update_session_auth_hash(self.request, self.request.user)
+        # Save plant/zone/location assignments
+        assigned_plants = self.request.POST.getlist('assigned_plants')
 
-        if (self.request.user.is_superuser or self.request.user.is_admin_user
-            or (self.request.user.role and self.request.user.role.name == 'SAFETY MANAGER')):
-            assigned_plants = self.request.POST.getlist('assigned_plants')
-            user.assigned_plants.set(assigned_plants)
-            user.plant = Plant.objects.filter(id__in=assigned_plants).first()
-            
-            assigned_zones = self.request.POST.getlist('assigned_zones')
-            user.assigned_zones.set(assigned_zones)
-            user.zone = Zone.objects.filter(id__in=assigned_zones).first()
-            
-            assigned_locations = self.request.POST.getlist('assigned_locations')
-            user.assigned_locations.set(assigned_locations)
-            user.location = Location.objects.filter(id__in=assigned_locations).first()
-            
-            assigned_sublocations = self.request.POST.getlist('assigned_sublocations')
-            user.assigned_sublocations.set(assigned_sublocations)
-            user.sublocation = SubLocation.objects.filter(id__in=assigned_sublocations).first()
-            
-            user.save()
+        if not self.request.user.is_superuser:
+            allowed_plant_ids = set(
+                self.request.user.assigned_plants.values_list('id', flat=True)
+            )
+            assigned_plants = [
+                str(pid) for pid in assigned_plants
+                if int(pid) in allowed_plant_ids
+            ]
 
+        user.assigned_plants.set(assigned_plants)
+        user.plant = Plant.objects.filter(id__in=assigned_plants).first()
+
+        assigned_zones = self.request.POST.getlist('assigned_zones')
+        user.assigned_zones.set(assigned_zones)
+        user.zone = Zone.objects.filter(id__in=assigned_zones).first()
+
+        assigned_locations = self.request.POST.getlist('assigned_locations')
+        user.assigned_locations.set(assigned_locations)
+        user.location = Location.objects.filter(id__in=assigned_locations).first()
+
+        assigned_sublocations = self.request.POST.getlist('assigned_sublocations')
+        user.assigned_sublocations.set(assigned_sublocations)
+        user.sublocation = SubLocation.objects.filter(id__in=assigned_sublocations).first()
+
+        user.save()
+
+        # Only refresh session hash if the logged-in user edited THEMSELVES
+        if user.pk == self.request.user.pk:
+            update_session_auth_hash(self.request, self.request.user)
+
+        # Sync permissions if the role changed
         if old_role != user.role:
             if user.role:
                 updated = user.sync_permissions_to_flags()
-                messages.info(self.request, f'Role changed! Synced {updated} permissions from {user.role.name}')
+                messages.info(
+                    self.request,
+                    f'Role changed! Synced {updated} permissions from {user.role.name}'
+                )
             else:
                 user.sync_permissions_to_flags()
                 messages.info(self.request, 'Role removed. All permissions reset.')
-        
+
         messages.success(self.request, f'User {user.username} updated successfully!')
-        
         return redirect(self.get_success_url())
-    
+
     def form_invalid(self, form):
         messages.error(self.request, 'Please correct the errors below.')
         return super().form_invalid(form)
-    
+
     def get_queryset(self):
-        if self.request.user.is_superuser or self.request.user.is_admin_user or self.request.user.can_create_users:
+        user = self.request.user
+        if user.is_superuser or getattr(user, 'is_admin_user', False) or getattr(user, 'can_edit_users', False):
             return User.objects.filter(is_superuser=False)
-        
-        return User.objects.filter(pk=self.request.user.pk)
+        return User.objects.filter(pk=user.pk)
 
 
 class UserDeleteView(LoginRequiredMixin, AdminRequiredMixin, DeleteView):
@@ -569,19 +616,30 @@ class UserDetailView(LoginRequiredMixin, TemplateView):
 
         return context
 
-class UserToggleActiveView(LoginRequiredMixin, AdminRequiredMixin, TemplateView):
-    """Toggle user active status"""
-    
+class UserToggleActiveView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
+    """Toggle user active status — Admin OR users with can_edit_users"""
+
+    def test_func(self):
+        user = self.request.user
+        return user.is_authenticated and (
+            user.is_superuser or
+            getattr(user, 'is_admin_user', False) or
+            getattr(user, 'can_edit_users', False)
+        )
+
+    def handle_no_permission(self):
+        messages.error(self.request, 'You do not have permission to activate/deactivate users.')
+        return redirect('dashboards:home')
+
     def post(self, request, pk):
-        # Only allow toggling for employees, not superuser
         user = get_object_or_404(
-            User.objects.filter(is_superuser=False), 
+            User.objects.filter(is_superuser=False),
             pk=pk
         )
-        
+
         user.is_active = not user.is_active
         user.save()
-        
+
         status = 'activated' if user.is_active else 'deactivated'
         messages.success(request, f'User {user.username} has been {status}.')
         return redirect('accounts:user_list')

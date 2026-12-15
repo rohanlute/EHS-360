@@ -28,6 +28,10 @@ class Command(BaseCommand):
             # === USER MANAGEMENT ===
             ('CAN_CREATE_USERS', 'Can Create Users', 'Can create users for their assigned plants only',
             None, 'MANAGE', 0),
+            ('CAN_EDIT_USERS', 'Can Edit Users', 'Can edit users for their assigned plants only',
+            None, 'MANAGE', 0),
+            ('CAN_DELETE_USERS', 'Can Delete Users', 'Can delete users for their assigned plants only',
+            None, 'MANAGE', 0),
             # === Organization Setup ===
             ('CAN_ACCESS_ORGANIZATION', 'Access Organization Setup', 'Can Access Organization Setup',None,'MANAGE',0),
             # === INJURY MODULE ===
@@ -158,6 +162,12 @@ class Command(BaseCommand):
             ('ADD/EDIT_ASSIGN_QUE', 'Add/Edit Assigned Questions',
             'Can assign and edit question assignments',
             'INDUCTION', 'CREATE', 5),
+            
+            #SUMMARY MODULE
+            ('VIEW_SUMMARY', 'View Summary',
+            'Can view summary information',
+            'SUMMARY', 'VIEW', 1),
+            
         ]
 
         created = 0

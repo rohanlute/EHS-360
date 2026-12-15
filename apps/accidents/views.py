@@ -12,13 +12,11 @@ from .forms import *
 from .utils import generate_incident_pdf
 from django.http import HttpResponse
 from django.db.models.functions import TruncMonth
-from django.views.generic import UpdateView, TemplateView
 from django.contrib import messages
 from django.utils import timezone
 from apps.accidents.models import IncidentType
 from apps.notifications import *
 import datetime
-from django.db.models import Q
 import json
 import openpyxl
 from django.shortcuts import render
@@ -28,10 +26,7 @@ from openpyxl.formatting.rule import CellIsRule
 from django.conf import settings
 from django.conf.urls.static import static
 from apps.common.image_utils import compress_image, compress_video
-
 from .forms import IncidentAttachmentForm
-from django.views.generic import UpdateView
-from django.views.generic import ListView
 from .models import IncidentActionItem
 from django.db.models import Exists, OuterRef
 from django.views import View
@@ -42,12 +37,10 @@ from django.views import View
 # ============================================================================
 
 def _get_request_ids(request, name):
-    """Extract a clean list of non-empty values from GET for a given name."""
     return [v for v in request.GET.getlist(name) if v not in ('', None)]
 
 
 def _get_request_int_ids(request, name):
-    """Extract a clean list of unique int values from GET for a given name."""
     out = []
     for v in request.GET.getlist(name):
         if v and str(v).isdigit():
@@ -58,7 +51,6 @@ def _get_request_int_ids(request, name):
 
 
 def _month_q_from_ids(month_ids):
-    """Build a Q() OR-ing together all YYYY-MM values. Returns None if empty."""
     mq = Q()
     has_any = False
     for mv in month_ids:
@@ -76,7 +68,6 @@ def _month_q_from_ids(month_ids):
 # ============================================================================
 
 class IncidentTypeListView(LoginRequiredMixin, ListView):
-    """List all incident types with search functionality"""
     model = IncidentType
     template_name = 'accidents/incident_type_list.html'
     context_object_name = 'incident_types'
@@ -86,7 +77,6 @@ class IncidentTypeListView(LoginRequiredMixin, ListView):
         queryset = IncidentType.objects.annotate(
             incident_count=Count('incidents')
         ).order_by('name')
-
         search_query = self.request.GET.get('search', '')
         if search_query:
             queryset = queryset.filter(
@@ -94,7 +84,6 @@ class IncidentTypeListView(LoginRequiredMixin, ListView):
                 Q(code__icontains=search_query) |
                 Q(description__icontains=search_query)
             )
-
         return queryset
 
     def get_context_data(self, **kwargs):
@@ -106,7 +95,6 @@ class IncidentTypeListView(LoginRequiredMixin, ListView):
 
 
 class IncidentTypeCreateView(LoginRequiredMixin, CreateView):
-    """Create a new incident type"""
     model = IncidentType
     form_class = IncidentTypeForm
     template_name = 'accidents/incident_type_form.html'
@@ -129,7 +117,6 @@ class IncidentTypeCreateView(LoginRequiredMixin, CreateView):
 
 
 class IncidentTypeUpdateView(LoginRequiredMixin, UpdateView):
-    """Update an existing incident type"""
     model = IncidentType
     form_class = IncidentTypeForm
     template_name = 'accidents/incident_type_form.html'
@@ -150,7 +137,6 @@ class IncidentTypeUpdateView(LoginRequiredMixin, UpdateView):
 
 
 class IncidentTypeDeleteView(LoginRequiredMixin, DeleteView):
-    """Delete an incident type"""
     model = IncidentType
     template_name = 'accidents/incident_type_confirm_delete.html'
     success_url = reverse_lazy('accidents:incident_type_list')
@@ -271,16 +257,19 @@ class IncidentDashboardView(LoginRequiredMixin, TemplateView):
             month_options.append({'value': d.strftime('%Y-%m'), 'label': d.strftime('%B %Y')})
         context['month_options'] = month_options
 
-        context['selected_plant_ids'] = selected_plant_ids
-        context['selected_zone_ids'] = selected_zone_ids
-        context['selected_location_ids'] = selected_location_ids
-        context['selected_sublocation_ids'] = selected_sublocation_ids
+        context['selected_plant_ids'] = selected_plant_ids if can_view_plant_data else []
+        context['selected_zone_ids'] = selected_zone_ids if can_view_plant_data else []
+        context['selected_location_ids'] = selected_location_ids if can_view_plant_data else []
+        context['selected_sublocation_ids'] = selected_sublocation_ids if can_view_plant_data else []
         context['selected_month_ids'] = selected_month_ids
         context['current_month_value'] = today.strftime('%Y-%m')
 
         context['has_active_filters'] = bool(
-            selected_plant_ids or selected_zone_ids or selected_location_ids
-            or selected_sublocation_ids or selected_month_ids
+            (selected_plant_ids if can_view_plant_data else [])
+            or (selected_zone_ids if can_view_plant_data else [])
+            or (selected_location_ids if can_view_plant_data else [])
+            or (selected_sublocation_ids if can_view_plant_data else [])
+            or selected_month_ids
         )
 
         context['total_incidents'] = incidents.count()
@@ -464,16 +453,19 @@ class IncidentAccidentDashboardView(LoginRequiredMixin, TemplateView):
             month_options.append({'value': d.strftime('%Y-%m'), 'label': d.strftime('%B %Y')})
         context['month_options'] = month_options
 
-        context['selected_plant_ids'] = selected_plant_ids
-        context['selected_zone_ids'] = selected_zone_ids
-        context['selected_location_ids'] = selected_location_ids
-        context['selected_sublocation_ids'] = selected_sublocation_ids
+        context['selected_plant_ids'] = selected_plant_ids if can_view_plant_data else []
+        context['selected_zone_ids'] = selected_zone_ids if can_view_plant_data else []
+        context['selected_location_ids'] = selected_location_ids if can_view_plant_data else []
+        context['selected_sublocation_ids'] = selected_sublocation_ids if can_view_plant_data else []
         context['selected_month_ids'] = selected_month_ids
         context['current_month_value'] = today.strftime('%Y-%m')
 
         context['has_active_filters'] = bool(
-            selected_plant_ids or selected_zone_ids or selected_location_ids
-            or selected_sublocation_ids or selected_month_ids
+            (selected_plant_ids if can_view_plant_data else [])
+            or (selected_zone_ids if can_view_plant_data else [])
+            or (selected_location_ids if can_view_plant_data else [])
+            or (selected_sublocation_ids if can_view_plant_data else [])
+            or selected_month_ids
         )
 
         context['total_incidents'] = incidents.count()
@@ -559,7 +551,6 @@ class IncidentAccidentDashboardView(LoginRequiredMixin, TemplateView):
 # ============================================================================
 
 class IncidentListView(LoginRequiredMixin, ListView):
-    """List all incidents"""
     model = Incident
     template_name = 'accidents/incident_list.html'
     context_object_name = 'incidents'
@@ -567,101 +558,120 @@ class IncidentListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = Incident.objects.select_related(
+
+        can_view_plant_data = bool(
+            user.is_superuser
+            or getattr(user, 'is_admin_user', False)
+            or user.has_permission('ACCESS_PLANT_INJURY_DATA')
+        )
+
+        qs = Incident.objects.select_related(
             'plant', 'location', 'reported_by', 'incident_type'
         ).order_by('-incident_date', '-incident_time')
 
-        # Role-based data filtering
-        if user.is_superuser or (hasattr(user, 'role') and user.role and user.role.name == 'ADMIN'):
-            pass
-        elif user.has_permission('ACCESS_PLANT_INJURY_DATA'):
+        # ---- Access control ----
+        if user.is_superuser or getattr(user, 'is_admin_user', False) or (
+            getattr(user, 'role', None) and user.role.name == 'ADMIN'
+        ):
+            pass  # all incidents
+        elif can_view_plant_data:
             plant_ids = [p.id for p in user.get_all_plants()]
-            queryset = queryset.filter(plant_id__in=plant_ids) if plant_ids else queryset.none()
-        elif hasattr(user, 'role') and user.role and user.role.name == 'EMPLOYEE':
-            queryset = queryset.filter(reported_by=user)
-        elif user.get_all_plants():
-            queryset = queryset.filter(plant__in=user.get_all_plants()).distinct()
+            qs = qs.filter(plant_id__in=plant_ids) if plant_ids else qs.none()
         else:
-            queryset = queryset.filter(reported_by=user)
+            # No plant-injury permission → only what this user reported
+            qs = qs.filter(reported_by=user)
 
-        # Search
+        # ---- Search ----
         search = self.request.GET.get('search')
         if search:
-            queryset = queryset.filter(
+            qs = qs.filter(
                 Q(report_number__icontains=search) |
                 Q(affected_person_name__icontains=search)
             )
 
-        # Single-value filters
+        # ---- Single-value filters ----
         incident_type = self.request.GET.get('incident_type')
         if incident_type:
-            queryset = queryset.filter(incident_type_id=incident_type)
+            qs = qs.filter(incident_type_id=incident_type)
 
         status = self.request.GET.get('status')
         if status:
-            queryset = queryset.filter(status=status)
+            qs = qs.filter(status=status)
 
-        # Multi-value filters
-        plant_ids_filter = [int(p) for p in self.request.GET.getlist('plants') if p.isdigit()]
-        legacy_plant = self.request.GET.get('plant')
-        if legacy_plant and legacy_plant.isdigit() and int(legacy_plant) not in plant_ids_filter:
-            plant_ids_filter.append(int(legacy_plant))
-        if plant_ids_filter:
-            queryset = queryset.filter(plant_id__in=plant_ids_filter)
+        # ---- Multi-value filters (ONLY when the user can view plant data) ----
+        if can_view_plant_data:
+            plant_ids_filter = [
+                int(p) for p in self.request.GET.getlist('plants') if p.isdigit()
+            ]
+            legacy_plant = self.request.GET.get('plant')
+            if legacy_plant and legacy_plant.isdigit() and int(legacy_plant) not in plant_ids_filter:
+                plant_ids_filter.append(int(legacy_plant))
+            if plant_ids_filter:
+                qs = qs.filter(plant_id__in=plant_ids_filter)
 
-        zone_ids_filter = [int(z) for z in self.request.GET.getlist('zones') if z.isdigit()]
-        legacy_zone = self.request.GET.get('zone')
-        if legacy_zone and legacy_zone.isdigit() and int(legacy_zone) not in zone_ids_filter:
-            zone_ids_filter.append(int(legacy_zone))
-        if zone_ids_filter:
-            queryset = queryset.filter(zone_id__in=zone_ids_filter)
+            zone_ids_filter = [
+                int(z) for z in self.request.GET.getlist('zones') if z.isdigit()
+            ]
+            legacy_zone = self.request.GET.get('zone')
+            if legacy_zone and legacy_zone.isdigit() and int(legacy_zone) not in zone_ids_filter:
+                zone_ids_filter.append(int(legacy_zone))
+            if zone_ids_filter:
+                qs = qs.filter(zone_id__in=zone_ids_filter)
 
-        location_ids_filter = [int(l) for l in self.request.GET.getlist('locations') if l.isdigit()]
-        legacy_location = self.request.GET.get('location')
-        if legacy_location and legacy_location.isdigit() and int(legacy_location) not in location_ids_filter:
-            location_ids_filter.append(int(legacy_location))
-        if location_ids_filter:
-            queryset = queryset.filter(location_id__in=location_ids_filter)
+            location_ids_filter = [
+                int(l) for l in self.request.GET.getlist('locations') if l.isdigit()
+            ]
+            legacy_location = self.request.GET.get('location')
+            if legacy_location and legacy_location.isdigit() and int(legacy_location) not in location_ids_filter:
+                location_ids_filter.append(int(legacy_location))
+            if location_ids_filter:
+                qs = qs.filter(location_id__in=location_ids_filter)
 
-        sublocation_ids_filter = [int(s) for s in self.request.GET.getlist('sublocations') if s.isdigit()]
-        legacy_sublocation = self.request.GET.get('sublocation')
-        if legacy_sublocation and legacy_sublocation.isdigit() and int(legacy_sublocation) not in sublocation_ids_filter:
-            sublocation_ids_filter.append(int(legacy_sublocation))
-        if sublocation_ids_filter:
-            queryset = queryset.filter(sublocation_id__in=sublocation_ids_filter)
+            sublocation_ids_filter = [
+                int(s) for s in self.request.GET.getlist('sublocations') if s.isdigit()
+            ]
+            legacy_sublocation = self.request.GET.get('sublocation')
+            if legacy_sublocation and legacy_sublocation.isdigit() and int(legacy_sublocation) not in sublocation_ids_filter:
+                sublocation_ids_filter.append(int(legacy_sublocation))
+            if sublocation_ids_filter:
+                qs = qs.filter(sublocation_id__in=sublocation_ids_filter)
 
-        month_ids_filter = [m for m in self.request.GET.getlist('months') if m not in ('', None)]
-        legacy_month = self.request.GET.get('month')
-        if legacy_month and legacy_month not in month_ids_filter:
-            month_ids_filter.append(legacy_month)
-        month_q = _month_q_from_ids(month_ids_filter)
-        if month_q is not None:
-            queryset = queryset.filter(month_q)
+            month_ids_filter = [
+                m for m in self.request.GET.getlist('months') if m not in ('', None)
+            ]
+            legacy_month = self.request.GET.get('month')
+            if legacy_month and legacy_month not in month_ids_filter:
+                month_ids_filter.append(legacy_month)
+            month_q = _month_q_from_ids(month_ids_filter)
+            if month_q is not None:
+                qs = qs.filter(month_q)
 
+        # ---- Date range (applies to everyone) ----
         date_from = self.request.GET.get('date_from')
         if date_from:
-            queryset = queryset.filter(incident_date__gte=date_from)
+            qs = qs.filter(incident_date__gte=date_from)
         date_to = self.request.GET.get('date_to')
         if date_to:
-            queryset = queryset.filter(incident_date__lte=date_to)
+            qs = qs.filter(incident_date__lte=date_to)
 
-        return queryset
+        return qs
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
 
-        can_view_plant_data = (
+        can_view_plant_data = bool(
             user.is_superuser
+            or getattr(user, 'is_admin_user', False)
             or user.has_permission('ACCESS_PLANT_INJURY_DATA')
         )
         context['can_view_plant_data'] = can_view_plant_data
 
         if can_view_plant_data:
-            filter_plants = Plant.objects.filter(is_active=True)
             is_admin = user.is_superuser or (
-                hasattr(user, 'role') and user.role and user.role.name == 'ADMIN'
+                getattr(user, 'role', None) and user.role.name == 'ADMIN'
             )
+            filter_plants = Plant.objects.filter(is_active=True)
             if not is_admin:
                 user_plants = user.get_all_plants()
                 if user_plants:
@@ -672,11 +682,13 @@ class IncidentListView(LoginRequiredMixin, ListView):
         else:
             context['filter_plants'] = Plant.objects.none()
 
-        selected_ids = [int(p) for p in self.request.GET.getlist('plants') if p.isdigit()]
+        selected_ids = [
+            int(p) for p in self.request.GET.getlist('plants') if p.isdigit()
+        ]
         legacy_plant = self.request.GET.get('plant')
         if legacy_plant and legacy_plant.isdigit() and int(legacy_plant) not in selected_ids:
             selected_ids.append(int(legacy_plant))
-        context['selected_plant_ids'] = selected_ids
+        context['selected_plant_ids'] = selected_ids if can_view_plant_data else []
 
         query_params = self.request.GET.copy()
         query_params.pop('page', None)
@@ -799,7 +811,6 @@ class IncidentDetailView(LoginRequiredMixin, DetailView):
 
 
 class IncidentDeleteView(LoginRequiredMixin, View):
-
     def post(self, request, pk):
         incident = get_object_or_404(Incident, pk=pk)
         incident.delete()
@@ -814,14 +825,11 @@ class IncidentDeleteView(LoginRequiredMixin, View):
 def get_zones_by_plant(request, plant_id):
     if not request.headers.get('x-requested-with') == 'XMLHttpRequest':
         return JsonResponse({'error': 'Invalid request'}, status=400)
-
     user = request.user
     if not user.is_authenticated:
         return JsonResponse({'error': 'Authentication required'}, status=401)
-
     if not user.assigned_plants.filter(id=plant_id, is_active=True).exists():
         return JsonResponse({'error': 'Access denied'}, status=403)
-
     try:
         zones = Zone.objects.filter(plant_id=plant_id, is_active=True).values('id', 'name', 'code')
         return JsonResponse({'zones': list(zones)})
@@ -832,14 +840,11 @@ def get_zones_by_plant(request, plant_id):
 def get_locations_by_zone(request, zone_id):
     if not request.headers.get('x-requested-with') == 'XMLHttpRequest':
         return JsonResponse({'error': 'Invalid request'}, status=400)
-
     user = request.user
     if not user.is_authenticated:
         return JsonResponse({'error': 'Authentication required'}, status=401)
-
     if not user.assigned_plants.filter(zones__id=zone_id, is_active=True).exists():
         return JsonResponse({'error': 'Access denied'}, status=403)
-
     try:
         locations = Location.objects.filter(zone_id=zone_id, is_active=True).values('id', 'name', 'code')
         return JsonResponse({'locations': list(locations)})
@@ -850,14 +855,11 @@ def get_locations_by_zone(request, zone_id):
 def get_sublocations_by_location(request, location_id):
     if not request.headers.get('x-requested-with') == 'XMLHttpRequest':
         return JsonResponse({'error': 'Invalid request'}, status=400)
-
     user = request.user
     if not user.is_authenticated:
         return JsonResponse({'error': 'Authentication required'}, status=401)
-
     if not user.assigned_plants.filter(zones__locations__id=location_id, is_active=True).exists():
         return JsonResponse({'error': 'Access denied'}, status=403)
-
     try:
         sublocations = SubLocation.objects.filter(location_id=location_id, is_active=True).values('id', 'name', 'code')
         return JsonResponse({'sublocations': list(sublocations)})
@@ -1218,7 +1220,6 @@ class IncidentApprovalView(LoginRequiredMixin, DetailView):
 # ============================================================================
 
 class IncidentPDFDownloadView(LoginRequiredMixin, View):
-
     def get(self, request, pk):
         incident = get_object_or_404(Incident, pk=pk)
 
@@ -1352,7 +1353,6 @@ class IncidentClosureView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
 
 
 class IncidentReopenView(LoginRequiredMixin, UserPassesTestMixin, View):
-
     def test_func(self):
         return (
             self.request.user.is_superuser or
@@ -1413,7 +1413,6 @@ class NotificationListView(LoginRequiredMixin, ListView):
 
 
 class MarkNotificationReadView(LoginRequiredMixin, View):
-
     def post(self, request, pk):
         notification = get_object_or_404(
             IncidentNotification, pk=pk, recipient=request.user
@@ -1423,7 +1422,6 @@ class MarkNotificationReadView(LoginRequiredMixin, View):
 
 
 class MarkAllNotificationsReadView(LoginRequiredMixin, View):
-
     def post(self, request):
         IncidentNotification.objects.filter(
             recipient=request.user, is_read=False
@@ -1442,13 +1440,7 @@ class IncidentFilterMixin:
     Access rules:
       - Superuser / ADMIN / is_admin_user  -> all incidents
       - ACCESS_PLANT_INJURY_DATA           -> incidents in the user's accessible plants
-      - user with a single primary plant   -> incidents for that plant
       - everyone else                      -> only incidents they reported themselves
-
-    Filters (all multi-value):
-      plants, zones, locations, sublocations, months
-    Single-value:
-      type, status, date_from, date_to
     """
 
     def get_filtered_queryset(self):
@@ -1460,7 +1452,6 @@ class IncidentFilterMixin:
         selected_sublocation_ids = _get_request_int_ids(self.request, 'sublocations')
         selected_month_ids = _get_request_ids(self.request, 'months')
 
-        # Legacy single-value params
         for legacy_name, target in (
             ('plant', selected_plant_ids),
             ('zone', selected_zone_ids),
@@ -1496,9 +1487,8 @@ class IncidentFilterMixin:
         elif can_view_plant_data:
             plant_ids = [p.id for p in user.get_all_plants()]
             base_incidents = base_qs.filter(plant_id__in=plant_ids) if plant_ids else base_qs.none()
-        elif getattr(user, 'plant', None):
-            base_incidents = base_qs.filter(plant=user.plant)
         else:
+            # No plant-injury permission → only own reported incidents
             base_incidents = base_qs.filter(reported_by=user)
 
         incidents = base_incidents
@@ -1533,7 +1523,6 @@ class IncidentFilterMixin:
 # ============================================================================
 
 class ExportIncidentsExcelView(LoginRequiredMixin, View):
-
     def get(self, request, *args, **kwargs):
         user = request.user
 
@@ -1543,15 +1532,9 @@ class ExportIncidentsExcelView(LoginRequiredMixin, View):
             plant_ids = [p.id for p in user.get_all_plants()]
             queryset = Incident.objects.filter(plant_id__in=plant_ids) if plant_ids else Incident.objects.none()
         else:
-            assigned_plants = user.assigned_plants.filter(is_active=True)
-            if assigned_plants.exists():
-                queryset = Incident.objects.filter(plant__in=assigned_plants)
-            elif getattr(user, 'plant', None):
-                queryset = Incident.objects.filter(plant=user.plant)
-            else:
-                queryset = Incident.objects.filter(reported_by=user)
+            # No plant-injury permission → only own reported incidents
+            queryset = Incident.objects.filter(reported_by=user)
 
-        # Multi-value filters
         plant_ids_filter = _get_request_int_ids(request, 'plants')
         zone_ids_filter = _get_request_int_ids(request, 'zones')
         location_ids_filter = _get_request_int_ids(request, 'locations')
@@ -1571,14 +1554,22 @@ class ExportIncidentsExcelView(LoginRequiredMixin, View):
         if legacy_month and legacy_month not in month_ids_filter:
             month_ids_filter.append(legacy_month)
 
-        if plant_ids_filter:
-            queryset = queryset.filter(plant_id__in=plant_ids_filter)
-        if zone_ids_filter:
-            queryset = queryset.filter(zone_id__in=zone_ids_filter)
-        if location_ids_filter:
-            queryset = queryset.filter(location_id__in=location_ids_filter)
-        if sublocation_ids_filter:
-            queryset = queryset.filter(sublocation_id__in=sublocation_ids_filter)
+        # Apply plant-scoped filters only when the user has plant-injury permission
+        can_filter_plant_scope = (
+            user.is_superuser
+            or user.is_staff
+            or getattr(user, 'is_admin_user', False)
+            or user.has_permission('ACCESS_PLANT_INJURY_DATA')
+        )
+        if can_filter_plant_scope:
+            if plant_ids_filter:
+                queryset = queryset.filter(plant_id__in=plant_ids_filter)
+            if zone_ids_filter:
+                queryset = queryset.filter(zone_id__in=zone_ids_filter)
+            if location_ids_filter:
+                queryset = queryset.filter(location_id__in=location_ids_filter)
+            if sublocation_ids_filter:
+                queryset = queryset.filter(sublocation_id__in=sublocation_ids_filter)
 
         month_q = _month_q_from_ids(month_ids_filter)
         if month_q is not None:

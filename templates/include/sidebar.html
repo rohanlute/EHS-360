@@ -362,7 +362,13 @@
           </ul>
         </li>
         {% endif %}
-
+        <li class="nav-item">
+  <a href="{% url 'dashboards:combined_dashboard' %}"
+     class="nav-link {% if request.resolver_match.url_name == 'combined_dashboard' %}active{% endif %}">
+    <i class="nav-icon fas fa-th-large"></i>
+    <p>Combined EHS Dashboard</p>
+  </a>
+</li>
         <!-- 6. Notification Configuration - Admin only -->
         {% if request.user.is_superuser or request.user.is_admin_user %}
         <li class="nav-item {% if 'notifications' in request.path %}menu-open{% endif %}">
@@ -395,6 +401,19 @@
           </ul>
         </li>
         {% endif %}
+        <!-- Summary -->
+          {% if request.user|has_perm:"VIEW_SUMMARY" %}
+          <li class="nav-item {% if request.resolver_match.namespace == 'summary' %}menu-open{% endif %}">
+            <a href="{% url 'summary:summary' %}"
+              class="nav-link {% if request.resolver_match.namespace == 'summary' %}active{% endif %}">
+              <i class="nav-icon fas fa-chart-pie"></i>
+              <p>Summary</p>
+            </a>
+          </li>
+          {% endif %}
+
+
+          
 
         <!-- 7. INSPECTION MANAGEMENT (without configuration inside) -->
         {% if request.user.can_access_inspection_module %}

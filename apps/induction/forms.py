@@ -253,7 +253,31 @@ class QuestionnaireForm(forms.ModelForm):
             names = ", ".join(sorted({c.plant.name for c in clash.select_related('plant')}))
             raise forms.ValidationError(f"Already assigned to another questionnaire: {names}")
 
-        # 2) sequence = drag & drop order
+        # 2) questions already assigned to an active questionnaire on the same plants
+        plant_ids = [p.pk for p in plants]
+        question_ids = [q.pk for q in questions]
+
+        dup_qs = QuestionnaireQuestion.objects.filter(
+            questionnaire__is_active=True,
+            questionnaire__plant_links__plant_id__in=plant_ids,
+            question_id__in=question_ids,
+        )
+        if self.instance.pk:
+            dup_qs = dup_qs.exclude(questionnaire=self.instance)
+
+        dupes = list(dup_qs.values_list('question_id', flat=True).distinct())
+        if dupes:
+            dup_names = list(
+                InductionQuestion.objects.filter(pk__in=dupes)
+                .values_list('question_text', flat=True)[:5]
+            )
+            extra = " …" if len(dupes) > 5 else ""
+            raise forms.ValidationError(
+                "These question(s) are already assigned to an active questionnaire "
+                f"for the selected plant(s): {', '.join(dup_names)}{extra}"
+            )
+
+        # 3) sequence = drag & drop order
         selected = [q.pk for q in questions]
         try:
             order = [int(x) for x in (cleaned.get('question_order') or '').split(',') if x.strip()]
@@ -261,7 +285,7 @@ class QuestionnaireForm(forms.ModelForm):
             order = []
         self.ordered_ids = [i for i in order if i in selected] + [i for i in selected if i not in order]
 
-        # 3) marks
+        # 4) marks
         n = len(self.ordered_ids)
         total = Decimal('100')
         if cleaned.get('scoring_type') == 'MANUAL':

@@ -1,0 +1,102 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Combined EHS Dashboard{% endblock %}
+{% block page_title %}Combined EHS Dashboard{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'dashboards/css/combined_dashboard.css' %}?v=14">
+{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
+<li class="breadcrumb-item active">Combined EHS Dashboard</li>
+{% endblock %}
+
+{% block content %}
+<div class="ehs-dash">
+  <div class="card ehs-card filter-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+      <div><strong><i class="fas fa-filter mr-2 text-primary"></i>Filters</strong>
+        <span class="badge badge-light ml-2" id="appliedSummary"></span></div>
+      <div><small class="text-muted mr-2" id="genAt"></small>
+        <button type="button" class="btn btn-sm btn-outline-secondary text-dark" id="liveBtn" title="Turn auto refresh on or off"><i class="fas fa-circle text-success mr-1"></i><span id="liveAt">Live · refresh in 60s</span></button></div>
+    </div>
+    <div class="ehs-filtergrid" id="globalFilters"></div>
+  </div>
+
+  <div class="ehs-kpis mb-3" id="kpis"></div>
+
+  <div class="ehs-grid2">
+    <div class="card ehs-card ehs-chart">
+      <div class="ehs-charthead"><div><h3>EHS activity mix</h3><p>Hazard, injury and inspection</p></div><span class="ehs-badge">Click a slice to filter</span></div>
+      <div class="card-body pt-2"><div id="donut"></div></div>
+    </div>
+    <div class="card ehs-card ehs-chart">
+      <div class="ehs-charthead"><div><h3>Observation status</h3><p>Records by current status</p></div><span class="ehs-badge">Click a bar to filter</span></div>
+      <div class="card-body pt-2"><div id="barsOpenClosed"></div><div class="ehs-note">Note: To specify more in detail, select a specific module from Activity.</div></div>
+    </div>
+  </div>
+
+  <div class="ehs-grid2">
+    <div class="card ehs-card ehs-chart">
+      <div class="ehs-charthead"><div><h3>Monthly EHS trend</h3><p>Selected dates, or last 12 months</p></div><span class="ehs-badge">Monthly</span></div>
+      <div class="card-body pt-2"><div id="trend"></div></div>
+    </div>
+    <div class="card ehs-card ehs-chart">
+      <div class="ehs-charthead"><div><h3>Risk distribution</h3><p>Hazards by severity</p></div><span class="ehs-badge">Severity</span></div>
+      <div class="card-body pt-2"><div id="riskDist"></div></div>
+    </div>
+  </div>
+
+  <div class="ehs-grid2">
+    <div class="card ehs-card ehs-chart">
+      <div class="ehs-charthead"><div><h3>Plant-wise open actions</h3><p>Compare workload across sites</p></div><span class="ehs-badge">Click a plant to filter</span></div>
+      <div class="card-body pt-2"><div id="plantLoad"></div></div>
+    </div>
+    <div class="card ehs-card ehs-chart">
+      <div class="ehs-charthead"><div><h3>Observation aging</h3><p>Pending items grouped by age</p></div><span class="ehs-badge">Days open</span></div>
+      <div class="card-body pt-2"><div id="aging"></div><div class="ehs-note">Age counts from the incident date for hazards and injuries, and the scheduled date for inspections.</div></div>
+    </div>
+  </div>
+
+  <div class="card ehs-card ehs-chart mb-3">
+    <div class="ehs-charthead"><div><h3>Department-wise pending actions</h3><p>Overdue and open items by department</p></div><span class="ehs-badge">Click a department to filter</span></div>
+    <div class="card-body pt-2"><div id="deptLoad"></div></div>
+  </div>
+
+    <div class="card ehs-card ehs-chart mb-3">
+      <div class="ehs-charthead"><div><h3>Plant performance heatmap</h3><p>Closure rate by plant, selected dates or last 12 months</p></div><span class="ehs-badge">Closure %</span></div>
+      <div class="card-body pt-2"><div class="table-responsive" id="heatmap"></div></div>
+    </div>
+
+  <div class="ehsr-mount mb-3" id="reportCards"></div>
+
+  <div class="card ehs-card">
+    <div class="card-header bg-white d-flex align-items-center">
+      <h3 class="card-title mb-0 text-dark"><i class="fas fa-list mr-2 text-dark"></i>Actions</h3>
+    </div>
+    <ul class="nav nav-tabs px-3 pt-2">
+      <li class="nav-item"><button type="button" class="nav-link ehs-tab active" data-tab="pending">Pending</button></li>
+      <li class="nav-item"><button type="button" class="nav-link ehs-tab" data-tab="overdue">Overdue</button></li>
+      <li class="nav-item"><button type="button" class="nav-link ehs-tab" data-tab="recent">Recent</button></li>
+    </ul>
+    <div class="table-responsive"><table class="table table-striped table-hover ehs-data mb-0" id="actionsTable"></table></div>
+  </div>
+
+  {% include 'dashboards/reports_partial.html' %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  window.DASHBOARD_DATA_URL = "{% url 'dashboards:dashboard_data' %}";
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=14"></script>
+<script src="{% static 'dashboards/js/ehs-reports-engine.js' %}?v=14"></script>
+<script src="{% static 'dashboards/js/ehs-reports-view.js' %}?v=14"></script>
+<script src="{% static 'dashboards/js/ehs-interactive.js' %}?v=14"></script>
+{% endblock %}

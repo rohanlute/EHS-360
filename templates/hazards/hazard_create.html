@@ -220,6 +220,9 @@
 {% endblock %}
 
 {% block content %}
+{# Single source of truth: Hazard.HAZARD_CATEGORIES passed from the view #}
+{{ hazard_categories|json_script:"hazard-categories-data" }}
+
 <div class="container-fluid py-4">
     <div class="row">
         <div class="col-12">
@@ -419,23 +422,9 @@
                                                 <label class="required-field">Hazard Category</label>
                                                 <select name="hazard_0_hazard_category" class="form-control" required>
                                                     <option value="">-- Select Category --</option>
-                                                    <option value="electrical">Electrical</option>
-                                                    <option value="machine_guarding">Machine Guarding</option>
-                                                    <option value="height_work">Height work</option>
-                                                    <option value="fire">Fire</option>
-                                                    <option value="vehicle_including_forklift">Vehicle including forklift</option>
-                                                    <option value="ppe_violation">PPE Violation</option>
-                                                    <option value="asbestos_spillage_bag_torn">Asbestos Spillage/Bag Torn</option>
-                                                    <option value="hot_work">Hot work</option>
-                                                    <option value="loto">LOTO</option>
-                                                    <option value="sop_violations">SOP Violations</option>
-                                                    <option value="unsafe_storage">Unsafe Storage</option>
-                                                    <option value="slip_trip">Slip Trip</option>
-                                                    <option value="noise">Noise</option>
-                                                    <option value="illumination">Illumination</option>
-                                                    <option value="dust_collection_ventillation">Dust collection / Ventillation</option>
-                                                    <option value="legal_compliance">Legal Compliance</option>
-                                                    <option value="others">Others</option>
+                                                    {% for value, label in hazard_categories %}
+                                                        <option value="{{ value }}">{{ label }}</option>
+                                                    {% endfor %}
                                                 </select>
                                             </div>
                                         </div>
@@ -601,6 +590,16 @@ $(document).ready(function() {
     let isSubmitting = false;
     let hazardCount = 1;
     
+    // =========================================================================
+    // SINGLE SOURCE OF TRUTH FOR CATEGORY OPTIONS (from Hazard.HAZARD_CATEGORIES)
+    // =========================================================================
+    const HAZARD_CATEGORIES = JSON.parse(
+        document.getElementById('hazard-categories-data').textContent
+    );
+    const HAZARD_CATEGORY_OPTIONS = HAZARD_CATEGORIES
+        .map(([value, label]) => `<option value="${value}">${label}</option>`)
+        .join('');
+
     // Initialize date/time and system fields
     const now = new Date();
     const currentDateTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -643,7 +642,6 @@ $(document).ready(function() {
             resetSelect(sublocationSelect, 'Select Location First');
 
             if (plantId) {
-                // ✅ FIXED: Use the correct URL pattern name
                 const url = `/hazards/api/get-zones/${plantId}/`;
                 fetchAndPopulate(url, zoneSelect, 'Select Zone');
             } else {
@@ -658,7 +656,6 @@ $(document).ready(function() {
             resetSelect(sublocationSelect, 'Select Location First');
 
             if (zoneId) {
-                // ✅ FIXED: Use the correct URL pattern name
                 const url = `/hazards/api/get-locations/${zoneId}/`;
                 fetchAndPopulate(url, locationSelect, 'Select Location');
             } else {
@@ -672,7 +669,6 @@ $(document).ready(function() {
             const locationId = this.value;
 
             if (locationId) {
-                // ✅ FIXED: Use the correct URL pattern name
                 const url = `/hazards/api/get-sublocations/${locationId}/`;
                 fetchAndPopulate(url, sublocationSelect, 'Select Sub-Location');
             } else {
@@ -769,19 +765,6 @@ $(document).ready(function() {
         const currentCount = parseInt(photoCountInput.val());
         const newPhotoIndex = currentCount;
         
-        /* const newPhotoHtml = `
-            <div class="col-md-4 mb-3 photo-item">
-                <button type="button" class="remove-photo-slot" data-hazard-index="${hazardIndex}" data-photo-index="${newPhotoIndex}">&times;</button>
-                <div class="add-photo-btn" onclick="document.getElementById('hazard_${hazardIndex}_photo_${newPhotoIndex}').click()">
-                    <i class="fas fa-plus-circle fa-2x text-primary mb-2"></i>
-                    <p class="mb-0">Click to add photo</p>
-                </div>
-                <input type="file" name="hazard_${hazardIndex}_photo_${newPhotoIndex}" id="hazard_${hazardIndex}_photo_${newPhotoIndex}"
-                       class="d-none photo-input" accept="image/*"
-                       data-hazard-index="${hazardIndex}" data-photo-index="${newPhotoIndex}">
-                <div id="preview_${hazardIndex}_${newPhotoIndex}" class="mt-2"></div>
-            </div>
-        `; */
         const newPhotoHtml = `
             <div class="col-md-4 mb-3 photo-item">
                 <button type="button" class="remove-photo-slot" data-hazard-index="${hazardIndex}" data-photo-index="${newPhotoIndex}">&times;</button>
@@ -931,23 +914,7 @@ $(document).ready(function() {
                                 <label class="required-field">Hazard Category</label>
                                 <select name="hazard_${index}_hazard_category" class="form-control" required>
                                     <option value="">-- Select Category --</option>
-                                    <option value="electrical">Electrical</option>
-                                    <option value="machine_guarding">Machine Guarding</option>
-                                    <option value="height_work">Height work</option>
-                                    <option value="fire">Fire</option>
-                                    <option value="vehicle_including_forklift">Vehicle including forklift</option>
-                                    <option value="ppe_violation">PPE Violation</option>
-                                    <option value="asbestos_spillage_bag_torn">Asbestos Spillage/Bag Torn</option>
-                                    <option value="hot_work">Hot work</option>
-                                    <option value="loto">LOTO</option>
-                                    <option value="sop_violations">SOP Violations</option>
-                                    <option value="unsafe_storage">Unsafe Storage</option>
-                                    <option value="slip_trip">Slip Trip</option>
-                                    <option value="noise">Noise</option>
-                                    <option value="illumination">Illumination</option>
-                                    <option value="dust_collection_ventillation">Dust collection / Ventillation</option>
-                                    <option value="legal_compliance">Legal Compliance</option>ss
-                                    <option value="others">Others</option>
+                                    ${HAZARD_CATEGORY_OPTIONS}
                                 </select>
                             </div>
                         </div>
@@ -1090,9 +1057,7 @@ $(document).ready(function() {
         dataTransfer.items.add(file);
         galleryInput.files = dataTransfer.files;
 
-        console.log("Camera file assigned to:", id);
-
-        $(galleryInput).trigger('change'); // THIS triggers preview
+        $(galleryInput).trigger('change');
     });
 
     $('#openCameraBtn').click(openCamera);

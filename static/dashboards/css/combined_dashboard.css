@@ -1,0 +1,161 @@
+/* Scoped to .ehs-dash so the site theme (base.html) stays untouched */
+.ehs-dash{--p:var(--primary,#007bff);--line:#dee2e6;--soft:#f8f9fa}
+.ehs-dash .filter-card{background:var(--soft);border-radius:8px;padding:20px;margin-bottom:20px}
+.ehs-dash .card-title{font-size:1rem}
+.ehs-filtergrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ehs-dash .ehs-field{position:relative;min-width:0}
+.ehs-dash .ehs-field>label{display:block;margin-bottom:4px;font-weight:600;font-size:.85rem}
+.ehs-dash .ehs-field>select{width:100%;height:36px;border:1px solid #ced4da;border-radius:.25rem;background:#fff;padding:0 8px}
+
+/* multi-select */
+.ehs-dash .msbtn{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:36px;background:#fff;text-align:left}
+.ehs-dash .msbtn .lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ehs-dash .mspop{display:none;position:absolute;top:100%;left:0;width:100%;min-width:230px;margin-top:2px;padding:8px;background:#fff;border:1px solid #ced4da;border-radius:.25rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.15);z-index:1050}
+.ehs-dash .mspop.show{display:block}
+.ehs-dash .mspop .opts{max-height:220px;overflow-y:auto;margin:6px 0}
+.ehs-dash .mspop .opt{display:flex;align-items:center;gap:8px;margin:0;padding:5px 6px;font-weight:400;font-size:.875rem;cursor:pointer;border-radius:4px}
+.ehs-dash .mspop .opt:hover{background:#f1f3f5}
+.ehs-dash .mspop .opt input{flex:none;width:15px;height:15px;margin:0}
+.ehs-dash .mspop .foot{display:flex;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+.ehs-dash .mspop .foot .primary{margin-left:auto}
+
+.ehs-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.ehs-kpi{background:#fff;border-radius:.25rem;border-top:3px solid var(--p);box-shadow:0 0 1px rgba(0,0,0,.125),0 1px 3px rgba(0,0,0,.2);padding:12px}
+.ehs-kpi.tone-teal{border-top-color:var(--info,#17a2b8)}
+.ehs-kpi.tone-green{border-top-color:var(--success,#28a745)}
+.ehs-kpi.tone-red{border-top-color:var(--danger,#dc3545)}
+.ehs-kpi.tone-gray{border-top-color:var(--secondary,#6c757d)}
+.ehs-kpi-top{display:flex;justify-content:space-between;font-weight:600;font-size:.85rem}
+.ehs-kpi strong{display:block;font-size:1.8rem}
+.ehs-kpi small,.ehs-muted{color:#6c757d}
+
+.ehs-grid2,.ehs-grid3,.ehs-dash .grid3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.ehs-grid3,.ehs-dash .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+.ehs-matrix,.ehs-data{width:100%;font-size:.9rem}
+.ehs-matrix th,.ehs-matrix td{padding:.6rem .75rem;border-top:1px solid var(--line)}
+.ehs-matrix th,.ehs-data th{background:var(--soft);font-weight:600;border-bottom:2px solid var(--line)}
+.ehs-matrix .num{text-align:right}
+.ehs-matrix tbody tr:hover{background:#f1f3f5}
+.ehs-status{padding:.3em .7em;border-radius:5px;font-size:.75rem;font-weight:600;color:#fff;background:var(--info,#17a2b8);white-space:nowrap}
+
+.ehs-donutwrap{display:flex;align-items:center;gap:24px}
+.ehs-donut{position:relative;width:160px;height:160px;border-radius:50%;flex:none}
+.ehs-donut:after{content:"";position:absolute;inset:28px;border-radius:50%;background:#fff}
+.ehs-donutcenter{position:absolute;inset:0;z-index:1;display:grid;place-content:center;text-align:center}
+.ehs-legendlist{display:grid;gap:8px;flex:1}
+.ehs-legendrow,.ehs-dash .legendrow{display:flex;justify-content:space-between}
+.ehs-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+
+.ehs-bars{display:grid;gap:12px}
+.ehs-barrow{display:grid;grid-template-columns:110px 1fr 36px;align-items:center;gap:8px;font-size:.85rem}
+.ehs-barrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ehs-bartrack,.ehs-dash .bartrack{height:10px;background:#e9ecef;border-radius:10px;overflow:hidden}
+.ehs-barfill,.ehs-dash .barfill{height:100%;background:var(--p)}
+.ehs-barfill.red{background:var(--danger,#dc3545)}
+.ehs-barfill.green{background:var(--success,#28a745)}
+.ehs-barfill.teal,.ehs-dash .barfill.teal{background:var(--info,#17a2b8)}
+.ehs-barfill.amber,.ehs-dash .barfill.amber{background:var(--warning,#ffc107)}
+
+.ehs-trend{width:100%;height:190px}
+.ehs-trend text{font-size:10px;fill:#6c757d}
+.ehs-trend .gridline{stroke:#e9ecef}
+.ehs-trend path{fill:none;stroke-width:3}
+.ehs-trend .line1{stroke:#2875d0}.ehs-trend .line2{stroke:#0d9488}.ehs-trend .line3{stroke:#e59a28}
+
+.ehs-heat{display:grid;grid-template-columns:100px repeat(6,minmax(44px,1fr));gap:5px;align-items:center;font-size:.75rem;text-align:center}
+.ehs-heat div{padding:8px 2px;border-radius:6px}
+.ehs-heat .head{font-weight:600;color:#6c757d}
+.ehs-heat .rowname{text-align:left;font-weight:600}
+.ehs-heat .h0{background:#f4f6f9;color:#8a97a8}.ehs-heat .h1{background:#e2f3eb}.ehs-heat .h2{background:#bde6d4}
+.ehs-heat .h3{background:#ffe8bd}.ehs-heat .h4{background:#f8c9c9}
+
+.ehs-dash .ehs-chart{border-radius:12px}
+.ehs-charthead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:16px 16px 0}
+.ehs-charthead h3{margin:0;font-size:1rem;font-weight:700}
+.ehs-charthead p{margin:2px 0 0;font-size:.78rem;color:#6c757d}
+.ehs-badge{background:#f0f3f7;color:#5b6b7f;border-radius:20px;padding:4px 10px;font-size:.72rem;white-space:nowrap}
+.ehs-note{margin-top:14px;padding:10px 12px;border-radius:8px;background:#f4f8fc;border:1px solid #e6eef6;font-size:.78rem;color:#5b6e83}
+
+.ehs-dash .ehsr-card{background:#fff;border-radius:.25rem;box-shadow:0 0 1px rgba(0,0,0,.125),0 1px 3px rgba(0,0,0,.2);padding:16px}
+.ehsr-head{display:flex;justify-content:space-between;gap:8px}
+.ehsr-head h3{font-size:1rem;margin:0}
+.ehsr-tools{display:flex;gap:4px}
+.ehsr-btn{width:28px;height:28px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.ehsr-info{background:var(--soft);padding:10px;font-size:.85rem;margin:8px 0}
+.ehsr-big{font-size:1.8rem;font-weight:700}
+.ehs-dash .ehsr-card.ehsr-full{position:fixed;inset:0;z-index:2000;overflow:auto;padding:32px 10vw}
+
+@media(max-width:1200px){.ehs-kpis,.ehs-filtergrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){.ehs-grid2,.ehs-grid3,.ehs-dash .grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.ehs-kpis,.ehs-filtergrid{grid-template-columns:repeat(2,minmax(0,1fr))}.ehs-donutwrap{flex-direction:column}}
+
+/* ---------- card tools, hover details, full screen ---------- */
+.ehs-tools{display:flex;gap:4px;margin-left:auto;flex-shrink:0}
+.ehs-tools button{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:#4a5d73;cursor:pointer}
+.ehs-tools button:hover{background:#eef5fc;color:var(--p)}
+.card-header .ehs-tools{float:right}
+.ehs-kpi .ehs-tools{margin-top:6px;justify-content:flex-end}
+.ehs-about{margin:0 12px 12px;padding:10px 12px;border-radius:8px;background:#f4f8fc;color:#4d6176;font-size:.8rem}
+.ehs-kpi .ehs-about{margin:8px 0 0}
+.ehs-dash .ehs-full{position:fixed;inset:0;z-index:2000;margin:0;border-radius:0;overflow:auto;background:#fff;padding:24px 6vw}
+.ehs-full .ehs-trend{height:65vh}
+.ehs-full .ehs-donut{width:320px;height:320px}
+.ehs-full .ehs-donut:after{inset:56px}
+.ehs-full .ehs-barrow{grid-template-columns:180px 1fr 60px;font-size:1.1rem}
+.ehs-full .ehs-heat,.ehs-full .ehs-kpi strong{font-size:1.2rem}
+.ehs-tip{position:fixed;z-index:3000;pointer-events:none;white-space:pre;background:#12243a;color:#fff;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.5}
+.ehs-tip[hidden]{display:none}
+.ehs-trend .guide{stroke:#6c757d;stroke-dasharray:4 3}
+.ehs-barrow:hover .ehs-barfill,.ehs-heat div:hover{filter:brightness(.92)}
+
+/* ---------- round icon buttons: info, download, full screen ---------- */
+.ehs-dash .ehs-tools,.ehs-dash .ehsr-tools{display:flex;gap:8px}
+.ehs-dash .ehs-tools button,.ehs-dash .ehsr-tools button{width:33px;height:33px;padding:0;border:1px solid #e4e6ea;border-radius:50%;background:#f0f1f3;color:#222;font-size:0;display:grid;place-items:center;cursor:pointer}
+.ehs-dash .ehs-tools button:hover,.ehs-dash .ehsr-tools button:hover,.ehs-dash .ehsr-tools button.on{background:#e2e5e9;color:var(--p)}
+.ehs-dash .ehs-tools button::before,.ehs-dash .ehsr-tools button::before{font-family:"Font Awesome 6 Free","Font Awesome 5 Free";font-weight:900;font-size:14px}
+.ehs-dash [data-tool=info],.ehs-dash [data-act=info]{order:1}
+.ehs-dash [data-tool=dl],.ehs-dash .ehsr-tools [data-act=dl]{order:2}
+.ehs-dash [data-tool=full],.ehs-dash [data-act=full]{order:3}
+.ehs-dash [data-tool=info]::before,.ehs-dash .ehsr-tools [data-act=info]::before{content:"\f05a"}
+.ehs-dash [data-tool=dl]::before,.ehs-dash .ehsr-tools [data-act=dl]::before{content:"\f019"}
+.ehs-dash [data-tool=full]::before,.ehs-dash .ehsr-tools [data-act=full]::before{content:"\f065"}
+.ehs-dash .ehs-full [data-tool=full]::before,.ehs-dash .ehsr-full [data-act=full]::before{content:"\f066"}
+
+/* ---------- larger cards ---------- */
+.ehs-dash .card.ehs-chart{min-height:360px}
+.ehs-dash .card.ehs-chart:has([data-report]){min-height:0}
+.ehs-dash .ehs-charthead{padding:16px 16px 0;align-items:center}
+.ehs-dash .ehs-charthead h3{font-size:1.05rem}
+.ehs-dash .ehs-charthead p{font-size:.8rem}
+.ehs-dash .ehs-chart>.card-body{padding:16px}
+.ehs-dash .ehs-bars{gap:16px}
+.ehs-dash .ehs-barrow{grid-template-columns:130px 1fr 44px;font-size:.88rem}
+.ehs-dash .ehs-bartrack{height:11px}
+.ehs-dash .ehs-donutwrap{min-height:230px}
+.ehs-dash .ehs-donut{width:190px;height:190px}
+.ehs-dash .ehs-donut:after{inset:33px}
+#trend{width:100%;height:270px}
+.ehs-full #trend{height:70vh}
+.ehs-dash .ehs-heat{font-size:.85rem;gap:7px}
+.ehs-dash .ehs-heat div{padding:11px 2px}
+.ehs-dash .ehsr-card{min-height:240px;padding:18px}
+.ehs-dash .ehsr-head h3{font-size:1.15rem}
+.ehs-dash .ehsr-big{font-size:2.1rem}
+.ehs-dash .ehs-full .ehs-donut{width:340px;height:340px}
+.ehs-dash .ehs-full .ehs-donut:after{inset:60px}
+.ehs-dash .ehs-full .ehs-trend{height:65vh}
+.ehs-dash .ehs-full .ehs-barrow{grid-template-columns:180px 1fr 60px;font-size:1.15rem}
+@media(max-width:560px){.ehs-dash .ehs-donut{width:180px;height:180px}.ehs-dash .ehs-donut:after{inset:31px}.ehs-dash .ehs-barrow{grid-template-columns:90px 1fr 34px}}
+
+/* ---------- one font size, chart heights, motion ---------- */
+.ehs-dash,.ehs-dash :is(h3,p,label,span,small,td,th,div,button,select,input,a,.btn,.badge,.form-control,.card-title,.nav-link){font-size:13px!important}
+.ehs-dash :is(.ehs-kpi strong,.ehsr-big){font-size:26px!important}
+.ehs-dash :is(.ehs-tools,.ehsr-tools) button{font-size:0!important}
+.ehs-dash #donut,.ehs-dash #barsOpenClosed,.ehs-dash #trend,.ehs-dash #riskDist,.ehs-dash #plantLoad,.ehs-dash #aging{width:100%;height:300px}
+.ehs-dash .ehs-full #donut,.ehs-dash .ehs-full #barsOpenClosed,.ehs-dash .ehs-full #trend,.ehs-dash .ehs-full #riskDist,.ehs-dash .ehs-full #plantLoad,.ehs-dash .ehs-full #aging{height:70vh}
+.ehs-dash .card.ehs-chart:not(.ehs-full),.ehs-dash .ehsr-card:not(.ehsr-full),.ehs-dash .ehs-kpi{border-radius:12px;box-shadow:0 4px 16px rgba(27,49,74,.08);transition:transform .2s,box-shadow .2s;animation:ehs-in .4s ease}
+.ehs-dash .card.ehs-chart:not(.ehs-full):hover,.ehs-dash .ehsr-card:not(.ehsr-full):hover,.ehs-dash .ehs-kpi:hover{box-shadow:0 10px 26px rgba(27,49,74,.16)}
+.ehs-dash .ehs-kpi:hover{transform:translateY(-3px)}
+@keyframes ehs-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ehs-dash *{animation:none!important;transition:none!important}}

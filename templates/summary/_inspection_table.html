@@ -1,0 +1,55 @@
+{% load summary_extras %}
+
+{% if data and data.blocks %}
+{% url 'inspections:schedule_list' as list_url %}
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Template Name</th>
+        {% for s in data.statuses %}<th>{{ s.1 }}</th>{% endfor %}
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in data.blocks %}
+        <tr>
+          <td class="l">{{ b.index }}) {{ b.label }}</td>
+          {% for s in data.statuses %}
+            <td>
+              <a class="n"
+                 href="{{ list_url }}?{{ data.qs }}&templates={{ b.template_id }}&status={{ s.0 }}">
+                {{ b.counts|get_item:s.0 }}
+              </a>
+            </td>
+          {% endfor %}
+          <td>
+            <a class="n"
+               href="{{ list_url }}?{{ data.qs }}&templates={{ b.template_id }}">
+              {{ b.total }}
+            </a>
+          </td>
+        </tr>
+      {% endfor %}
+
+      <tr class="gt">
+        <td>Total (Inspection)</td>
+        {% for s in data.statuses %}
+          <td>
+            <a class="n" href="{{ list_url }}?{{ data.qs }}&status={{ s.0 }}">
+              {{ data.grand_counts|get_item:s.0 }}
+            </a>
+          </td>
+        {% endfor %}
+        <td>
+          <a class="n" href="{{ list_url }}?{{ data.qs }}">
+            {{ data.grand_total }}
+          </a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">No records match the selected filters.</div>
+{% endif %}

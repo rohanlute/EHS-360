@@ -68,9 +68,9 @@ class UserCreationFormCustom(UserCreationForm):
 
 class UserUpdateForm(BaseUserChangeForm):
     """Custom User Update Form"""
-    
+
     password = None
-    
+
     class Meta:
         model = User
         fields = [
@@ -78,47 +78,54 @@ class UserUpdateForm(BaseUserChangeForm):
             'username', 'employee_id',
             'date_of_birth', 'gender', 'employment_type',
             'job_title', 'date_joined_company',
-            'role', 'department', 'is_active',
+            'role', 'department',
+            # 'is_active' intentionally omitted —
+            # toggled only via UserToggleActiveView (can_edit_users)
         ]
         widgets = {
             'date_of_birth': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
             'date_joined_company': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
         }
-    
+
     def __init__(self, *args, **kwargs):
-        # Pop the request object passed from the view.
         self.request = kwargs.pop('request', None)
         super().__init__(*args, **kwargs)
-    
+
         self.fields['department'].queryset = Department.objects.filter(is_active=True)
-        
-        # Add Bootstrap classes to all fields
+
+        # Add Bootstrap classes to all fields (except checkboxes)
         for field_name, field in self.fields.items():
             if field.widget.__class__.__name__ != 'CheckboxInput':
                 field.widget.attrs['class'] = 'form-control'
-        
-        # Define required fields
+
         self.fields['email'].required = True
         self.fields['first_name'].required = True
         self.fields['last_name'].required = True
-
         self.fields['date_of_birth'].required = False
         self.fields['date_joined_company'].required = False
-        
-        # --- NEW CODE STARTS HERE ---
-        # Conditionally disable organization fields if the user is not an admin.
-        # if self.request and not (self.request.user.is_superuser or self.request.user.is_admin_user):
-        if self.request and not (self.request.user.is_superuser or self.request.user.is_admin_user
-            or (self.request.user.role and self.request.user.role.name == 'SAFETY MANAGER')):
-            # Disable Role and Department fields
-            self.fields['role'].widget.attrs['disabled'] = 'disabled'
-            self.fields['department'].widget.attrs['disabled'] = 'disabled'
-            
-            # Provide help text to inform the user why the field is disabled.
-            self.fields['role'].help_text = "You do not have permission to change the role."
-            self.fields['department'].help_text = "You do not have permission to change the department."
-            self.fields['is_active'].widget.attrs['disabled'] = 'disabled'
-        # --- NEW CODE ENDS HERE ---
+
+        # Decide whether this user may edit admin-only fields
+        can_edit_admin_fields = False
+        if self.request and self.request.user:
+            req_user = self.request.user
+            can_edit_admin_fields = (
+                req_user.is_superuser
+                or getattr(req_user, 'is_admin_user', False)
+                or getattr(req_user, 'can_create_users', False)
+                or getattr(req_user, 'can_edit_users', False)
+            )
+
+        if not can_edit_admin_fields:
+            # Disable Role and Department for users without admin/edit permission
+            self.fields['role'].disabled = True
+            self.fields['department'].disabled = True
+
+            self.fields['role'].help_text = (
+                "You do not have permission to change the role."
+            )
+            self.fields['department'].help_text = (
+                "You do not have permission to change the department."
+            )
 
     def clean_email(self):
         email = self.cleaned_data.get("email")

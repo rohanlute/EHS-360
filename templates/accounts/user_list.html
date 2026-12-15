@@ -23,7 +23,7 @@
       </div>
     </div>
   </div>
-  
+
   <div class="col-lg-4 col-md-6">
     <div class="ehs-stat-card">
       <div class="ehs-stat-icon" style="background: linear-gradient(135deg, #28a745, #1e7e34);">
@@ -35,7 +35,7 @@
       </div>
     </div>
   </div>
-  
+
   <div class="col-lg-4 col-md-6">
     <div class="ehs-stat-card">
       <div class="ehs-stat-icon" style="background: linear-gradient(135deg, #dc3545, #c82333);">
@@ -59,179 +59,607 @@
         </h3>
       </div>
       <div class="col-auto d-flex gap-2">
+        {% if request.user.is_superuser or request.user.is_admin_user or request.user.can_create_users %}
         <a href="{% url 'accounts:user_export' %}" class="btn btn-success mr-2">
           <i class="fas fa-file-excel mr-1"></i> Export Excel
         </a>
         <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">
           <i class="fas fa-plus mr-1"></i> Add New User
         </a>
+        {% endif %}
       </div>
     </div>
   </div>
-  
+
   <div class="card-body">
     <!-- Search and Filter Form -->
-    <form method="GET" class="mb-4">
+    <form method="GET" class="mb-4" id="user-filter-form">
       <div class="row">
-        <div class="col-md-4">
-          <input type="text" name="search" class="form-control" 
-                 placeholder="Search by name, email, username..." 
-                 value="{{ search_query }}">
+
+        <!-- Search -->
+        <div class="col-md-4 mb-2">
+          <div class="ehs-filter-field">
+            <i class="fas fa-search ehs-filter-icon"></i>
+            <input type="text" name="search" class="form-control ehs-filter-control"
+                   placeholder="Search name, email, username…"
+                   value="{{ search_query }}">
+          </div>
         </div>
-        <div class="col-md-3">
-          <select name="role" class="form-control">
-            <option value="">All Roles</option>
-            {% for role in roles %}
-            <option value="{{ role.id }}" {% if selected_role == role.id|stringformat:"s" %}selected{% endif %}>
-                {{ role.name }}
-            </option>
-            {% endfor %}
-        </select>
+
+        <!-- Roles multi-check -->
+        <div class="col-md-3 mb-2">
+          <div class="dropdown ehs-filter-dropdown w-100" id="roles-dropdown">
+            <button class="form-control ehs-filter-toggle text-left"
+                    type="button"
+                    id="rolesDropdownToggle"
+                    data-toggle="dropdown"
+                    data-display="static"
+                    aria-haspopup="true"
+                    aria-expanded="false">
+              <i class="fas fa-user-tag ehs-filter-toggle-icon"></i>
+              <span id="rolesFilterLabel">
+                {% if selected_role_ids %}
+                  {{ selected_role_ids|length }} Role{{ selected_role_ids|length|pluralize }} Selected
+                {% else %}
+                  All Roles
+                {% endif %}
+              </span>
+            </button>
+
+            <div class="dropdown-menu ehs-filter-menu"
+                 aria-labelledby="rolesDropdownToggle"
+                 onclick="event.stopPropagation();">
+              <div class="ehs-filter-options">
+                <label class="ehs-filter-option ehs-filter-all-option">
+                  <input type="checkbox" id="allRolesCheckbox"
+                         {% if not selected_role_ids %}checked{% endif %}>
+                  <span><strong>All Roles</strong></span>
+                </label>
+                <div class="dropdown-divider my-1"></div>
+                {% for role in roles %}
+                <label class="ehs-filter-option">
+                  <input type="checkbox" name="roles" value="{{ role.id }}"
+                         class="ehs-filter-checkbox role-checkbox"
+                         {% if role.id in selected_role_ids %}checked{% endif %}>
+                  <span>{{ role.name }}</span>
+                </label>
+                {% empty %}
+                <div class="small text-muted px-2 py-2">No roles defined.</div>
+                {% endfor %}
+              </div>
+              <div class="ehs-filter-footer">
+                <button type="button" class="btn btn-primary btn-sm btn-block"
+                        id="doneRoleSelection">Done</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="col-md-3">
-          <select name="status" class="form-control">
-            <option value="">All Status</option>
-            <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
-            <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
-          </select>
+
+        <!-- Status multi-check -->
+        <div class="col-md-2 mb-2">
+          <div class="dropdown ehs-filter-dropdown w-100" id="statuses-dropdown">
+            <button class="form-control ehs-filter-toggle text-left"
+                    type="button"
+                    id="statusesDropdownToggle"
+                    data-toggle="dropdown"
+                    data-display="static"
+                    aria-haspopup="true"
+                    aria-expanded="false">
+              <i class="fas fa-toggle-on ehs-filter-toggle-icon"></i>
+              <span id="statusesFilterLabel">
+                {% if selected_statuses %}
+                  {{ selected_statuses|length }} Selected
+                {% else %}
+                  All Status
+                {% endif %}
+              </span>
+            </button>
+
+            <div class="dropdown-menu ehs-filter-menu"
+                 aria-labelledby="statusesDropdownToggle"
+                 onclick="event.stopPropagation();">
+              <div class="ehs-filter-options">
+                <label class="ehs-filter-option ehs-filter-all-option">
+                  <input type="checkbox" id="allStatusesCheckbox"
+                         {% if not selected_statuses %}checked{% endif %}>
+                  <span><strong>All Status</strong></span>
+                </label>
+                <div class="dropdown-divider my-1"></div>
+                <label class="ehs-filter-option">
+                  <input type="checkbox" name="statuses" value="active"
+                         class="ehs-filter-checkbox status-checkbox"
+                         {% if 'active' in selected_statuses %}checked{% endif %}>
+                  <span><span class="badge badge-success">Active</span></span>
+                </label>
+                <label class="ehs-filter-option">
+                  <input type="checkbox" name="statuses" value="inactive"
+                         class="ehs-filter-checkbox status-checkbox"
+                         {% if 'inactive' in selected_statuses %}checked{% endif %}>
+                  <span><span class="badge badge-danger">Inactive</span></span>
+                </label>
+              </div>
+              <div class="ehs-filter-footer">
+                <button type="button" class="btn btn-primary btn-sm btn-block"
+                        id="doneStatusSelection">Done</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="col-md-2">
-          <button type="submit" class="btn btn-primary btn-block">
-            <i class="fas fa-search"></i> Filter
-          </button>
+
+        <!-- Filter + Reset -->
+        <div class="col-md-3 mb-2">
+          <div class="d-flex" style="gap: 8px;">
+            <button type="submit" class="btn btn-primary flex-fill">
+              <i class="fas fa-search"></i> Filter
+            </button>
+            <a href="{% url 'accounts:user_list' %}"
+               class="btn btn-secondary flex-fill"
+               title="Reset all filters">
+              <i class="fas fa-redo"></i> Reset
+            </a>
+          </div>
         </div>
       </div>
+
+      <!-- Active filter chips -->
+      {% if selected_role_ids or selected_statuses or search_query %}
+      <div class="mt-2">
+        <small class="text-muted mr-2">Active filters:</small>
+
+        {% if search_query %}
+        <span class="badge badge-light border mr-1">
+          Search: "{{ search_query }}"
+        </span>
+        {% endif %}
+
+        {% for rid in selected_role_ids %}
+          {% for role in roles %}
+            {% if role.id == rid %}
+            <span class="badge badge-light border mr-1">
+              Role: {{ role.name }}
+            </span>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+
+        {% for s in selected_statuses %}
+        <span class="badge badge-light border mr-1">
+          Status: {{ s|title }}
+        </span>
+        {% endfor %}
+      </div>
+      {% endif %}
     </form>
 
     <!-- Users Table -->
     <div id="user-table-container">
-    <div class="table-responsive">
-      <table class="table table-hover">
-        <thead>
-          <tr>
-            <th>Employee ID</th>
-            <th>Name</th>
-            <th>Username</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for user in users %}
-          <tr>
-            <td>{{ user.employee_id|default:"N/A" }}</td>
-            <td>{{ user.get_full_name }}</td>
-            <td>{{ user.username }}</td>
-            <td>{{ user.email }}</td>
-            <td>
-              {%if user.role%}
-              <span class="badge badge-info">{{user.role.name}}</span>
-              {%else%}
-              <span class=" badge badge-info">No Role</span>
-              {% endif %}
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>Employee ID</th>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+            <tr>
+              <td>{{ user.employee_id|default:"N/A" }}</td>
+              <td>{{ user.get_full_name }}</td>
+              <td>{{ user.username }}</td>
+              <td>{{ user.email }}</td>
+              <td>
+                {% if user.role %}
+                  <span class="badge badge-info">{{ user.role.name }}</span>
+                {% else %}
+                  <span class="badge badge-secondary">No Role</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if user.is_active %}
+                  <span class="badge badge-success">Active</span>
+                {% else %}
+                  <span class="badge badge-danger">Inactive</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="btn-group" role="group">
+                  <!-- View: always visible -->
+                  <a href="{% url 'accounts:user_detail' user.pk %}"
+                     class="btn btn-sm btn-info" title="View">
+                    <i class="fas fa-eye"></i>
+                  </a>
 
-            <td>
-              {% if user.is_active %}
-                <span class="badge badge-success">Active</span>
-              {% else %}
-                <span class="badge badge-danger">Inactive</span>
-              {% endif %}
-            </td>
-            <td>
-              <div class="btn-group" role="group">
-                <a href="{% url 'accounts:user_detail' user.pk %}" 
-                   class="btn btn-sm btn-info" title="View">
-                  <i class="fas fa-eye"></i>
-                </a>
-                <a href="{% url 'accounts:user_update' user.pk %}" 
-                   class="btn btn-sm btn-primary" title="Edit">
-                  <i class="fas fa-edit"></i>
-                </a>
-                <form method="POST" action="{% url 'accounts:user_toggle_active' user.pk %}" 
-                      style="display: inline;">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-warning" 
-                          title="{% if user.is_active %}Deactivate{% else %}Activate{% endif %}">
-                    <i class="fas fa-{% if user.is_active %}ban{% else %}check{% endif %}"></i>
-                  </button>
-                </form>
-                <a href="{% url 'accounts:user_delete' user.pk %}" 
-                   class="btn btn-sm btn-danger" title="Delete"
-                   onclick="return confirm('Are you sure you want to delete this user?');">
-                  <i class="fas fa-trash"></i>
-                </a>
-              </div>
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="7" class="text-center">
-              <div class="alert alert-info">
-                <i class="fas fa-info-circle mr-2"></i>No users found.
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+                  {% if request.user.is_superuser or request.user.is_admin_user or request.user.can_edit_users %}
+                  <!-- Edit: only with edit permission -->
+                  <a href="{% url 'accounts:user_update' user.pk %}"
+                     class="btn btn-sm btn-primary" title="Edit">
+                    <i class="fas fa-edit"></i>
+                  </a>
+
+                  <!-- Toggle active: only with edit permission -->
+                  <form method="POST" action="{% url 'accounts:user_toggle_active' user.pk %}"
+                        style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-warning"
+                            title="{% if user.is_active %}Deactivate{% else %}Activate{% endif %}">
+                      <i class="fas fa-{% if user.is_active %}ban{% else %}check{% endif %}"></i>
+                    </button>
+                  </form>
+                  {% endif %}
+
+                  {% if request.user.is_superuser or request.user.is_admin_user or request.user.can_delete_users %}
+                  <!-- Delete: only with delete permission -->
+                  <a href="{% url 'accounts:user_delete' user.pk %}"
+                     class="btn btn-sm btn-danger" title="Delete"
+                     onclick="return confirm('Are you sure you want to delete this user?');">
+                    <i class="fas fa-trash"></i>
+                  </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" class="text-center">
+                <div class="alert alert-info mb-0">
+                  <i class="fas fa-info-circle mr-2"></i>No users found.
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      {% if is_paginated %}
+      <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+          {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link pagination-link"
+               href="?{% if query_params %}{{ query_params }}&{% endif %}page=1">First</a>
+          </li>
+          <li class="page-item">
+            <a class="page-link pagination-link"
+               href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+          </li>
+          {% endif %}
+
+          <li class="page-item active">
+            <span class="page-link">
+              Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+          </li>
+
+          {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link pagination-link"
+               href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+          </li>
+          <li class="page-item">
+            <a class="page-link pagination-link"
+               href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.paginator.num_pages }}">Last</a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% endif %}
     </div>
-
-    <!-- Pagination -->
-    {% if is_paginated %}
-    <nav aria-label="Page navigation">
-      <ul class="pagination justify-content-center">
-        {% if page_obj.has_previous %}
-        <li class="page-item">
-          <a class="page-link pagination-link" href="?page=1">First</a>
-        </li>
-        <li class="page-item">
-          <a class="page-link pagination-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
-        </li>
-        {% endif %}
-        
-        <li class="page-item active">
-          <span class="page-link">
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-          </span>
-        </li>
-        
-        {% if page_obj.has_next %}
-        <li class="page-item">
-          <a class="page-link pagination-link" href="?page={{ page_obj.next_page_number }}">Next</a>
-        </li>
-        <li class="page-item">
-          <a class="page-link pagination-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a>
-        </li>
-        {% endif %}
-      </ul>
-    </nav>
-    {% endif %}
-  </div>
   </div>
 </div>
-{% endblock %}
+
+<style>
+/* ============================================================= */
+/* Shared filter-field styling (matches hazard_list.html)        */
+/* ============================================================= */
+
+.ehs-filter-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: calc(2.25rem + 2px);
+    padding: 0 .75rem;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+    border-radius: .25rem;
+    transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+}
+
+.ehs-filter-field:focus-within {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .12);
+}
+
+.ehs-filter-field .ehs-filter-icon {
+    flex: 0 0 auto;
+    margin-right: .5rem;
+    color: #adb5bd;
+    font-size: .9rem;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.ehs-filter-field .ehs-filter-control {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 1rem;
+    color: #495057;
+    line-height: 1.5;
+    box-shadow: none !important;
+}
+
+.ehs-filter-field .ehs-filter-control::placeholder {
+    color: #adb5bd;
+}
+
+.ehs-filter-dropdown {
+    position: relative;
+}
+
+.ehs-filter-dropdown .ehs-filter-toggle {
+    width: 100%;
+    height: calc(2.25rem + 2px);
+    padding: .375rem 2rem .375rem .75rem;
+    color: #495057;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+    border-radius: .25rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    box-shadow: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ehs-filter-dropdown .ehs-filter-toggle:hover,
+.ehs-filter-dropdown .ehs-filter-toggle:focus {
+    color: #495057;
+    background-color: #fff;
+    border-color: #80bdff;
+    outline: 0;
+    box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .12);
+}
+
+.ehs-filter-dropdown .ehs-filter-toggle::after {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-25%);
+    margin: 0;
+}
+
+.ehs-filter-dropdown .ehs-filter-toggle .ehs-filter-toggle-icon {
+    flex: 0 0 auto;
+    margin-right: .5rem;
+    color: #adb5bd;
+    font-size: .9rem;
+    line-height: 1;
+}
+
+.ehs-filter-dropdown .ehs-filter-menu,
+.ehs-filter-dropdown .ehs-filter-menu.show {
+    position: absolute !important;
+    top: 100% !important;
+    bottom: auto !important;
+    left: 0 !important;
+    right: auto !important;
+    transform: none !important;
+    width: 100%;
+    min-width: 240px;
+    max-height: min(350px, calc(100vh - 120px));
+    margin-top: 2px !important;
+    padding: 8px;
+    overflow: hidden;
+    background-color: #fff;
+    border: 1px solid rgba(0, 0, 0, .15);
+    border-radius: .25rem;
+    box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
+    z-index: 1050;
+}
+
+.ehs-filter-options {
+    max-height: min(275px, calc(100vh - 195px));
+    overflow-y: auto;
+}
+
+.ehs-filter-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 36px;
+    padding: 7px 9px;
+    margin: 0;
+    color: #495057;
+    border-radius: .25rem;
+    cursor: pointer;
+    font-size: .95rem;
+    font-weight: 400;
+}
+
+.ehs-filter-option:hover {
+    color: #212529;
+    background-color: #f8f9fa;
+}
+
+.ehs-filter-option input {
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: #007bff;
+}
+
+.ehs-filter-option span {
+    line-height: 1.35;
+}
+
+.ehs-filter-all-option {
+    font-weight: 600;
+}
+
+.ehs-filter-footer {
+    padding: 8px 0 0;
+    margin-top: 6px;
+    border-top: 1px solid #dee2e6;
+}
+</style>
+
 {% block extra_js %}
 <script>
-$(document).on("click", ".pagination-link", function(e){
-    e.preventDefault();
+window.addEventListener('load', function () {
 
-    let url = $(this).attr("href");
+    // ------------------------------------------------------------
+    // Generic multi-check dropdown helper (Roles + Status)
+    // ------------------------------------------------------------
+    function setupMultiCheckDropdown(config) {
+        const {
+            toggleId,
+            menuSelector,
+            allCheckboxId,
+            itemSelector,
+            labelId,
+            doneId,
+            allLabel,
+            countFormatter,
+        } = config;
 
-    $("#user-table-container").html("<div class='text-center p-3'>Loading...</div>");
+        const toggle = document.getElementById(toggleId);
+        const allCheckbox = document.getElementById(allCheckboxId);
+        const items = Array.from(document.querySelectorAll(itemSelector));
+        const label = document.getElementById(labelId);
+        const doneBtn = document.getElementById(doneId);
+        const menu = document.querySelector(menuSelector);
 
-    $.ajax({
-        url: url,
-        type: "GET",
-        success: function(data){
-            let html = $(data).find("#user-table-container").html();
-            $("#user-table-container").html(html);
-        },
-        error: function(){
-            alert("Error loading page. Please try again.");
+        if (!toggle || !label) return;
+
+        if (menu) {
+            menu.addEventListener('click', function (e) {
+                e.stopPropagation();
+            });
         }
+
+        function updateLabel() {
+            const selectedCount = items.filter(cb => cb.checked).length;
+            const allSelected = allCheckbox && allCheckbox.checked;
+            const everySelected = items.length > 0 && selectedCount === items.length;
+
+            if (allSelected || selectedCount === 0 || everySelected) {
+                label.textContent = allLabel;
+            } else {
+                label.textContent = countFormatter(selectedCount);
+            }
+        }
+
+        function setAllMode() {
+            items.forEach(cb => cb.checked = false);
+            if (allCheckbox) allCheckbox.checked = true;
+            updateLabel();
+        }
+
+        if (allCheckbox) {
+            allCheckbox.addEventListener('change', function () {
+                if (allCheckbox.checked) {
+                    setAllMode();
+                } else if (items.every(cb => !cb.checked)) {
+                    allCheckbox.checked = true;
+                }
+                updateLabel();
+            });
+        }
+
+        items.forEach(cb => {
+            cb.addEventListener('change', function () {
+                if (cb.checked && allCheckbox) {
+                    allCheckbox.checked = false;
+                }
+                if (items.every(item => !item.checked)) {
+                    setAllMode();
+                } else {
+                    updateLabel();
+                }
+            });
+        });
+
+        if (doneBtn) {
+            doneBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
+                    jQuery(toggle).dropdown('hide');
+                } else {
+                    toggle.click();
+                }
+            });
+        }
+
+        updateLabel();
+    }
+
+    // Roles dropdown
+    setupMultiCheckDropdown({
+        toggleId: 'rolesDropdownToggle',
+        menuSelector: '#roles-dropdown .ehs-filter-menu',
+        allCheckboxId: 'allRolesCheckbox',
+        itemSelector: '#roles-dropdown input.role-checkbox',
+        labelId: 'rolesFilterLabel',
+        doneId: 'doneRoleSelection',
+        allLabel: 'All Roles',
+        countFormatter: n => `${n} Role${n === 1 ? '' : 's'} Selected`,
     });
+
+    // Status dropdown
+    setupMultiCheckDropdown({
+        toggleId: 'statusesDropdownToggle',
+        menuSelector: '#statuses-dropdown .ehs-filter-menu',
+        allCheckboxId: 'allStatusesCheckbox',
+        itemSelector: '#statuses-dropdown input.status-checkbox',
+        labelId: 'statusesFilterLabel',
+        doneId: 'doneStatusSelection',
+        allLabel: 'All Status',
+        countFormatter: n => `${n} Selected`,
+    });
+
+    // ------------------------------------------------------------
+    // Pagination (AJAX)
+    // ------------------------------------------------------------
+    if (typeof jQuery !== 'undefined') {
+        $(document).on("click", ".pagination-link", function (e) {
+            e.preventDefault();
+            let url = $(this).attr("href");
+
+            $("#user-table-container").html("<div class='text-center p-3'>Loading...</div>");
+
+            $.ajax({
+                url: url,
+                type: "GET",
+                success: function (data) {
+                    let html = $(data).find("#user-table-container").html();
+                    $("#user-table-container").html(html);
+                },
+                error: function () {
+                    alert("Error loading page. Please try again.");
+                }
+            });
+        });
+    }
+
 });
 </script>
+{% endblock %}
 {% endblock %}

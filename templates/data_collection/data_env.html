@@ -889,19 +889,22 @@
                                     <button
                                         type="button"
                                         class="btn-attach {% if m.attachment %}has-file{% endif %}"
+                                        id="attach-btn-{{ q.question_id }}-{{ m.code|lower }}"
                                         {% if not m.is_editable %}disabled style="opacity:0.5; cursor:not-allowed;"{% endif %}
-                                        onclick="openAttachmentModal(
-                                            '{{ selected_plant.id }}',
-                                            '{{ q.question_id }}',
-                                            '{{ m.code }}',
-                                            '{{ q.question|escapejs }}',
-                                            '{{ m.name }}',
-                                            {% if m.attachment %}'{{ m.attachment.id }}','{{ m.attachment.file_name|default:m.attachment.file.name|escapejs }}','{% url "environmental:attachment-download" m.attachment.id %}','{% url "environmental:attachment-delete" m.attachment.id %}'{% else %}null,null,null,null{% endif %}
-                                        )"
+                                        data-plant-id="{{ selected_plant.id }}"
+                                        data-indicator-id="{{ q.question_id }}"
+                                        data-month="{{ m.code }}"
+                                        data-question="{{ q.question|escapejs }}"
+                                        data-month-name="{{ m.name }}"
+                                        data-attachment-id="{% if m.attachment %}{{ m.attachment.id }}{% endif %}"
+                                        data-attachment-name="{% if m.attachment %}{{ m.attachment.file_name|default:m.attachment.file.name|escapejs }}{% endif %}"
+                                        data-download-url="{% if m.attachment %}{% url 'environmental:attachment-download' m.attachment.id %}{% endif %}"
+                                        data-delete-url="{% if m.attachment %}{% url 'environmental:attachment-delete' m.attachment.id %}{% endif %}"
+                                        onclick="openAttachmentModalFromButton(this)"
                                         title="{% if m.attachment %}File attached — click to view or replace{% else %}Attach a file{% endif %}"
                                     >
-                                        <i class="fas {% if m.attachment %}fa-paperclip{% else %}fa-paperclip{% endif %}"></i>
-                                        {% if m.attachment %}Attached{% else %}Attach{% endif %}
+                                        <i class="fas fa-paperclip"></i>
+                                        <span class="attach-btn-text">{% if m.attachment %}Attached{% else %}Attach{% endif %}</span>
                                     </button>
                                     {% endif %}
 
@@ -967,10 +970,10 @@
                         <a href="#" id="btnDownloadExisting" class="btn-download-file" target="_blank">
                             <i class="fas fa-download"></i> View
                         </a>
-                        <a href="#" id="btnDeleteExisting" class="btn-delete-attachment"
-                           onclick="return confirm('Delete this attachment?')">
+                        <button type="button" id="btnDeleteExisting" class="btn-delete-attachment"
+                                onclick="deleteExistingAttachment()">
                             <i class="fas fa-trash"></i> Remove
-                        </a>
+                        </button>
                     </div>
                 </div>
                 <p style="font-size:0.8rem; color: var(--text-secondary); margin-bottom:1rem;">
@@ -981,36 +984,21 @@
             <!-- Upload Form -->
             <div class="upload-section">
                 <label>
-                    {% if m.attachment %}Replace File{% else %}Upload File{% endif %}
                     <span id="uploadLabelText">Upload File</span>
                 </label>
                 <p class="upload-hint">All file types accepted (PDF, Excel, Image, Word, etc.)</p>
 
-                <!-- This is a SEPARATE mini-form for file upload so it doesn't conflict with the main data form -->
-                <form
-                    method="post"
-                    enctype="multipart/form-data"
-                    id="attachmentUploadForm"
-                    action="{% url 'environmental:attachment-upload' %}"
-                >
-                    {% csrf_token %}
-                    <input type="hidden" name="plant_id"     id="hiddenPlantId">
-                    <input type="hidden" name="indicator_id" id="hiddenIndicatorId">
-                    <input type="hidden" name="month"        id="hiddenMonth">
-
-                    <div class="file-input-wrapper" id="fileInputWrapper">
-                        <input
-                            type="file"
-                            name="attachment_file"
-                            id="attachmentFileInput"
-                            onchange="showSelectedFileName(this)"
-                        >
-                        <i class="fas fa-cloud-upload-alt"></i>
-                        <span>Click or drag a file here</span>
-                        <div class="selected-file-name" id="selectedFileName"></div>
-                    </div>
-
-                </form>
+                <div class="file-input-wrapper" id="fileInputWrapper">
+                    <input
+                        type="file"
+                        name="attachment_file"
+                        id="attachmentFileInput"
+                        onchange="showSelectedFileName(this)"
+                    >
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <span>Click or drag a file here</span>
+                    <div class="selected-file-name" id="selectedFileName"></div>
+                </div>
             </div>
 
         </div>
@@ -1020,9 +1008,9 @@
             <button type="button" class="btn-cancel-modal" onclick="closeAttachmentModal()">
                 Cancel
             </button>
-            <button type="button" class="btn-upload-submit" onclick="submitAttachmentForm()">
+            <button type="button" class="btn-upload-submit" id="uploadSubmitBtn" onclick="submitAttachmentAjax()">
                 <i class="fas fa-upload"></i>
-                Upload & Save
+                <span>Upload & Save</span>
             </button>
         </div>
 
@@ -1052,40 +1040,49 @@ document.getElementById('dataEntryForm')?.addEventListener('submit', function() 
     saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Saving...</span>';
 });
 
-/* ---- Attachment Modal ---- */
-function openAttachmentModal(plantId, indicatorId, monthCode, questionText, monthName, attachmentId, fileName, downloadUrl, deleteUrl) {
-    // Set context info
+/* ============================================================
+   ATTACHMENT MODAL — AJAX based (no page reload)
+   ============================================================ */
+var currentAttachButton = null;   // the .btn-attach element that opened the modal
+var currentAttachmentId = null;   // id of existing attachment (if any)
+var currentDeleteUrl = null;      // delete URL of existing attachment
+
+/* Entry point — triggered by the per-cell attach button */
+function openAttachmentModalFromButton(btn) {
+    currentAttachButton = btn;
+    currentAttachmentId = btn.dataset.attachmentId || null;
+    currentDeleteUrl   = btn.dataset.deleteUrl || null;
+
+    var questionText = btn.dataset.question || '';
+    var monthName    = btn.dataset.monthName || '';
+
     document.getElementById('modalContextInfo').textContent = questionText + ' — ' + monthName;
     document.getElementById('modalTitle').textContent = 'Attachment — ' + monthName;
-
-    // Set hidden fields
-    document.getElementById('hiddenPlantId').value     = plantId;
-    document.getElementById('hiddenIndicatorId').value = indicatorId;
-    document.getElementById('hiddenMonth').value       = monthCode;
 
     // Clear previous file selection
     document.getElementById('attachmentFileInput').value = '';
     document.getElementById('selectedFileName').textContent = '';
 
-    // Show/hide existing attachment section
+    // Show / hide the "existing attachment" block
     var existingSection = document.getElementById('existingAttachmentSection');
-    if (attachmentId && fileName) {
+    if (currentAttachmentId) {
         existingSection.style.display = 'block';
-        document.getElementById('existingFileName').textContent = fileName;
-        document.getElementById('btnDownloadExisting').href = downloadUrl;
-        document.getElementById('btnDeleteExisting').href   = deleteUrl;
+        document.getElementById('existingFileName').textContent = btn.dataset.attachmentName || 'Attached file';
+        document.getElementById('btnDownloadExisting').href = btn.dataset.downloadUrl || '#';
         document.getElementById('uploadLabelText').textContent = 'Replace File';
     } else {
         existingSection.style.display = 'none';
         document.getElementById('uploadLabelText').textContent = 'Upload File';
     }
 
-    // Show modal
     document.getElementById('attachmentModalOverlay').classList.add('active');
 }
 
 function closeAttachmentModal() {
     document.getElementById('attachmentModalOverlay').classList.remove('active');
+    currentAttachButton = null;
+    currentAttachmentId = null;
+    currentDeleteUrl = null;
 }
 
 function showSelectedFileName(input) {
@@ -1097,13 +1094,121 @@ function showSelectedFileName(input) {
     }
 }
 
-function submitAttachmentForm() {
+/* -------- Upload via AJAX (NO page refresh) -------- */
+function submitAttachmentAjax() {
     var fileInput = document.getElementById('attachmentFileInput');
     if (!fileInput.files || fileInput.files.length === 0) {
         alert('Please select a file to upload.');
         return;
     }
-    document.getElementById('attachmentUploadForm').submit();
+
+    var btn = document.getElementById('uploadSubmitBtn');
+    var originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Uploading...</span>';
+
+    var formData = new FormData();
+    formData.append('plant_id',     currentAttachButton.dataset.plantId);
+    formData.append('indicator_id', currentAttachButton.dataset.indicatorId);
+    formData.append('month',        currentAttachButton.dataset.month);
+    formData.append('attachment_file', fileInput.files[0]);
+    formData.append('csrfmiddlewaretoken',
+        document.querySelector('#dataEntryForm [name=csrfmiddlewaretoken]').value);
+
+    fetch("{% url 'environmental:attachment-upload' %}", {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(function(resp) {
+        return resp.json().then(function(data) {
+            return { ok: resp.ok, data: data };
+        });
+    })
+    .then(function(result) {
+        if (!result.ok || !result.data.success) {
+            throw new Error(result.data.error || 'Upload failed');
+        }
+
+        // Update the button that opened the modal
+        var b = currentAttachButton;
+        b.classList.add('has-file');
+        b.dataset.attachmentId   = result.data.attachment_id;
+        b.dataset.attachmentName = result.data.file_name;
+        b.dataset.downloadUrl    = result.data.download_url;
+        b.dataset.deleteUrl      = result.data.delete_url;
+        b.querySelector('.attach-btn-text').textContent = 'Attached';
+        b.title = 'File attached — click to view or replace';
+
+        closeAttachmentModal();
+        showToast('Attachment uploaded successfully.', 'success');
+    })
+    .catch(function(err) {
+        alert(err.message || 'Upload failed');
+    })
+    .finally(function() {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    });
+}
+
+/* -------- Delete via AJAX (NO page refresh) -------- */
+function deleteExistingAttachment() {
+    if (!currentDeleteUrl) return;
+    if (!confirm('Delete this attachment?')) return;
+
+    fetch(currentDeleteUrl, {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': document.querySelector('#dataEntryForm [name=csrfmiddlewaretoken]').value
+        }
+    })
+    .then(function(resp) {
+        return resp.json().then(function(data) {
+            return { ok: resp.ok, data: data };
+        });
+    })
+    .then(function(result) {
+        if (!result.ok || !result.data.success) {
+            throw new Error(result.data.error || 'Delete failed');
+        }
+
+        // Update the button that opened the modal
+        var b = currentAttachButton;
+        b.classList.remove('has-file');
+        b.dataset.attachmentId   = '';
+        b.dataset.attachmentName = '';
+        b.dataset.downloadUrl    = '';
+        b.dataset.deleteUrl      = '';
+        b.querySelector('.attach-btn-text').textContent = 'Attach';
+        b.title = 'Attach a file';
+
+        // Hide existing block inside modal
+        document.getElementById('existingAttachmentSection').style.display = 'none';
+        document.getElementById('uploadLabelText').textContent = 'Upload File';
+        currentAttachmentId = null;
+        currentDeleteUrl = null;
+
+        showToast('Attachment removed.', 'info');
+    })
+    .catch(function(err) {
+        alert(err.message || 'Delete failed');
+    });
+}
+
+/* Tiny toast */
+function showToast(msg, type) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText =
+        'position:fixed;bottom:24px;right:24px;z-index:10000;' +
+        'padding:12px 20px;border-radius:8px;color:#fff;font-weight:600;' +
+        'box-shadow:0 8px 20px rgba(0,0,0,0.2);transition:opacity .4s;' +
+        'background:' + (type === 'success' ? '#10b981' : type === 'info' ? '#3b82f6' : '#ef4444');
+    document.body.appendChild(t);
+    setTimeout(function(){ t.style.opacity = '0'; }, 1800);
+    setTimeout(function(){ t.remove(); }, 2300);
 }
 
 /* Close modal on overlay click */

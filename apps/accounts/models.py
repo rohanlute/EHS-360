@@ -177,6 +177,16 @@ class User(AbstractUser):
         verbose_name="can Create Users",
         help_text="Users can create users for their assigned plants only"
     )
+    can_edit_users=models.BooleanField(
+        default=False,
+        verbose_name="Can Edit Users",
+        help_text="Users can edit users for their assigned plants only"
+    )
+    can_delete_users=models.BooleanField(
+        default=False,
+        verbose_name="Can Delete Users",
+        help_text="Users can delete users for their assigned plants only"
+    )
     can_access_organization=models.BooleanField(
         default=False,
         verbose_name="Can access organization",
@@ -258,6 +268,8 @@ class User(AbstractUser):
             'CLOSE_INJURY': 'can_close_injuries',
             'CLOSE_HAZARD': 'can_close_hazards',
             'CAN_CREATE_USERS':'can_create_users',
+            'CAN_EDIT_USERS': 'can_edit_users',
+            'CAN_DELETE_USERS': 'can_delete_users',
             'CAN_ACCESS_ORGANIZATION':'can_access_organization',
         }
         
@@ -286,6 +298,8 @@ class User(AbstractUser):
         self.can_close_injuries = False
         self.can_close_hazards = False
         self.can_create_users=False
+        self.can_edit_users=False
+        self.can_delete_users=False
         self.can_access_organization=False
 
     def has_permission(self, code):
@@ -389,6 +403,7 @@ class Permissions(models.Model):
             ('INSPECTION', 'Inspection Module'),
             ('REPORTS', 'Reports Module'),
             ('ENV_DATA', 'Environmental Data Module'),
+            ('MANAGE', 'User Management'),
         ],
         null=True,
         blank=True,

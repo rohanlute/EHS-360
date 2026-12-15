@@ -14,6 +14,10 @@
     gap: 6px;
     justify-content: flex-start;
 }
+.action-buttons-container form {
+    margin: 0;
+    display: inline-flex;
+}
 .action-buttons-container .btn {
     width: 34px;
     height: 34px;
@@ -132,10 +136,7 @@
     border-bottom: 1px solid #e9ecef;
 }
 
-/* === Assigned users grid inside the summary modal ===
-   Max 3 columns, filled top-to-bottom. Minimum 6 rows; once there are more
-   than 18 users the row count grows (7 x 3, 8 x 3, ...). The row count comes
-   from the view as --rows. */
+/* === Assigned users grid inside the summary modal === */
 .user-grid {
     display: grid;
     grid-auto-flow: column;
@@ -170,7 +171,6 @@
     overflow-wrap: anywhere;
     line-height: 1.3;
 }
-/* tablets: 2 columns */
 @media (max-width: 768px) {
     .user-grid {
         grid-auto-flow: row;
@@ -178,7 +178,6 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
-/* phones: 1 column */
 @media (max-width: 480px) {
     .user-grid {
         grid-template-columns: 1fr;
@@ -235,6 +234,14 @@
         <div class="card mb-3" style="background: var(--light-blue);">
             <div class="card-body">
                 <form method="get">
+                    {# Users without plant-data permission have no Plant dropdown, but a plant filter #}
+                    {# coming from the Summary Report links must survive re-submitting this form.    #}
+                    {% if not can_view_plant_data %}
+                        {% for pid in selected_plant_ids %}
+                        <input type="hidden" name="plants" value="{{ pid }}">
+                        {% endfor %}
+                    {% endif %}
+
                     <div class="row align-items-end">
 
                         <!-- Template (multi) -->
@@ -274,7 +281,8 @@
                             </div>
                         </div>
 
-                        <!-- Plant Filter (Multi/Single/None based on user access) -->
+                        <!-- Plant Filter — only shown if user can access plant inspection data -->
+                        {% if can_view_plant_data %}
                         <div class="col-md-3">
                             <label class="form-label">Plant</label>
 
@@ -283,7 +291,6 @@
                                 {% for plant in plants %}
                                     <input type="text" class="form-control" value="{{ plant.name }}" readonly
                                            style="background-color: #e9ecef; cursor: not-allowed;">
-                                    <!-- Hidden input to ensure the filter still applies if form is submitted -->
                                     <input type="hidden" name="plants" value="{{ plant.id }}">
                                 {% endfor %}
 
@@ -327,6 +334,7 @@
                                        style="background-color: #e9ecef; cursor: not-allowed;">
                             {% endif %}
                         </div>
+                        {% endif %}
 
                         <!-- Role (multi) -->
                         <div class="col-md-3">
@@ -688,7 +696,7 @@
                                             {% elif schedule.status == 'IN_PROGRESS' %}badge-warning
                                             {% elif schedule.status == 'CLOSED' %}badge-success
                                             {% elif schedule.status == 'OVERDUE' %}badge-danger
-                                            {% elif schedule.status == 'LATE_CLOSE' %}badge-danger
+                                            {% elif schedule.status == 'CLOSED_LATE' %}badge-danger
                                             {% elif schedule.status == 'CANCELLED' %}badge-secondary
                                             {% else %}badge-secondary{% endif %}">
                                             {{ schedule.get_status_display }}
@@ -731,7 +739,7 @@
                                         </a>
                                         {% endif %}
                                         {% if user|has_perm:'EDIT_INSPECTION' %}
-                                        {% if schedule.status != 'CLOSED' and schedule.status != 'LATE_CLOSE' and schedule.status != 'CANCELLED' %}
+                                        {% if schedule.status != 'CLOSED' and schedule.status != 'CLOSED_LATE' and schedule.status != 'CANCELLED' %}
                                         <a href="{% url 'inspections:schedule_edit' schedule.pk %}"
                                         class="btn btn-sm btn-warning" title="Edit">
                                             <i class="fas fa-edit"></i>
@@ -746,9 +754,17 @@
                                         {% endif %}
 
                                         {% if schedule.status == 'OVERDUE' %}
-                                        <a href="{% url 'inspections:schedule_restart' schedule.pk %}" class="btn btn-sm btn-danger" title="Restart">
-                                            <i class="fas fa-redo"></i>
-                                        </a>
+                                        {% if request.user.is_superuser or request.user.is_admin_user or schedule.assigned_to_id == request.user.id %}
+                                        {# schedule_restart only accepts POST, so this must be a form, not a link #}
+                                        <form method="POST"
+                                              action="{% url 'inspections:schedule_restart' schedule.pk %}"
+                                              onsubmit="return confirm('Restart this inspection? Any saved draft and previous submission will be cleared.');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-danger" title="Restart">
+                                                <i class="fas fa-redo"></i>
+                                            </button>
+                                        </form>
+                                        {% endif %}
                                         {% endif %}
                                         {% if request.user.is_admin_user or request.user.is_superuser or user|has_perm:'DELETE_INSPECTION' %}
                                         <button type="button" class="btn btn-sm btn-danger" data-toggle="modal" data-target="#deleteModal{{ schedule.id }}" title="Delete">
@@ -939,7 +955,6 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.ms-filter').forEach(initMultiSelect);
 
     // ---------- Summary Modal: Plant dropdown -> Accordion filter ----------
-    // (registered before the User filter code so an early return there can't skip it)
     document.querySelectorAll('.summary-plant-filter').forEach(function (sel) {
         sel.addEventListener('change', function () {
             const modalId = sel.dataset.summaryTarget;
@@ -985,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------- Role / Plant -> User dependency ----------
     const roleRoot = document.getElementById('roleMs');
-    const plantRoot = document.getElementById('plantMs');   // null for non-admins or single-plant users
+    const plantRoot = document.getElementById('plantMs');   // null if plant filter hidden or single-plant
     const userRoot = document.getElementById('userMs');
     const userItems = document.getElementById('userMsItems');
     if (!userRoot || !userItems) return;
@@ -1007,7 +1022,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const visible = allUsers.filter(function (u) {
             const roleOk = !roleIds.length || roleIds.indexOf(String(u.role_id)) !== -1;
 
-            // Match on ANY of the user's plants (multi-plant aware)
+            // Match on ANY of the user's plants (primary + assigned)
             const userPlantIds = (u.plant_ids || []).map(String);
             const plantOk = !plantIds.length ||
                 userPlantIds.some(function (id) { return plantIds.indexOf(id) !== -1; });

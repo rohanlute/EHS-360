@@ -1,0 +1,17 @@
+<section class="panel ehsr-card" id="rc-{{ mod }}" data-mod="{{ mod }}">
+  <div class="ehsr-head">
+    <div>
+      <h3>{{ title }}</h3>
+      <p>{{ subtitle }}</p>
+    </div>
+    <div class="ehsr-tools">
+      <button class="ehsr-btn" data-act="full"   data-id="rc-{{ mod }}" title="Full screen">⛶</button>
+      <button class="ehsr-btn" data-act="dl"     data-id="rc-{{ mod }}" title="Download card">⤓</button>
+      <button class="ehsr-btn" data-act="info"   data-id="rc-{{ mod }}" title="About">ⓘ</button>
+    </div>
+  </div>
+  <div class="ehsr-info" hidden></div>
+  <div class="ehsr-body" id="rc-body-{{ mod }}">
+    <div class="muted">Loading…</div>
+  </div>
+</section>

@@ -1,0 +1,26 @@
+<div class="f" data-filter="{{ name }}">
+  <span class="f-label">{{ label }}</span>
+  <button type="button" class="f-btn" aria-haspopup="listbox" aria-expanded="false"></button>
+  <div class="f-panel" role="listbox">
+    <div class="f-search"><input type="search" placeholder="Search {{ label|lower }}" aria-label="Search {{ label|lower }}"></div>
+    <div class="f-tools">
+      <button type="button" class="f-link" data-act="all">Select all</button>
+      <button type="button" class="f-link" data-act="none">Clear all</button>
+    </div>
+    <ul class="f-list">
+      {% for o in options %}
+        <li data-plants="{{ o.plants }}" data-role="{{ o.role }}" data-dept="{{ o.dept }}">
+          <label>
+            <input type="checkbox" name="{{ name }}" value="{{ o.value }}"
+                   {% if o.value in selected %}checked{% endif %}>
+            <span>{{ o.label }}</span>
+          </label>
+        </li>
+      {% empty %}
+        <li class="f-empty">No {{ label|lower }} available</li>
+      {% endfor %}
+      <li class="f-empty f-nomatch" style="display:none">No matching {{ label|lower }}</li>
+    </ul>
+    <button type="button" class="f-done">Done</button>
+  </div>
+</div>

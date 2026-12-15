@@ -1,0 +1,399 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Summary Report{% endblock %}
+{% block page_title %}Summary Report{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
+<li class="breadcrumb-item active">Summary Report</li>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .sr{--ink:#1b2433;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc;--blue:#1f5fbf;--blue-d:#174a96;
+      --head:#dce8fb;--head-ink:#12356b;--sub:#eef3fb;--tot:#e3ecfa;color:var(--ink)}
+  .sr *{box-sizing:border-box}
+
+  /* ---------- Intro ---------- */
+  .sr-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .sr-sub{color:var(--muted);margin:0;font-size:14px}
+  .sr-actions{display:flex;gap:8px}
+  .sr-actions button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;
+    font-size:13px;color:var(--ink);cursor:pointer}
+  .sr-actions button:hover{border-color:var(--blue);color:var(--blue)}
+
+  /* ---------- Filters ---------- */
+  .filters{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:end}
+  .f{position:relative}
+  .f-label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+  .f-btn{width:100%;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:9px 32px 9px 12px;font:inherit;font-size:14px;cursor:pointer;position:relative;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .15s}
+  .f-btn:hover{border-color:#b6c4dd}
+  .f-btn.has-value{border-color:var(--blue);background:#f4f8ff}
+  .f-btn::after{content:"";position:absolute;right:12px;top:50%;width:7px;height:7px;margin-top:-6px;
+    border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+  .f-btn:focus-visible,.sr-acc>button:focus-visible,a.n:focus-visible,.f-chip button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .f-panel{position:absolute;z-index:30;left:0;right:0;top:100%;margin-top:6px;background:#fff;
+    border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.16);display:none;min-width:220px}
+  .f-panel.open{display:block}
+  .f-search{padding:8px 8px 0}
+  .f-search input{width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
+  .f-tools{display:flex;gap:14px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  .f-link{color:var(--blue);cursor:pointer;background:none;border:0;font:inherit;font-size:13px;padding:0}
+  .f-link:hover{text-decoration:underline}
+  .f-list{list-style:none;margin:0;padding:4px 0;max-height:210px;overflow:auto}
+  .f-list li label{display:flex;gap:10px;align-items:center;padding:7px 12px;cursor:pointer;font-size:13px;margin:0}
+  .f-list li label:hover{background:var(--sub)}
+  .f-list li.hide{display:none}
+  .f-list li.casc{display:none}
+  .f-empty{padding:12px;color:var(--muted);font-size:13px;text-align:center}
+  .f-done{margin:8px;width:calc(100% - 16px);background:var(--blue);color:#fff;border:0;border-radius:8px;
+    padding:8px;font:inherit;font-size:14px;cursor:pointer}
+  .f-done:hover{background:var(--blue-d)}
+  .filters-actions{display:flex;gap:8px}
+
+  /* ---------- Active filter chips ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px;min-height:0}
+  .f-chip{display:inline-flex;align-items:center;gap:6px;background:var(--head);color:var(--head-ink);
+    border-radius:20px;padding:3px 6px 3px 12px;font-size:12px;font-weight:600}
+  .f-chip em{font-style:normal;font-weight:500;opacity:.7}
+  .f-chip button{background:rgba(18,53,107,.12);border:0;border-radius:50%;width:18px;height:18px;line-height:16px;
+    color:inherit;cursor:pointer;font-size:12px;padding:0}
+  .f-chip button:hover{background:rgba(18,53,107,.25)}
+
+  /* ---------- Accordions ---------- */
+  .sr-acc{background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:14px;overflow:hidden;
+    box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .sr-acc>button{width:100%;display:flex;align-items:center;gap:12px;background:#fff;border:0;color:var(--ink);
+    font:inherit;padding:14px 16px;cursor:pointer;text-align:left}
+  .sr-acc>button:hover{background:var(--bg)}
+  .sr-acc .ico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    font-size:16px;flex:none}
+  .sr-acc.hz .ico{background:#fff1e0;color:#c2610c}
+  .sr-acc.in .ico{background:#fde8e8;color:#c0392b}
+  .sr-acc.is .ico{background:#e0f5f1;color:#0f8a78}
+  .sr-acc h2{font-size:16px;margin:0;font-weight:700}
+  .sr-acc .ttl{flex:1;min-width:0}
+  .sr-acc .ttl small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+  .pill{background:var(--sub);color:var(--head-ink);border-radius:20px;padding:3px 11px;font-size:12px;
+    font-weight:600;white-space:nowrap}
+  .pill b{font-variant-numeric:tabular-nums}
+  .pill.mine{background:var(--head)}
+  .chev{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+    transform:rotate(45deg);margin:0 6px 4px 4px;transition:transform .2s;flex:none}
+  .sr-acc.open .chev{transform:rotate(-135deg);margin-bottom:-2px}
+  .sr-body{display:none;padding:2px 16px 18px;border-top:1px solid var(--line)}
+  .sr-acc.open .sr-body{display:block}
+  .scope{display:flex;align-items:center;gap:10px;margin:16px 0 8px;font-weight:700;font-size:14px}
+  .scope::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--blue)}
+  .scope .cnt{background:var(--sub);color:var(--head-ink);border-radius:20px;padding:1px 10px;font-size:12px}
+    /* ---------- Plant sub-accordions ---------- */
+  .sub-acc{border:1px solid var(--line);border-radius:10px;margin-top:12px;overflow:hidden;background:#fff}
+  .sub-acc>button{width:100%;display:flex;align-items:center;gap:10px;background:var(--bg);border:0;
+    padding:11px 14px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
+  .sub-acc>button:hover{background:var(--sub)}
+  .sub-acc>button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+  .sub-name{flex:1;font-weight:700;font-size:14px}
+  .sub-acc.total>button{background:var(--tot)}
+  .sub-acc.mine>button{background:#f1f7ee}
+  .sub-acc.open>button .chev{transform:rotate(-135deg);margin-bottom:-2px}
+  .sub-body{display:none;padding:12px}
+  .sub-acc.open>.sub-body{display:block}
+  /* ---------- Tables (used by the partials) ---------- */
+  .scroll{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:520px}
+  .scroll table{border-collapse:separate;border-spacing:0;width:100%;min-width:680px;font-size:13.5px}
+  .scroll th,.scroll td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  .scroll thead th{background:var(--head);color:var(--head-ink);font-weight:700;position:sticky;top:0;z-index:2}
+  .scroll th:first-child,.scroll td:first-child,.scroll th.l,.scroll td.l{text-align:left}
+  .scroll td:first-child,.scroll th:first-child{position:sticky;left:0;z-index:1;background:#fff}
+  .scroll thead th:first-child{background:var(--head);z-index:3}
+  .scroll tbody tr:not(.grp):not(.st):not(.gt):hover td{background:#f4f8ff}
+  .scroll tr.grp td{font-weight:700;background:var(--bg);text-align:left;color:var(--head-ink)}
+  .scroll tr.st td{background:var(--sub);font-weight:700}
+  .scroll tr.gt td{background:var(--tot);font-weight:800;border-top:2px solid var(--blue);border-bottom:0}
+  .scroll tr:last-child td{border-bottom:0}
+  a.n{color:var(--blue);text-decoration:none;cursor:pointer;padding:2px 8px;border-radius:6px;display:inline-block;
+    min-width:30px;text-align:center}
+  a.n:hover{background:var(--head);text-decoration:underline}
+  .text-muted{color:var(--muted)}
+
+  /* ---------- Misc ---------- */
+  .note{padding:10px 14px;border-radius:8px;background:#fff8e6;color:#7a5a00;margin-top:12px;font-size:13px;
+    border:1px solid #f5e3b3}
+  .empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px;
+    background:var(--bg)}
+  .sr-loading{position:fixed;inset:0;background:rgba(255,255,255,.65);z-index:50;display:none;
+    align-items:center;justify-content:center}
+  .sr-loading.on{display:flex}
+  .sr-spin{width:38px;height:38px;border:4px solid var(--head);border-top-color:var(--blue);border-radius:50%;
+    animation:srspin .8s linear infinite}
+  @keyframes srspin{to{transform:rotate(360deg)}}
+  @media (max-width:640px){.sr-acc .pill.mine,.sr-acc .pill.plant{font-size:11px;padding:2px 8px}.sr-acc .ttl small{display:none}}
+  @media (prefers-reduced-motion:reduce){.sr-spin{animation-duration:2s}.chev{transition:none}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-body sr">
+
+    <div class="sr-top">
+      <div class="sr-actions">
+        <button type="button" id="expandAll">Expand all</button>
+        <button type="button" id="collapseAll">Collapse all</button>
+      </div>
+    </div>
+
+    {# ---------------- Filters ---------------- #}
+    {% if show_filters %}
+    <form method="get" class="filters" id="filterForm">
+      {% include "summary/_filter.html" with name="plant" label="Plant" options=plant_options selected=selected_filters.plant %}
+      {% include "summary/_filter.html" with name="dept" label="Department" options=dept_options selected=selected_filters.dept %}
+      {% include "summary/_filter.html" with name="role" label="Role" options=role_options selected=selected_filters.role %}
+      {% include "summary/_filter.html" with name="user" label="User" options=user_options selected=selected_filters.user %}
+      <div class="filters-actions">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a href="{% url 'summary:summary' %}" class="btn btn-outline-secondary">Clear</a>
+      </div>
+    </form>
+    <div class="chips" id="chips" aria-label="Active filters"></div>
+    {% endif %}
+
+       {# ================= HAZARD ================= #}
+    <section class="sr-acc hz" data-key="hazard">
+      <button type="button" aria-expanded="false">
+        <span class="ico"><i class="fas fa-exclamation-triangle"></i></span>
+        <span class="ttl"><h2>Hazard Summary</h2><small>Plant wise, total and my data</small></span>
+        {% comment %} {% if modules.H.can_plant %}<span class="pill plant">Total <b>{{ modules.H.total.grand_total }}</b></span>{% endif %} {% endcomment %}
+        {% comment %} <span class="pill mine">My data <b>{{ modules.H.my.grand_total }}</b></span> {% endcomment %}
+        <span class="chev"></span>
+      </button>
+      <div class="sr-body">
+        {% include "summary/_module_body.html" with mod=modules.H table_tpl="summary/_hazard_table.html" noun="Hazards" %}
+        {% if not links_exact %}
+          <div class="note">Department, role and multi-user filters apply to this summary only. The linked hazard list may show more records.</div>
+        {% endif %}
+        {% if not modules.H.can_plant %}
+          <div class="note">Plant-level records are not shown because your account does not have plant hazard access.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    {# ================= INJURY ================= #}
+    <section class="sr-acc in{% if modules.I.can_plant %} has-plant{% endif %}" data-key="injury">
+      <button type="button" aria-expanded="false">
+        <span class="ico"><i class="fas fa-user-injured"></i></span>
+        <span class="ttl"><h2>Injury Summary</h2><small>Plant wise, total and my data</small></span>
+        {% comment %} {% if modules.I.can_plant %}<span class="pill plant">Total <b>{{ modules.I.total.grand_total }}</b></span>{% endif %} {% endcomment %}
+        {% comment %} <span class="pill mine">My data <b>{{ modules.I.my.grand_total }}</b></span> {% endcomment %}
+        <span class="chev"></span>
+      </button>
+      <div class="sr-body">
+        {% include "summary/_module_body.html" with mod=modules.I table_tpl="summary/_injury_table.html" noun="Injuries" %}
+        {% if not modules.I.can_plant %}
+          <div class="note">Plant-level records are not shown because your account does not have plant injury access.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    {# ================= INSPECTION ================= #}
+    <section class="sr-acc is" data-key="inspection">
+      <button type="button" aria-expanded="false">
+        <span class="ico"><i class="fas fa-clipboard-check"></i></span>
+        <span class="ttl"><h2>Inspection Summary</h2><small>Plant wise, total and my data</small></span>
+        {% comment %} {% if modules.S.can_plant %}<span class="pill plant">Total <b>{{ modules.S.total.grand_total }}</b></span>{% endif %}
+        <span class="pill mine">My data <b>{{ modules.S.my.grand_total }}</b></span> {% endcomment %}
+        <span class="chev"></span>
+      </button>
+      <div class="sr-body">
+        {% include "summary/_module_body.html" with mod=modules.S table_tpl="summary/_inspection_table.html" noun="Inspections" %}
+         {% if show_filters and not insp_links_exact %}
+          <div class="note">Department filters, and plant filters for non-admin users, apply to this summary only. The linked schedule list may show more records.</div>
+        {% endif %}
+        {% if not modules.S.can_plant %}
+          <div class="note">Plant-level records are not shown because your account does not have plant inspection access.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+<div class="sr-loading" id="srLoading" role="status" aria-label="Loading"><div class="sr-spin"></div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var form = document.getElementById('filterForm');
+  var loading = document.getElementById('srLoading');
+  var chipsBox = document.getElementById('chips');
+
+  function showLoading() { loading.classList.add('on'); }
+  function closeAll() {
+    document.querySelectorAll('.f-panel.open').forEach(function (p) { p.classList.remove('open'); });
+    document.querySelectorAll('.f-btn[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+  function rootOf(name) { return document.querySelector('.f[data-filter="' + name + '"]'); }
+  function checkedValues(name) {
+    var r = rootOf(name);
+    return r ? Array.from(r.querySelectorAll('input[type="checkbox"]:checked')).map(function (i) { return i.value; }) : [];
+  }
+
+  // ---------- Dropdown label ----------
+  function syncLabel(root) {
+    var btn = root.querySelector('.f-btn');
+    var label = root.querySelector('.f-label').textContent.trim().toLowerCase();
+    var checked = Array.from(root.querySelectorAll('input[type="checkbox"]:checked')).map(function (b) {
+      return b.closest('label').querySelector('span').textContent.trim();
+    });
+    if (!checked.length) btn.textContent = 'All ' + label + 's';
+    else if (checked.length <= 2) btn.textContent = checked.join(', ');
+    else btn.textContent = checked.length + ' selected';
+    btn.classList.toggle('has-value', checked.length > 0);
+  }
+
+  // ---------- Active filter chips ----------
+function renderChips() {
+    if (!chipsBox) return;          
+    chipsBox.innerHTML = '';
+    document.querySelectorAll('.f').forEach(function (root) {
+      var group = root.querySelector('.f-label').textContent.trim();
+      root.querySelectorAll('input[type="checkbox"]:checked').forEach(function (cb) {
+        var chip = document.createElement('span');
+        chip.className = 'f-chip';
+        chip.innerHTML = '<em></em><span></span><button type="button" aria-label="Remove filter">&times;</button>';
+        chip.querySelector('em').textContent = group + ':';
+        chip.children[1].textContent = cb.closest('label').querySelector('span').textContent.trim();
+        chip.querySelector('button').addEventListener('click', function () {
+          cb.checked = false; showLoading(); form.submit();
+        });
+        chipsBox.appendChild(chip);
+      });
+    });
+  }
+
+  // ---------- Cascading: Plant -> Dept/Role -> User ----------
+  function overlaps(csv, wanted) {
+    if (!wanted.length) return true;
+    return (csv || '').split(',').some(function (p) { return wanted.indexOf(p) !== -1; });
+  }
+  function filterList(name, ok) {
+    var r = rootOf(name);
+    if (!r) return;
+    var any = false;
+    r.querySelectorAll('.f-list li[data-plants]').forEach(function (li) {
+      var show = ok(li);
+      li.classList.toggle('casc', !show);
+      if (show) { any = true; }
+      else { var cb = li.querySelector('input'); if (cb) cb.checked = false; }
+    });
+    var nm = r.querySelector('.f-nomatch');
+    if (nm) nm.style.display = any ? 'none' : 'block';
+    syncLabel(r);
+  }
+  function applyCascade() {
+    var plants = checkedValues('plant');
+    ['dept', 'role'].forEach(function (n) {
+      filterList(n, function (li) { return overlaps(li.dataset.plants, plants); });
+    });
+    var roles = checkedValues('role'), depts = checkedValues('dept');
+    filterList('user', function (li) {
+      return overlaps(li.dataset.plants, plants)
+        && (!roles.length || roles.indexOf(li.dataset.role) !== -1)
+        && (!depts.length || depts.indexOf(li.dataset.dept) !== -1);
+    });
+  }
+  // ---------- Plant sub-accordions ----------
+  document.querySelectorAll('.sub-acc').forEach(function (sub) {
+    var b = sub.querySelector(':scope > button');
+    b.setAttribute('aria-expanded', sub.classList.contains('open') ? 'true' : 'false');
+    b.addEventListener('click', function () {
+      var o = sub.classList.toggle('open');
+      b.setAttribute('aria-expanded', o ? 'true' : 'false');
+    });
+  });
+  // ---------- Init dropdowns ----------
+  document.querySelectorAll('.f').forEach(function (root) {
+    var btn = root.querySelector('.f-btn');
+    var panel = root.querySelector('.f-panel');
+    var search = root.querySelector('.f-search input');
+    var boxes = root.querySelectorAll('input[type="checkbox"]');
+
+    function changed() { syncLabel(root); applyCascade(); renderChips(); }
+    boxes.forEach(function (cb) { cb.addEventListener('change', changed); });
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var wasOpen = panel.classList.contains('open');
+      closeAll();
+      if (!wasOpen) { panel.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); if (search) search.focus(); }
+    });
+    panel.addEventListener('click', function (e) { e.stopPropagation(); });
+
+    if (search) search.addEventListener('input', function () {
+      var q = search.value.trim().toLowerCase();
+      root.querySelectorAll('.f-list li[data-plants]').forEach(function (li) {
+        li.classList.toggle('hide', q && li.textContent.toLowerCase().indexOf(q) === -1);
+      });
+    });
+
+    root.querySelector('[data-act="all"]').addEventListener('click', function () {
+      root.querySelectorAll('.f-list li:not(.hide):not(.casc) input').forEach(function (cb) { cb.checked = true; });
+      changed();
+    });
+    root.querySelector('[data-act="none"]').addEventListener('click', function () {
+      boxes.forEach(function (cb) { cb.checked = false; });
+      changed();
+    });
+    root.querySelector('.f-done').addEventListener('click', function () {
+      closeAll(); showLoading(); form.submit();
+    });
+
+    syncLabel(root);
+  });
+  applyCascade();
+  renderChips();
+
+  document.addEventListener('click', closeAll);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
+  if (form) form.addEventListener('submit', showLoading);
+  window.addEventListener('pageshow', function () { loading.classList.remove('on'); });
+
+  // ---------- Accordions (state remembered per tab) ----------
+  var accs = Array.from(document.querySelectorAll('.sr-acc'));
+  var saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem('summaryOpen') || '{}'); } catch (e) {}
+  var hasSaved = Object.keys(saved).length > 0;
+
+  function setOpen(sec, open) {
+    sec.classList.toggle('open', open);
+    sec.querySelector(':scope > button').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function persist() {
+    var s = {};
+    accs.forEach(function (a) { s[a.dataset.key] = a.classList.contains('open'); });
+    try { sessionStorage.setItem('summaryOpen', JSON.stringify(s)); } catch (e) {}
+  }
+  accs.forEach(function (sec) {
+    setOpen(sec, hasSaved ? !!saved[sec.dataset.key] : sec.dataset.key === 'hazard');
+    sec.querySelector(':scope > button').addEventListener('click', function () {
+      setOpen(sec, !sec.classList.contains('open')); persist();
+    });
+  });
+  document.getElementById('expandAll').addEventListener('click', function () { accs.forEach(function (a) { setOpen(a, true); }); persist(); });
+  document.getElementById('collapseAll').addEventListener('click', function () { accs.forEach(function (a) { setOpen(a, false); }); persist(); });
+
+  document.querySelectorAll('a.n').forEach(function (a) { a.addEventListener('click', showLoading); });
+
+  // Injury "My Data": no links for users with plant access
+  document.querySelectorAll('.sr-acc.in.has-plant .sub-acc.mine a.n').forEach(function (a) {
+    var s = document.createElement('span');
+    s.textContent = a.textContent.trim();
+    a.replaceWith(s);
+  });
+})();
+</script>
+{% endblock %}

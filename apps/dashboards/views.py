@@ -9,6 +9,8 @@ from apps.organizations.models import Plant # Assuming Plant model is here
 from apps.inspections.models import InspectionSchedule
 import datetime
 from django.db.models import Q # Import Q for complex lookups
+from django.utils.dateparse import parse_date
+
 
 class HomeView(LoginRequiredMixin, TemplateView):
     template_name = 'dashboards/home.html'
@@ -157,3 +159,27 @@ class PendingIncidentsListView(LoginRequiredMixin, ListView):
         context['detail_url_name'] = 'accidents:incident_detail'
         context['approve_url_name'] = 'accidents:incident_approve'
         return context
+    
+# apps/dashboards/views.py  (ADD these two classes)
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import JsonResponse
+from django.views import View
+from django.views.generic import TemplateView
+
+from .dashboard_service import build_dashboard, build_options, build_records
+
+
+class CombinedDashboardView(LoginRequiredMixin, TemplateView):
+    template_name = 'dashboards/combined_dashboard.html'
+
+
+class DashboardDataView(LoginRequiredMixin, View):
+    """?mode=data (default) | options | records  – all accept the same filter query string."""
+
+    def get(self, request):
+        mode = request.GET.get('mode', 'data')
+        if mode == 'options':
+            return JsonResponse(build_options(request.user, request.GET))
+        if mode == 'records':
+            return JsonResponse(build_records(request.user, request.GET))
+        return JsonResponse(build_dashboard(request.user, request.GET))

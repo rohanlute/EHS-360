@@ -1,0 +1,41 @@
+{# summary/_module_body.html #}
+{# Params: mod (the module data dict), table_tpl (path to table partial), noun (e.g. "Hazards") #}
+
+{% if mod.can_plant and mod.total %}
+  <div class="sub-acc total open">
+    <button type="button" aria-expanded="true">
+      <span class="sub-name">Total {{ noun }} (All Plants)</span>
+      <span class="pill"><b>{{ mod.total.grand_total }}</b></span>
+      <span class="chev"></span>
+    </button>
+    <div class="sub-body">
+      {% include table_tpl with data=mod.total scope="plant" %}
+    </div>
+  </div>
+{% endif %}
+
+{% if mod.can_plant and mod.plants %}
+  {% for plant_block in mod.plants %}
+    <div class="sub-acc">
+      <button type="button" aria-expanded="false">
+        <span class="sub-name">{{ plant_block.name }}</span>
+        <span class="pill"><b>{{ plant_block.data.grand_total }}</b></span>
+        <span class="chev"></span>
+      </button>
+      <div class="sub-body">
+        {% include table_tpl with data=plant_block.data scope="plant" %}
+      </div>
+    </div>
+  {% endfor %}
+{% endif %}
+
+<div class="sub-acc mine open">
+  <button type="button" aria-expanded="true">
+    <span class="sub-name">My Data</span>
+    <span class="pill"><b>{{ mod.my.grand_total }}</b></span>
+    <span class="chev"></span>
+  </button>
+  <div class="sub-body">
+    {% include table_tpl with data=mod.my scope="my" %}
+  </div>
+</div>

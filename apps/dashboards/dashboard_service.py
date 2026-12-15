@@ -1,0 +1,517 @@
+# apps/dashboards/dashboard_service.py
+"""
+Combined EHS dashboard: every number comes from these filtered querysets.
+All-activity buckets
+  Open        = Hazard REPORTED, Injury REPORTED, Inspection SCHEDULED
+  In Progress = Hazard ACTION_ASSIGNED, Injury INVESTIGATION_IN_PROGRESS, Inspection IN_PROGRESS
+  Closed      = Hazard CLOSED_LATE, Injury CLOSED, Inspection CLOSED
+  Overdue     = Hazard OVERDUE, Injury pending statuses, Inspection OVERDUE / past due date
+  Others      = everything else.  Cancelled inspection schedules are excluded.
+
+Date filter (?date_from / ?date_to, inclusive)
+  Hazard = incident date, Injury = incident date, Inspection = scheduled date.
+  Trend and heatmap show the selected months (max 24), else the last 12 months.
+"""
+from collections import defaultdict
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.db.models import (Q, F, Count, Case, When, Value, CharField, DateField, OuterRef, Subquery)
+from django.db.models.functions import Coalesce, TruncDate, TruncMonth
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+
+from apps.accounts.models import Role
+from apps.organizations.models import Plant, Zone, Location, SubLocation, Department
+from apps.hazards.models import Hazard, HazardActionItem
+from apps.accidents.models import Incident, IncidentType
+from apps.inspections.models import (InspectionSchedule, InspectionSubmission, InspectionFinding,
+                                     InspectionTemplate, InspectionCategory)
+
+User = get_user_model()
+
+BUCKETS = ['Open', 'In Progress', 'Closed', 'Overdue', 'Others']
+PENDING = ('Open', 'In Progress', 'Overdue')
+ACTIVITIES = ('All', 'Hazard', 'Injury', 'Inspection')
+MODULES = ('Hazard', 'Injury', 'Inspection')
+INJURY_PENDING = ('ACTION_PLAN_PENDING', 'PENDING_APPROVAL', 'PENDING_CLOSE')
+OPEN_FINDING = ('OPEN', 'IN_PROGRESS')
+
+
+def _hazard_statuses():
+    """Model choices plus the computed statuses (same logic as Hazard.effective_status)."""
+    s = dict(Hazard._meta.get_field('status').choices or [])
+    s.pop('IN_PROGRESS', None)  # counted as Action Assigned
+    for key, label in (('REPORTED', 'Reported'), ('ACTION_ASSIGNED', 'Action Assigned'), ('CLOSED', 'Closed'),
+                       ('CLOSED_LATE', 'Closed Late'), ('OVERDUE', 'Overdue')):
+        s.setdefault(key, label)
+    return list(s.items())
+
+
+HAZARD_STATUSES = _hazard_statuses()
+# Risk field on inspection findings, if the model has one
+FINDING_RISK = next((x.name for x in InspectionFinding._meta.fields
+                     if x.name in ('risk_level', 'severity', 'priority') and x.choices), None)
+
+
+# ============================================================ filters / permissions
+def parse_filters(g):
+    ints = lambda n: [int(v) for v in g.getlist(n) if str(v).isdigit()]
+    strs = lambda n: [v for v in g.getlist(n) if v]
+    act = g.get('activity', 'All')
+    return dict(
+        plants=ints('plants'), zones=ints('zones'), locations=ints('locations'),
+        sublocations=ints('sublocations'), departments=ints('departments'),
+        roles=ints('roles'), users=ints('users'),
+        activity=act if act in ACTIVITIES else 'All', status=strs('status'),
+        hazard_types=strs('hazard_types'), risks=strs('risks'),
+        templates=ints('templates'), categories=ints('categories'), incident_types=ints('incident_types'),
+        date_from=parse_date(g.get('date_from') or ''), date_to=parse_date(g.get('date_to') or ''),
+    )
+
+
+def _is_admin(u):
+    return bool(u.is_superuser or getattr(u, 'is_admin_user', False))
+
+
+def _user_plant_ids(u):
+    ids = {p.id for p in u.get_all_plants()}
+    if getattr(u, 'plant_id', None):
+        ids.add(u.plant_id)
+    return ids
+
+
+def accessible_plants(u):
+    qs = Plant.objects.filter(is_active=True)
+    return qs if _is_admin(u) else qs.filter(id__in=_user_plant_ids(u))
+
+
+def _plant_scope(u, f):
+    allowed = list(accessible_plants(u).values_list('id', flat=True))
+    return [p for p in f['plants'] if p in allowed] if f['plants'] else allowed
+
+
+def _name(u):
+    return u.get_full_name() if u else '—'
+
+
+# ============================================================ module querysets
+def _hazards(u, f, pids):
+    today = timezone.localdate()
+    if _is_admin(u):
+        base = Hazard.objects.all()
+    else:
+        vis = Q(reported_by=u)
+        if u.has_permission('ACCESS_PLANT_HAZARD_DATA'):
+            vis |= Q(plant_id__in=_user_plant_ids(u))
+        base = Hazard.objects.filter(vis)
+    latest = (HazardActionItem.objects.filter(hazard=OuterRef('pk'), completion_date__isnull=False)
+              .order_by('-completion_date').values('completion_date')[:1])
+    qs = base.filter(plant_id__in=pids).annotate(
+        done_on=Coalesce('closure_date', 'action_completed_date', Subquery(latest),
+                         TruncDate('updated_at'), output_field=DateField()),
+        dept_id=Coalesce('assigned_to__department_id', 'reported_by__department_id'))
+    late = Q(status='CLOSED', action_deadline__isnull=False, done_on__gt=F('action_deadline'))
+    overdue = ~Q(status='CLOSED') & Q(action_deadline__lt=today)
+    qs = qs.annotate(eff=Case(When(late, then=Value('CLOSED_LATE')), When(overdue, then=Value('OVERDUE')),
+                              When(status='IN_PROGRESS', then=Value('ACTION_ASSIGNED')),
+                              default=F('status'), output_field=CharField()))
+    qs = qs.annotate(bucket=Case(
+        When(eff='REPORTED', then=Value('Open')), When(eff='ACTION_ASSIGNED', then=Value('In Progress')),
+        When(eff='CLOSED_LATE', then=Value('Closed')), When(eff='OVERDUE', then=Value('Overdue')),
+        default=Value('Others'), output_field=CharField()))
+    if f['zones']: qs = qs.filter(zone_id__in=f['zones'])
+    if f['locations']: qs = qs.filter(location_id__in=f['locations'])
+    if f['sublocations']: qs = qs.filter(sublocation_id__in=f['sublocations'])
+    if f['departments']: qs = qs.filter(dept_id__in=f['departments'])
+    if f['users']: qs = qs.filter(Q(assigned_to_id__in=f['users']) | Q(reported_by_id__in=f['users']))
+    if f['roles']: qs = qs.filter(Q(assigned_to__role_id__in=f['roles']) | Q(reported_by__role_id__in=f['roles']))
+    if f['date_from']: qs = qs.filter(incident_datetime__date__gte=f['date_from'])
+    if f['date_to']: qs = qs.filter(incident_datetime__date__lte=f['date_to'])
+    if f['activity'] == 'Hazard':
+        if f['hazard_types']: qs = qs.filter(hazard_type__in=f['hazard_types'])
+        if f['risks']: qs = qs.filter(severity__in=f['risks'])
+    return qs
+
+
+def _injuries(u, f, pids):
+    if _is_admin(u):
+        base = Incident.objects.all()
+    elif u.has_permission('ACCESS_PLANT_INJURY_DATA'):
+        base = Incident.objects.filter(plant_id__in=_user_plant_ids(u))
+    else:
+        base = Incident.objects.filter(reported_by=u)
+    qs = base.filter(plant_id__in=pids).annotate(dept_id=F('affected_person_department_id'))
+    qs = qs.annotate(bucket=Case(
+        When(status='REPORTED', then=Value('Open')),
+        When(status='INVESTIGATION_IN_PROGRESS', then=Value('In Progress')),
+        When(status='CLOSED', then=Value('Closed')),
+        When(status__in=INJURY_PENDING, then=Value('Overdue')),
+        default=Value('Others'), output_field=CharField()))
+    if f['zones']: qs = qs.filter(zone_id__in=f['zones'])
+    if f['locations']: qs = qs.filter(location_id__in=f['locations'])
+    if f['sublocations']: qs = qs.filter(sublocation_id__in=f['sublocations'])
+    if f['departments']: qs = qs.filter(dept_id__in=f['departments'])
+    if f['users']:
+        qs = qs.filter(Q(reported_by_id__in=f['users']) | Q(assigned_to_id__in=f['users'])
+                       | Q(investigator_id__in=f['users']))
+    if f['roles']:
+        qs = qs.filter(Q(reported_by__role_id__in=f['roles']) | Q(assigned_to__role_id__in=f['roles'])
+                       | Q(investigator__role_id__in=f['roles']))
+    if f['date_from']: qs = qs.filter(incident_date__gte=f['date_from'])
+    if f['date_to']: qs = qs.filter(incident_date__lte=f['date_to'])
+    if f['activity'] == 'Injury' and f['incident_types']:
+        qs = qs.filter(incident_type_id__in=f['incident_types'])
+    return qs
+
+
+def _inspections(u, f, pids):
+    today = timezone.localdate()
+    base = InspectionSchedule.objects.exclude(status='CANCELLED').filter(plants__id__in=pids)
+    if not _is_admin(u):
+        if u.has_permission('ACCESS_PLANT_DATA'):
+            base = base.filter(plants__id__in=_user_plant_ids(u))
+        else:
+            base = base.filter(Q(assigned_to=u) | Q(assigned_users=u))
+    if f['zones']: base = base.filter(zones__id__in=f['zones'])
+    if f['locations']: base = base.filter(locations__id__in=f['locations'])
+    if f['sublocations']: base = base.filter(sublocations__id__in=f['sublocations'])
+    if f['departments']: base = base.filter(department_id__in=f['departments'])
+    if f['users']: base = base.filter(Q(assigned_to_id__in=f['users']) | Q(assigned_users__id__in=f['users']))
+    if f['roles']:
+        base = base.filter(Q(assigned_to__role_id__in=f['roles']) | Q(assigned_users__role_id__in=f['roles']))
+    if f['date_from']: base = base.filter(scheduled_date__gte=f['date_from'])
+    if f['date_to']: base = base.filter(scheduled_date__lte=f['date_to'])
+    if f['activity'] == 'Inspection':
+        if f['templates']: base = base.filter(template_id__in=f['templates'])
+        if f['categories']:
+            base = base.filter(template__template_questions__question__category_id__in=f['categories'])
+        if f['risks'] and FINDING_RISK:
+            base = base.filter(pk__in=InspectionFinding.objects.filter(
+                **{FINDING_RISK + '__in': f['risks']}).values('submission__schedule_id'))
+    # re-select by pk so later aggregations never see duplicated join rows
+    qs = InspectionSchedule.objects.filter(pk__in=base.values('pk')).annotate(
+        dept_id=F('department_id'),
+        eff_status=Case(When(Q(status__in=('SCHEDULED', 'IN_PROGRESS'), due_date__lt=today), then=Value('OVERDUE')),
+                        default=F('status'), output_field=CharField()))
+    return qs.annotate(bucket=Case(
+        When(eff_status='SCHEDULED', then=Value('Open')), When(eff_status='IN_PROGRESS', then=Value('In Progress')),
+        When(eff_status='CLOSED', then=Value('Closed')), When(eff_status='OVERDUE', then=Value('Overdue')),
+        default=Value('Others'), output_field=CharField()))
+
+
+def _base(u, f):
+    pids = _plant_scope(u, f)
+    act = f['activity']
+    H, I, S = _hazards(u, f, pids), _injuries(u, f, pids), _inspections(u, f, pids)
+    if act not in ('All', 'Hazard'): H = H.none()
+    if act not in ('All', 'Injury'): I = I.none()
+    if act not in ('All', 'Inspection'): S = S.none()
+    return H, I, S, pids
+
+
+def _apply_status(H, I, S, f):
+    st, a = f['status'], f['activity']
+    if not st: return H, I, S
+    if a == 'All': return H.filter(bucket__in=st), I.filter(bucket__in=st), S.filter(bucket__in=st)
+    if a == 'Hazard': return H.filter(eff__in=st), I, S
+    if a == 'Injury': return H, I.filter(status__in=st), S
+    return H, I, S.filter(eff_status__in=st)
+
+
+# ============================================================ aggregation helpers
+def _counts(qs, field):
+    return {r[field]: r['n'] for r in qs.order_by().values(field).annotate(n=Count('id', distinct=True))}
+
+
+def _bucket_by(qs, key):
+    out = defaultdict(lambda: defaultdict(int))
+    for r in qs.order_by().values(key, 'bucket').annotate(n=Count('id', distinct=True)):
+        out[r[key]][r['bucket']] += r['n']
+    return out
+
+
+def _month_keys(n, today):
+    y, m, out = today.year, today.month, []
+    for _ in range(n):
+        out.append(f'{y}-{m:02d}')
+        m -= 1
+        if m == 0: y, m = y - 1, 12
+    return out[::-1]
+
+
+def _range_months(f, today, default=12, cap=24):
+    """Months to chart: the selected date range (max `cap` months), else the last `default`."""
+    if not (f['date_from'] or f['date_to']):
+        return _month_keys(default, today)
+    end = f['date_to'] or today
+    end_i = end.year * 12 + end.month - 1
+    start_i = (f['date_from'].year * 12 + f['date_from'].month - 1) if f['date_from'] else end_i - (default - 1)
+    start_i = max(start_i, end_i - (cap - 1))
+    if start_i > end_i:  # date_from after date_to: fall back to a single month
+        start_i = end_i
+    return [f'{i // 12}-{i % 12 + 1:02d}' for i in range(start_i, end_i + 1)]
+
+
+def _monthly(qs, field):
+    out = defaultdict(int)
+    for r in qs.order_by().annotate(m=TruncMonth(field)).values('m').annotate(n=Count('id', distinct=True)):
+        if r['m']: out[r['m'].strftime('%Y-%m')] += r['n']
+    return out
+
+
+# ============================================================ table / drill-down rows
+def _hazard_rows(qs, n, oldest_first=True):
+    today = timezone.localdate()
+    qs = qs.select_related('plant', 'assigned_to__department', 'reported_by__department')
+    qs = qs.order_by('incident_datetime' if oldest_first else '-incident_datetime')[:n]
+    lab, out = dict(HAZARD_STATUSES), []
+    for h in qs:
+        owner = h.assigned_to or h.reported_by
+        dept = owner.department if owner and owner.department else (h.reported_by.department if h.reported_by else None)
+        out.append(dict(ref=h.report_number, source='Hazard', plant=h.plant.name,
+                        dept=dept.name if dept else 'Unassigned', desc=h.hazard_title, owner=_name(owner),
+                        risk=h.get_severity_display(),
+                        age=(today - timezone.localtime(h.incident_datetime).date()).days,
+                        status=lab.get(h.eff, h.eff), bucket=h.bucket,
+                        url=reverse('hazards:hazard_detail', args=[h.pk])))
+    return out
+
+
+def _injury_rows(qs, n, oldest_first=True):
+    today = timezone.localdate()
+    qs = qs.select_related('plant', 'assigned_to', 'reported_by', 'affected_person_department')
+    qs = qs.order_by('incident_date' if oldest_first else '-incident_date')[:n]
+    lab = dict(Incident.STATUS_CHOICES)
+    return [dict(ref=i.report_number, source='Injury', plant=i.plant.name,
+                 dept=i.affected_person_department.name if i.affected_person_department else 'Unassigned',
+                 desc=(i.nature_of_injury or i.description or '')[:80], owner=_name(i.assigned_to or i.reported_by),
+                 risk='—', age=(today - i.incident_date).days, status=lab.get(i.status, i.status), bucket=i.bucket,
+                 url=reverse('accidents:incident_detail', args=[i.pk])) for i in qs]
+
+
+def _inspection_rows(qs, n, oldest_first=True):
+    today = timezone.localdate()
+    qs = qs.select_related('template', 'department', 'assigned_to').prefetch_related('plants')
+    qs = qs.order_by('scheduled_date' if oldest_first else '-scheduled_date')[:n]
+    lab = dict(InspectionSchedule.STATUS_CHOICES)
+    return [dict(ref=s.schedule_code, source='Inspection', plant=', '.join(p.name for p in s.plants.all()) or '—',
+                 dept=s.department.name if s.department else 'Unassigned', desc=s.template.template_name,
+                 owner=_name(s.assigned_to), risk='—', age=(today - s.scheduled_date).days,
+                 status=lab.get(s.eff_status, s.eff_status), bucket=s.bucket,
+                 url=reverse('inspections:schedule_detail', args=[s.pk])) for s in qs]
+
+
+def _rows(H, I, S, n, oldest_first=True):
+    rows = _hazard_rows(H, n, oldest_first) + _injury_rows(I, n, oldest_first) + _inspection_rows(S, n, oldest_first)
+    rows.sort(key=lambda r: r['age'], reverse=oldest_first)
+    return rows[:n]
+
+
+# ============================================================ reports
+def _report(H, I, S, plants, dept_names):
+    Hagg = dict(total=Count('id'), closed=Count('id', filter=Q(eff__in=('CLOSED', 'CLOSED_LATE'))),
+                overdue=Count('id', filter=Q(eff='OVERDUE')), critical=Count('id', filter=Q(severity='critical')))
+    Iagg = dict(total=Count('id'), closed=Count('id', filter=Q(status='CLOSED')),
+                pending=Count('id', filter=Q(status__in=INJURY_PENDING)))
+    Sagg = dict(assigned=Count('id', distinct=True), completed=Count('submission', distinct=True))
+    found = InspectionFinding.objects.filter(status__in=OPEN_FINDING, submission__schedule_id__in=S.values('pk'))
+
+    def grp(qs, key, agg):
+        return {r[key]: r for r in qs.order_by().values(key).annotate(**agg)}
+
+    def fnd(key):
+        return {r[key]: r['n'] for r in found.order_by().values(key).annotate(n=Count('id', distinct=True))}
+
+    hp, ip, sp = grp(H, 'plant_id', Hagg), grp(I, 'plant_id', Iagg), grp(S, 'plants__id', Sagg)
+    fp = fnd('submission__schedule__plants__id')
+    hd, idp, sd = grp(H, 'dept_id', Hagg), grp(I, 'dept_id', Iagg), grp(S, 'dept_id', Sagg)
+    fd = fnd('submission__schedule__department_id')
+
+    def entry(h, i, s, fcount):
+        g = lambda d, k: int((d or {}).get(k) or 0)
+        return {'hazard': {k: g(h, k) for k in ('total', 'closed', 'overdue', 'critical')},
+                'injury': {k: g(i, k) for k in ('total', 'closed', 'pending')},
+                'inspection': {'assigned': g(s, 'assigned'), 'completed': g(s, 'completed'),
+                               'findings': fcount or 0}}
+
+    out_p = {p.name: entry(hp.get(p.id), ip.get(p.id), sp.get(p.id), fp.get(p.id)) for p in plants}
+    out_d = {}
+    for k in set(hd) | set(idp) | set(sd):
+        e = entry(hd.get(k), idp.get(k), sd.get(k), fd.get(k))
+        if e['hazard']['total'] or e['injury']['total'] or e['inspection']['assigned']:
+            out_d[dept_names.get(k, 'Unassigned')] = e
+    overall = entry(H.order_by().aggregate(**Hagg), I.order_by().aggregate(**Iagg),
+                    S.order_by().aggregate(**Sagg), found.count())
+    return {'plants': out_p, 'depts': dict(sorted(out_d.items())), 'overall': overall}
+
+
+# ============================================================ main dashboard payload
+def build_dashboard(user, g):
+    f = parse_filters(g)
+    today = timezone.localdate()
+    H0, I0, S0, pids = _base(user, f)
+    H, I, S = _apply_status(H0, I0, S0, f)
+    plants = list(Plant.objects.filter(id__in=pids).order_by('name'))
+    dept_names = dict(Department.objects.values_list('id', 'name'))
+    act = f['activity']
+    insp_statuses = [o for o in InspectionSchedule.STATUS_CHOICES if o[0] != 'CANCELLED']
+    if 'OVERDUE' not in dict(insp_statuses):
+        insp_statuses.append(('OVERDUE', 'Overdue'))
+    module = {'Hazard': (H0, H, 'eff', HAZARD_STATUSES),
+              'Injury': (I0, I, 'status', Incident.STATUS_CHOICES),
+              'Inspection': (S0, S, 'eff_status', insp_statuses)}
+
+    # status dropdown (counted before the status filter) and status chart (after it)
+    if act == 'All':
+        before = defaultdict(int)
+        for qs in (H0, I0, S0):
+            for k, n in _counts(qs, 'bucket').items(): before[k] += n
+        status_options = [dict(value=b, label=b, count=before.get(b, 0)) for b in BUCKETS]
+        cnt = {m: _counts(q, 'bucket') for m, q in zip(MODULES, (H, I, S))}
+        rows = [dict(key=b, label=b, counts={m: cnt[m].get(b, 0) for m in MODULES}) for b in BUCKETS]
+    else:
+        qs0, qs, field, opts = module[act]
+        before, after = _counts(qs0, field), _counts(qs, field)
+        status_options = [dict(value=k, label=l, count=before.get(k, 0)) for k, l in opts]
+        rows = [dict(key=k, label=l, counts={act: after.get(k, 0)}) for k, l in opts]
+    for r in rows: r['total'] = sum(r['counts'].values())
+    matrix = dict(mode=act, modules=list(MODULES) if act == 'All' else [act], rows=rows)
+
+    # KPIs
+    nH, nI, nS = H.count(), I.count(), S.count()
+    bt = defaultdict(int)
+    for qs in (H, I, S):
+        for k, n in _counts(qs, 'bucket').items(): bt[k] += n
+    done = S.filter(submission__isnull=False).distinct().count()
+    kpis = dict(total=nH + nI + nS, open=bt['Open'], in_progress=bt['In Progress'], closed=bt['Closed'],
+                overdue=bt['Overdue'], others=bt['Others'],
+                high_risk=H.filter(severity__in=('critical', 'high')).exclude(eff__in=('CLOSED', 'CLOSED_LATE')).count(),
+                inspection_completion=round(done * 100 / nS, 1) if nS else 0, inspections_done=done,
+                hazards=nH, injuries=nI, inspections=nS,
+                open_findings=InspectionFinding.objects.filter(
+                    status__in=OPEN_FINDING, submission__schedule_id__in=S.values('pk')).count())
+
+    sev = _counts(H, 'severity')
+    risk = [dict(key=k, label=l, count=sev.get(k, 0)) for k, l in reversed(Hazard.SEVERITY_CHOICES)]
+
+    # monthly trend: the selected date range, else the last 12 months
+    months = _range_months(f, today)
+    th, ti = _monthly(H, 'incident_datetime'), _monthly(I, 'incident_date')
+    tsub = _monthly(InspectionSubmission.objects.filter(schedule_id__in=S.values('pk')), 'submitted_at')
+    trend = dict(labels=months, hazards=[th.get(k, 0) for k in months],
+                 injuries=[ti.get(k, 0) for k in months], inspections=[tsub.get(k, 0) for k in months])
+
+    # open workload (Open + In Progress + Overdue)
+    def workload(key_h, key_i, key_s, names, limit=12):
+        tot = defaultdict(lambda: defaultdict(int))
+        for qs, k in ((H, key_h), (I, key_i), (S, key_s)):
+            for key, bs in _bucket_by(qs, k).items():
+                for b, n in bs.items(): tot[key][b] += n
+        out = [dict(name=names.get(k, 'Unassigned'), open=sum(v.get(b, 0) for b in PENDING),
+                    overdue=v.get('Overdue', 0)) for k, v in tot.items()]
+        return sorted([r for r in out if r['open']], key=lambda r: -r['open'])[:limit]
+
+    plant_names = {p.id: p.name for p in plants}
+    people = {u.id: u.get_full_name() for u in User.objects.filter(
+        id__in=set(H.values_list('assigned_to_id', flat=True)) | set(I.values_list('assigned_to_id', flat=True))
+        | set(S.values_list('assigned_to_id', flat=True)))}
+    plant_load = workload('plant_id', 'plant_id', 'plants__id', plant_names)
+    dept_load = workload('dept_id', 'dept_id', 'dept_id', dept_names)
+    person_load = workload('assigned_to_id', 'assigned_to_id', 'assigned_to_id', people, 10)
+
+    # aging of pending items (always measured from today)
+    d = lambda n: today - timedelta(days=n)
+
+    def aging(qs, lookup):
+        p = qs.filter(bucket__in=PENDING)
+        q = lambda **kw: Q(**{lookup + k: v for k, v in kw.items()})
+        return [p.filter(q(__gte=d(7))).count(), p.filter(q(__lt=d(7)), q(__gte=d(15))).count(),
+                p.filter(q(__lt=d(15)), q(__gte=d(30))).count(), p.filter(q(__lt=d(30))).count()]
+
+    ag = [sum(x) for x in zip(aging(H, 'incident_datetime__date'), aging(I, 'incident_date'),
+                              aging(S, 'scheduled_date'))]
+    aging_rows = [dict(label=l, count=n) for l, n in zip(['0–7 days', '8–15 days', '16–30 days', '>30 days'], ag)]
+
+    # plant x month closure heatmap (same months as the trend)
+    hm_months = months
+    cell = defaultdict(lambda: [0, 0])
+
+    def heat(qs, key, field, closed_q):
+        for r in qs.order_by().annotate(m=TruncMonth(field)).values(key, 'm').annotate(
+                t=Count('id', distinct=True), c=Count('id', filter=closed_q, distinct=True)):
+            if r['m'] and r['m'].strftime('%Y-%m') in hm_months and r[key] in plant_names:
+                x = cell[(r[key], r['m'].strftime('%Y-%m'))]
+                x[0] += r['t']
+                x[1] += r['c']
+
+    heat(H, 'plant_id', 'incident_datetime', Q(eff__in=('CLOSED', 'CLOSED_LATE')))
+    heat(I, 'plant_id', 'incident_date', Q(status='CLOSED'))
+    heat(S, 'plants__id', 'scheduled_date', Q(eff_status__in=('CLOSED', 'CLOSED_LATE')))
+    heatmap = dict(months=hm_months, rows=[dict(name=p.name, values=[
+        round(cell[(p.id, m)][1] * 100 / cell[(p.id, m)][0]) if cell[(p.id, m)][0] else None
+        for m in hm_months]) for p in plants])
+
+    tables = dict(
+        pending=_rows(H.filter(bucket__in=('Open', 'In Progress')), I.filter(bucket__in=('Open', 'In Progress')),
+                      S.filter(bucket__in=('Open', 'In Progress')), 6),
+        overdue=_rows(H.filter(bucket='Overdue'), I.filter(bucket='Overdue'), S.filter(bucket='Overdue'), 6),
+        recent=_rows(H, I, S, 6, oldest_first=False))
+
+    echo = {k: (v.isoformat() if hasattr(v, 'isoformat') else v) for k, v in f.items()}
+    out = dict(filters=echo, kpis=kpis, status_options=status_options, matrix=matrix,
+               activity_mix=dict(Hazard=nH, Injury=nI, Inspection=nS), risk=risk,
+               trend=trend, plant_load=plant_load, dept_load=dept_load, person_load=person_load,
+               aging=aging_rows, heatmap=heatmap, tables=tables,
+               generated_at=timezone.now().isoformat(timespec='seconds'))
+    out.update(_report(H, I, S, plants, dept_names))
+    return out
+
+
+# ============================================================ drill-down
+def build_records(user, g):
+    f = parse_filters(g)
+    H, I, S, _ = _base(user, f)
+    H, I, S = _apply_status(H, I, S, f)
+    module, key = g.get('module', ''), g.get('key', '')
+    fld = {'Hazard': 'eff', 'Injury': 'status', 'Inspection': 'eff_status'}
+
+    def sel(qs, m):
+        if module not in ('', m): return qs.none()
+        if not key: return qs
+        return qs.filter(bucket=key) if f['activity'] == 'All' else qs.filter(**{fld[m]: key})
+
+    return dict(rows=_rows(sel(H, 'Hazard'), sel(I, 'Injury'), sel(S, 'Inspection'), 300))
+
+
+# ============================================================ dependent dropdown options
+def build_options(user, g):
+    f = parse_filters(g)
+    allowed = accessible_plants(user)
+    pids = _plant_scope(user, f)
+    zones = Zone.objects.filter(is_active=True, plant_id__in=pids).order_by('plant__name', 'name')
+    locs = Location.objects.filter(is_active=True, zone__plant_id__in=pids)
+    if f['zones']: locs = locs.filter(zone_id__in=f['zones'])
+    subs = SubLocation.objects.filter(is_active=True, location__zone__plant_id__in=pids)
+    if f['zones']: subs = subs.filter(location__zone_id__in=f['zones'])
+    if f['locations']: subs = subs.filter(location_id__in=f['locations'])
+    scope_users = User.objects.filter(is_active=True, is_superuser=False).filter(
+        Q(plant_id__in=pids) | Q(assigned_plants__id__in=pids)).distinct()
+    depts = Department.objects.filter(is_active=True, users__in=scope_users).distinct().order_by('name')
+    roles = Role.objects.all().order_by('name')
+    if not _is_admin(user): roles = roles.exclude(name='ADMIN')
+    users = scope_users
+    if f['departments']: users = users.filter(department_id__in=f['departments'])
+    if f['roles']: users = users.filter(role_id__in=f['roles'])
+    nm = lambda qs, a='name': [dict(id=o.id, name=getattr(o, a)) for o in qs]
+    ch = lambda choices: [dict(id=k, name=l) for k, l in choices]
+    return dict(
+        plants=nm(allowed.order_by('name')), zones=nm(zones), locations=nm(locs.order_by('name')),
+        sublocations=nm(subs.order_by('name')), departments=nm(depts), roles=nm(roles),
+        users=[dict(id=u.id, name=u.get_full_name()) for u in users.order_by('first_name', 'last_name')[:500]],
+        hazard_types=ch(Hazard.HAZARD_TYPE_CHOICES), risks=ch(Hazard.SEVERITY_CHOICES),
+        finding_risks=ch(InspectionFinding._meta.get_field(FINDING_RISK).choices) if FINDING_RISK else [],
+        templates=nm(InspectionTemplate.objects.filter(is_active=True).order_by('template_name'), 'template_name'),
+        categories=nm(InspectionCategory.objects.filter(is_active=True).order_by('category_name'), 'category_name'),
+        incident_types=nm(IncidentType.objects.filter(is_active=True).order_by('name')))

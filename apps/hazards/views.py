@@ -326,6 +326,7 @@ class HazardCreateView(LoginRequiredMixin, CreateView):
         context['cancel_url'] = (self.request.GET.get('next') or self.request.META.get('HTTP_REFERER') or '/')
         context['user_assigned_plants'] = user.assigned_plants.filter(is_active=True)
         context['departments'] = Department.objects.filter(is_active=True).order_by('name')
+        context['hazard_categories'] = Hazard.HAZARD_CATEGORIES
         return context
 
     def post(self, request, *args, **kwargs):
@@ -567,6 +568,7 @@ class HazardUpdateView(LoginRequiredMixin, UpdateView):
         context['departments'] = Department.objects.filter(is_active=True).order_by('name')
         context['photos'] = hazard.photos.all()
         context['videos'] = hazard.videos.all()
+        context['hazard_categories'] = Hazard.HAZARD_CATEGORIES
         return context
 
     def form_valid(self, form):

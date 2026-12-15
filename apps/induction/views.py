@@ -73,6 +73,20 @@ _log = logging.getLogger(__name__)
 # =====================================================================
 # HELPERS
 # =====================================================================
+def _duplicate_question_assignments(plant_ids, question_ids, exclude_questionnaire_id=None):
+    """
+    Return a list of question_ids that are already assigned to an active
+    questionnaire on any of the given plants.
+    """
+    qs = QuestionnaireQuestion.objects.filter(
+        questionnaire__is_active=True,
+        questionnaire__plant_links__plant_id__in=plant_ids,
+        question_id__in=question_ids,
+    )
+    if exclude_questionnaire_id:
+        qs = qs.exclude(questionnaire_id=exclude_questionnaire_id)
+    return list(qs.values_list("question_id", flat=True).distinct())
+
 def get_induction_accessible_plants(user):
     """
     Return plants accessible to the logged-in user.
@@ -1081,6 +1095,35 @@ class AssignCreateView(InductionLoginMixin, AssignFormMixin, AjaxFormMixin, Crea
     success_url = reverse_lazy("induction:assign_list")
     success_message = "Questionnaire assigned."
 
+    def form_valid(self, form):
+        plants = form.cleaned_data.get("plants") or []
+        questions = form.cleaned_data.get("questions") or []
+
+        plant_ids = [p.id for p in plants]
+        question_ids = [q.id for q in questions]
+
+        dupes = _duplicate_question_assignments(plant_ids, question_ids)
+        if dupes:
+            dup_names = list(
+                InductionQuestion.objects.filter(id__in=dupes)
+                .values_list("question_text", flat=True)
+            )
+            msg = (
+                "These question(s) are already assigned to an active questionnaire "
+                f"for the selected plant(s): {', '.join(dup_names[:5])}"
+                + (" …" if len(dup_names) > 5 else "")
+            )
+            form.add_error("questions", msg)
+            if _is_ajax(self.request):
+                return JsonResponse(
+                    {"ok": False, "errors": form.errors.get_json_data()},
+                    status=400,
+                )
+            messages.error(self.request, msg)
+            return self.form_invalid(form)
+
+        return super().form_valid(form)
+
 class AssignUpdateView(InductionLoginMixin, AssignFormMixin, AjaxFormMixin, UpdateView):
     permission_code = "ADD/EDIT_ASSIGN_QUE"
     model = Questionnaire
@@ -1089,11 +1132,44 @@ class AssignUpdateView(InductionLoginMixin, AssignFormMixin, AjaxFormMixin, Upda
     context_object_name = "questionnaire"
     success_url = reverse_lazy("induction:assign_list")
     success_message = "Questionnaire updated."
+
     def get_queryset(self):
         return Questionnaire.objects.filter(
             plant_links__plant__in=get_induction_accessible_plants(self.request.user)
         ).distinct()
 
+    def form_valid(self, form):
+        plants = form.cleaned_data.get("plants") or []
+        questions = form.cleaned_data.get("questions") or []
+
+        plant_ids = [p.id for p in plants]
+        question_ids = [q.id for q in questions]
+
+        dupes = _duplicate_question_assignments(
+            plant_ids,
+            question_ids,
+            exclude_questionnaire_id=self.object.pk,
+        )
+        if dupes:
+            dup_names = list(
+                InductionQuestion.objects.filter(id__in=dupes)
+                .values_list("question_text", flat=True)
+            )
+            msg = (
+                "These question(s) are already assigned to another active "
+                f"questionnaire for the selected plant(s): {', '.join(dup_names[:5])}"
+                + (" …" if len(dup_names) > 5 else "")
+            )
+            form.add_error("questions", msg)
+            if _is_ajax(self.request):
+                return JsonResponse(
+                    {"ok": False, "errors": form.errors.get_json_data()},
+                    status=400,
+                )
+            messages.error(self.request, msg)
+            return self.form_invalid(form)
+
+        return super().form_valid(form)
 
 class AssignDetailView(InductionLoginMixin, DetailView):
     permission_code = "VIEW_ASSIGN_QUE"

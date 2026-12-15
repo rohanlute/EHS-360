@@ -906,6 +906,13 @@ def schedule_list(request):
     user = request.user
     is_admin = user.is_superuser or user.is_admin_user
 
+    # Controls whether the Plant filter dropdown and per-plant summary data are shown.
+    # The `plants=` URL param is honoured for everyone, but it is clamped to the
+    # user's own plants below, so cross-plant access is not possible.
+    can_view_plant_data = bool(
+        is_admin or user.has_permission('ACCESS_PLANT_DATA')
+    )
+
     # ============================================================
     # AUTO-UPDATE OVERDUE STATUSES BEFORE QUERYING
     # ============================================================
@@ -914,7 +921,6 @@ def schedule_list(request):
         status__in=['SCHEDULED', 'IN_PROGRESS'],
         due_date__lt=today
     ).update(status='OVERDUE')
-    # ============================================================
 
     Role = User._meta.get_field('role').related_model
     admin_role_ids = list(
@@ -930,14 +936,10 @@ def schedule_list(request):
 
     # ------------------------------------------------------------
     # ACCESS CONTROL
-    # Admin: All inspection schedules
-    # ACCESS_PLANT_DATA: All schedules within accessible plants
-    # CONDUCT_INSPECTION: Only schedules assigned to the user
     # ------------------------------------------------------------
     user_plant_ids = []
 
     if not is_admin:
-        # Get plants accessible to the logged-in user
         user_plant_ids = [p.id for p in user.get_all_plants()]
         if not user_plant_ids and getattr(user, 'plant_id', None):
             user_plant_ids = [user.plant_id]
@@ -948,11 +950,18 @@ def schedule_list(request):
             schedules = schedules.filter(plants__id__in=user_plant_ids)
 
             if user.has_permission('ACCESS_PLANT_DATA'):
-                pass
+                pass  # all schedules within accessible plants
             elif user.has_permission('CONDUCT_INSPECTION'):
-                schedules = schedules.filter(assigned_to=user)
+                # "Mine" = assigned_to OR in assigned_users (same rule as the summary page)
+                schedules = schedules.filter(
+                    Q(assigned_to=user) | Q(assigned_users=user)
+                )
             elif not user.can_access_inspection_module:
                 schedules = schedules.none()
+            else:
+                schedules = schedules.filter(
+                    Q(assigned_to=user) | Q(assigned_users=user)
+                )
 
     # ------------------------------------------------------------
     # FILTER PARAMETERS
@@ -969,7 +978,11 @@ def schedule_list(request):
     if not is_admin:
         selected_role_ids = [r for r in selected_role_ids if r not in admin_role_ids]
 
-    selected_plant_ids = get_ids('plants') if is_admin else []
+    # Plant filter: honoured for everyone (summary links send it), but a non-admin
+    # can only filter on plants they belong to.
+    selected_plant_ids = get_ids('plants')
+    if not is_admin:
+        selected_plant_ids = [p for p in selected_plant_ids if p in user_plant_ids]
 
     # ------------------------------------------------------------
     # APPLY FILTERS
@@ -1013,6 +1026,7 @@ def schedule_list(request):
 
     # ------------------------------------------------------------
     # INSPECTION SUMMARY (grouped by template)
+    # Per-plant breakdown only when the user has plant-data permission.
     # ------------------------------------------------------------
     inspection_summary_map = {}
 
@@ -1029,15 +1043,15 @@ def schedule_list(request):
 
         data = inspection_summary_map[template_name]
 
-        # Collect user names from assigned_to and assigned_users M2M
         user_names = set()
         if schedule.assigned_to_id:
-            user_names.add(schedule.assigned_to.get_full_name() or schedule.assigned_to.username)
+            user_names.add(
+                schedule.assigned_to.get_full_name() or schedule.assigned_to.username
+            )
 
         for u in schedule.assigned_users.all():
             user_names.add(u.get_full_name() or u.username)
 
-        # Track users per plant
         for plant in schedule.plants.all():
             if plant.id not in data['plants']:
                 data['plants'][plant.id] = {
@@ -1046,44 +1060,43 @@ def schedule_list(request):
                 }
             data['plants'][plant.id]['users'].update(user_names)
 
-        # Earliest scheduled date
         if schedule.scheduled_date and (
             not data['scheduled_date'] or schedule.scheduled_date < data['scheduled_date']
         ):
             data['scheduled_date'] = schedule.scheduled_date
 
-        # Latest end date
         if schedule.scheduled_end_date:
             current_end = data['end_date']
             if not current_end or schedule.scheduled_end_date > current_end:
                 data['end_date'] = schedule.scheduled_end_date
 
-    # Flatten into template-friendly shape
     inspection_summary = []
     for idx, data in enumerate(inspection_summary_map.values()):
-        # Distinct users across all plants for this template
         all_users = set()
         for p in data['plants'].values():
             all_users.update(p['users'])
 
-        # Plants sorted alphabetically with user lists
         plant_groups = []
-        for pdata in sorted(data['plants'].values(), key=lambda x: x['plant_name']):
-            users_sorted = sorted(pdata['users'])
-            count = len(users_sorted)
-            plant_groups.append({
-                'plant_name': pdata['plant_name'],
-                'users': users_sorted,
-                'user_count': count,
-                'user_rows': max(6, math.ceil(count / 3)),
-            })
+        if can_view_plant_data:
+            for pdata in sorted(data['plants'].values(), key=lambda x: x['plant_name']):
+                users_sorted = sorted(pdata['users'])
+                count = len(users_sorted)
+                plant_groups.append({
+                    'plant_name': pdata['plant_name'],
+                    'users': users_sorted,
+                    'user_count': count,
+                    'user_rows': max(6, math.ceil(count / 3)),
+                })
 
         inspection_summary.append({
             'modal_id': f'summaryModal{idx}',
             'template': data['template'],
             'user_count': len(all_users),
             'plant_groups': plant_groups,
-            'plant_names': ', '.join(pg['plant_name'] for pg in plant_groups),
+            'plant_names': (
+                ', '.join(pg['plant_name'] for pg in plant_groups)
+                if can_view_plant_data else ''
+            ),
             'scheduled_date': data['scheduled_date'],
             'end_date': data['end_date'],
         })
@@ -1097,12 +1110,11 @@ def schedule_list(request):
     schedule_paginator = Paginator(schedules, 20)
     page_obj = schedule_paginator.get_page(request.GET.get('schedule_page'))
 
+    # Preserve all filters across pagination, including `plants`
     querydict = request.GET.copy()
     querydict.pop('summary_page', None)
     querydict.pop('schedule_page', None)
-    querydict.pop('plant', None)
-    if not is_admin:
-        querydict.pop('plants', None)
+    querydict.pop('plant', None)   # drop legacy single-plant param
 
     # ------------------------------------------------------------
     # FILTER DROPDOWN OPTIONS
@@ -1116,12 +1128,13 @@ def schedule_list(request):
 
     allowed_plants_count = allowed_plants.count()
 
+    # The current user is NOT excluded: the summary's "My data" links send
+    # users=<me>, and the dropdown must be able to tick that user.
     filter_users_qs = (
         User.objects
         .filter(is_active=True, is_active_employee=True, role__isnull=False)
         .select_related('role')
         .prefetch_related('assigned_plants')
-        .exclude(pk=request.user.pk)  # Hide login user for ALL roles (admin/superadmin included)
     )
 
     if is_admin:
@@ -1139,15 +1152,18 @@ def schedule_list(request):
         )
         roles = Role.objects.exclude(id__in=admin_role_ids).order_by('name')
 
-    filter_users = [
-        {
+    filter_users = []
+    for u in filter_users_qs.order_by('first_name', 'last_name'):
+        # primary plant + every assigned plant (.all() reuses the prefetch)
+        plant_ids = {p.id for p in u.assigned_plants.all()}
+        if u.plant_id:
+            plant_ids.add(u.plant_id)
+        filter_users.append({
             'id': u.id,
             'name': u.get_full_name() or u.username,
             'role_id': u.role_id,
-            'plant_ids': list(u.assigned_plants.values_list('id', flat=True)),
-        }
-        for u in filter_users_qs.order_by('first_name', 'last_name')
-    ]
+            'plant_ids': sorted(plant_ids),
+        })
 
     templates = InspectionTemplate.objects.filter(is_active=True).order_by('template_name')
 
@@ -1156,6 +1172,7 @@ def schedule_list(request):
         'page_obj': page_obj,
         'status_choices': InspectionSchedule.STATUS_CHOICES,
         'is_admin': is_admin,
+        'can_view_plant_data': can_view_plant_data,
         'plants': allowed_plants,
         'allowed_plants_count': allowed_plants_count,
         'roles': roles,

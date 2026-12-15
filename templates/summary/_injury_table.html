@@ -1,0 +1,47 @@
+{% load summary_extras %}
+
+{% if data and data.rows %}
+{% url 'accidents:incident_list' as list_url %}
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Injury Type</th>
+        {% for s in data.statuses %}<th>{{ s.1 }}</th>{% endfor %}
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in data.rows %}
+        <tr>
+          <td class="l">{{ row.index }}) {{ row.label }}</td>
+          {% for s in data.statuses %}
+            <td>
+              {% if row.linkable %}
+                <a class="n" href="{{ list_url }}?{{ data.qs }}&incident_type={{ row.type_id }}&status={{ s.0 }}">{{ row.counts|get_item:s.0 }}</a>
+              {% else %}{{ row.counts|get_item:s.0 }}{% endif %}
+            </td>
+          {% endfor %}
+          <td>
+            {% if row.linkable %}
+              <a class="n" href="{{ list_url }}?{{ data.qs }}&incident_type={{ row.type_id }}">{{ row.total }}</a>
+            {% else %}{{ row.total }}{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+
+      <tr class="gt">
+        <td>Total (Injury)</td>
+        {% for s in data.statuses %}
+          <td>
+            <a class="n" href="{{ list_url }}?{{ data.qs }}&status={{ s.0 }}">{{ data.grand_counts|get_item:s.0 }}</a>
+          </td>
+        {% endfor %}
+        <td><a class="n" href="{{ list_url }}?{{ data.qs }}">{{ data.grand_total }}</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">No records match the selected filters.</div>
+{% endif %}
