@@ -19,6 +19,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import RedirectView
+from django.conf.urls.i18n import i18n_patterns
+from django.views.i18n import JavaScriptCatalog
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -31,6 +33,12 @@ urlpatterns = [
     # path('data_collection/', include('apps.data_collection.urls')),
     path('env-data/', include('apps.ENVdata.urls')),
     path('notifications/', include('apps.notifications.urls')),
+    path('induction/', include('apps.induction.urls')),
+    path('summary/', include('apps.summary.urls')),
+
+     # ---- i18n: language switching + JS translation catalog ----
+    path('i18n/', include('django.conf.urls.i18n')),                 # set_language view
+    path('jsi18n/', JavaScriptCatalog.as_view(), name='javascript-catalog'),
 
 
     #path('observations/', include('apps.observations.urls')),
