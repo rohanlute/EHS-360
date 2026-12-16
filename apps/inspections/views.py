@@ -974,6 +974,9 @@ def schedule_list(request):
     selected_template_ids = get_ids('templates')
     selected_role_ids = get_ids('roles')
     selected_user_ids = get_ids('users')
+    summary_dept_ids = get_ids('summary_dept')
+    summary_user_ids = get_ids('summary_user')
+    summary_roles = request.GET.getlist('summary_role')
 
     if not is_admin:
         selected_role_ids = [r for r in selected_role_ids if r not in admin_role_ids]
@@ -1006,6 +1009,24 @@ def schedule_list(request):
         schedules = schedules.filter(
             Q(assigned_to_id__in=selected_user_ids) |
             Q(assigned_users__id__in=selected_user_ids)
+        )
+
+    # Summary filters describe the assigned inspector(s), matching the summary
+    # aggregation even when the user opens a "My Data" link.
+    if summary_dept_ids:
+        schedules = schedules.filter(
+            Q(assigned_to__department_id__in=summary_dept_ids) |
+            Q(assigned_users__department_id__in=summary_dept_ids)
+        )
+    if summary_roles:
+        schedules = schedules.filter(
+            Q(assigned_to__role__name__in=summary_roles) |
+            Q(assigned_users__role__name__in=summary_roles)
+        )
+    if summary_user_ids:
+        schedules = schedules.filter(
+            Q(assigned_to_id__in=summary_user_ids) |
+            Q(assigned_users__id__in=summary_user_ids)
         )
 
     if search:

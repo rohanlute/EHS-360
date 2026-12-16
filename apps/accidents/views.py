@@ -569,6 +569,21 @@ class IncidentListView(LoginRequiredMixin, ListView):
             'plant', 'location', 'reported_by', 'incident_type'
         ).order_by('-incident_date', '-incident_time')
 
+        # Summary links carry reporter filters separately from the list page's
+        # own controls, matching the summary's count semantics exactly.
+        summary_depts = [v for v in self.request.GET.getlist('summary_dept') if v.isdigit()]
+        summary_roles = self.request.GET.getlist('summary_role')
+        summary_users = [v for v in self.request.GET.getlist('summary_user') if v.isdigit()]
+        summary_reporters = [v for v in self.request.GET.getlist('summary_reporter') if v.isdigit()]
+        if summary_depts:
+            qs = qs.filter(reported_by__department_id__in=summary_depts)
+        if summary_roles:
+            qs = qs.filter(reported_by__role__name__in=summary_roles)
+        if summary_users:
+            qs = qs.filter(reported_by_id__in=summary_users)
+        if summary_reporters:
+            qs = qs.filter(reported_by_id__in=summary_reporters)
+
         # ---- Access control ----
         if user.is_superuser or getattr(user, 'is_admin_user', False) or (
             getattr(user, 'role', None) and user.role.name == 'ADMIN'
