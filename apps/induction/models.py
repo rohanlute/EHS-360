@@ -470,3 +470,60 @@ class InductionAttemptAnswer(models.Model):
 
     def __str__(self):
         return f"{self.attempt_id} - {self.question.code} - {'correct' if self.is_correct else 'wrong'}"
+
+
+
+
+# Email sender.
+class InductionEmailConfig(models.Model):
+
+    plant = models.ForeignKey(
+        'organizations.Plant',
+        on_delete=models.CASCADE,
+        related_name='induction_email_configs'
+    )
+
+    is_enabled = models.BooleanField(default=False)
+
+    departments = models.ManyToManyField(
+        'organizations.Department',
+        blank=True,
+        related_name='induction_email_configs'
+    )
+
+    roles = models.ManyToManyField(
+        'accounts.Role',
+        blank=True,
+        related_name='induction_email_configs'
+    )
+
+    employees = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name='induction_email_configs'
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_induction_email_configs'
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['plant__name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['plant'],
+                name='uq_induction_email_plant'
+            )
+        ]
+        verbose_name = 'Induction Email Configuration'
+        verbose_name_plural = 'Induction Email Configurations'
+
+    def __str__(self):
+        return f"{self.plant} - Email Configuration"
