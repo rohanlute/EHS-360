@@ -343,28 +343,45 @@ class Hazard(models.Model):
             self.status = 'ACTION_ASSIGNED'
             self.save(update_fields=['status'])
 
+    
     def get_assigned_users(self):
         """
-        Return all users assigned through hazard action items.
-        Falls back to the legacy `assigned_to` field when no action item
-        assignees exist yet.
+        Return unique users assigned through hazard action items.
+        Includes both pending and completed users.
+        Uses consolidated user lookup to reduce database queries.
         """
+        assigned_emails = set()
         assigned_users = []
         seen_user_ids = set()
 
-        for action_item in self.action_items.all():
-            related_users = list(action_item.get_pending_users()) + list(action_item.completed_by_users.all())
+        action_items = self.action_items.all()
 
-            for user in related_users:
-                if not user or user.pk in seen_user_ids:
-                    continue
-                assigned_users.append(user)
-                seen_user_ids.add(user.pk)
+        for action_item in action_items:
+            assigned_emails.update(action_item.get_emails_list())
 
+            # Uses prefetched M2M data when available.
+            for user in action_item.completed_by_users.all():
+                if user.pk not in seen_user_ids:
+                    assigned_users.append(user)
+                    seen_user_ids.add(user.pk)
+
+        # Fetch all responsible users in one query.
+        if assigned_emails:
+            responsible_users = User.objects.filter(
+                email__in=assigned_emails
+            ).select_related('department', 'role')
+
+            for user in responsible_users:
+                if user.pk not in seen_user_ids:
+                    assigned_users.append(user)
+                    seen_user_ids.add(user.pk)
+
+        # Legacy assignment fallback.
         if not assigned_users and self.assigned_to:
             assigned_users.append(self.assigned_to)
 
         return assigned_users
+
         
     @property
     def is_action_overdue(self):
@@ -781,14 +798,16 @@ class HazardActionItem(models.Model):
 
     def get_pending_users(self):
         """
-        Returns a queryset of responsible users who have NOT yet completed the action.
+        Return responsible users who have not completed the action.
         """
         responsible_users = self.get_responsible_users()
-        completed_users = self.completed_by_users.all()
-        
-        # Exclude the users who have already completed the action
-        pending_users = responsible_users.exclude(pk__in=completed_users.values_list('pk', flat=True))
-        return pending_users
+
+        completed_ids = list(
+            self.completed_by_users.values_list('pk', flat=True)
+        )
+
+        return responsible_users.exclude(pk__in=completed_ids)
+
         
     # --- MODIFIED SAVE METHOD ---
     

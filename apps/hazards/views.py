@@ -1591,7 +1591,8 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
 
         # ---- Overdue by department ----
         overdue_department_map = {}
-        for hazard in filtered_hazards.prefetch_related('action_items'):
+        for hazard in filtered_hazards.prefetch_related('action_items',
+            'action_items__completed_by_users'):
             if hazard.effective_status != 'OVERDUE':
                 continue
             for assigned_user in hazard.get_assigned_users() or []:
