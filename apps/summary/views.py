@@ -129,6 +129,9 @@ class SummaryView(LoginRequiredMixin, TemplateView):
         else:
             pairs.append(("assigned_by", user.id))
             pairs += [("plants", i) for i in filters["plant"]]
+        pairs += [("summary_dept", i) for i in filters["dept"]]
+        pairs += [("summary_role", i) for i in filters["role"]]
+        pairs += [("summary_user", i) for i in filters["user"]]
         return urlencode(pairs)
 
     def _hazard_cells(self, qs):
@@ -197,10 +200,13 @@ class SummaryView(LoginRequiredMixin, TemplateView):
         return self._is_admin(user) or user.has_permission("ACCESS_PLANT_INJURY_DATA")
 
     @staticmethod
-    def _injury_link_qs(plant_ids, reporter_id=None):
+    def _injury_link_qs(plant_ids, filters, reporter_id=None):
         pairs = [("plants", i) for i in plant_ids]
         if reporter_id:
-            pairs.append(("reported_by", reporter_id))
+            pairs.append(("summary_reporter", reporter_id))
+        pairs += [("summary_dept", i) for i in filters["dept"]]
+        pairs += [("summary_role", i) for i in filters["role"]]
+        pairs += [("summary_user", i) for i in filters["user"]]
         return urlencode(pairs)
     def _injury_cells(self, qs):
         by_plant = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
@@ -249,10 +255,12 @@ class SummaryView(LoginRequiredMixin, TemplateView):
             for p in plants:
                 mod["plants"].append({
                     "id": p.id, "name": p.name,
-                    "data": self._injury_table(by_plant.get(p.id, {}), types, self._injury_link_qs([p.id])),
+                    "data": self._injury_table(by_plant.get(p.id, {}), types,
+                                                self._injury_link_qs([p.id], filters)),
                 })
-            mod["total"] = self._injury_table(total, types, self._injury_link_qs(pids))
-        mod["my"] = self._injury_table(mine, types, self._injury_link_qs(filters["plant"], user.id))
+            mod["total"] = self._injury_table(total, types, self._injury_link_qs(pids, filters))
+        mod["my"] = self._injury_table(
+            mine, types, self._injury_link_qs(filters["plant"], filters, user.id))
         return mod
 
     # ==============================================================
@@ -302,6 +310,9 @@ class SummaryView(LoginRequiredMixin, TemplateView):
             pairs.append(("users", user.id))
         else:
             pairs += [("users", i) for i in filters["user"]]
+        pairs += [("summary_dept", i) for i in filters["dept"]]
+        pairs += [("summary_role", i) for i in filters["role"]]
+        pairs += [("summary_user", i) for i in filters["user"]]
         return urlencode(pairs)
 
     def _insp_prepare(self, qs, filters):
@@ -410,8 +421,4 @@ class SummaryView(LoginRequiredMixin, TemplateView):
             ctx["role_options"] = opts["role"]
             ctx["user_options"] = opts["user"]
 
-        ctx["links_exact"] = (not filters["dept"] and not filters["role"]
-                              and len(filters["user"]) <= 1)
-        ctx["injury_my_links_exact"] = not self._can_plant_injury(user)
-        ctx["insp_links_exact"] = (not filters["dept"]) and self._insp_admin(user)
         return ctx

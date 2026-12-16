@@ -265,6 +265,18 @@ class HazardListView(LoginRequiredMixin, ListView):
             'plant', 'location', 'reported_by'
         ).order_by('-incident_datetime')
 
+        # Summary links preserve their reporter filters so the linked list uses
+        # the same population as the summary counts.
+        summary_depts = [v for v in self.request.GET.getlist('summary_dept') if v.isdigit()]
+        summary_roles = self.request.GET.getlist('summary_role')
+        summary_users = [v for v in self.request.GET.getlist('summary_user') if v.isdigit()]
+        if summary_depts:
+            queryset = queryset.filter(reported_by__department_id__in=summary_depts)
+        if summary_roles:
+            queryset = queryset.filter(reported_by__role__name__in=summary_roles)
+        if summary_users:
+            queryset = queryset.filter(reported_by_id__in=summary_users)
+
         # Multi-value plant filter (validated against user's accessible plants)
         selected_plant_ids = self.get_selected_plant_ids()
         if selected_plant_ids:

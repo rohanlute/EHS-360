@@ -16,7 +16,7 @@
   .sr *{box-sizing:border-box}
 
   /* ---------- Intro ---------- */
-  .sr-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sr-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-bottom:14px}
   .sr-sub{color:var(--muted);margin:0;font-size:14px}
   .sr-actions{display:flex;gap:8px}
   .sr-actions button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;
@@ -174,9 +174,6 @@
       </button>
       <div class="sr-body">
         {% include "summary/_module_body.html" with mod=modules.H table_tpl="summary/_hazard_table.html" noun="Hazards" %}
-        {% if not links_exact %}
-          <div class="note">Department, role and multi-user filters apply to this summary only. The linked hazard list may show more records.</div>
-        {% endif %}
         {% if not modules.H.can_plant %}
           <div class="note">Plant-level records are not shown because your account does not have plant hazard access.</div>
         {% endif %}
@@ -211,9 +208,6 @@
       </button>
       <div class="sr-body">
         {% include "summary/_module_body.html" with mod=modules.S table_tpl="summary/_inspection_table.html" noun="Inspections" %}
-         {% if show_filters and not insp_links_exact %}
-          <div class="note">Department filters, and plant filters for non-admin users, apply to this summary only. The linked schedule list may show more records.</div>
-        {% endif %}
         {% if not modules.S.can_plant %}
           <div class="note">Plant-level records are not shown because your account does not have plant inspection access.</div>
         {% endif %}
@@ -378,7 +372,7 @@ function renderChips() {
     try { sessionStorage.setItem('summaryOpen', JSON.stringify(s)); } catch (e) {}
   }
   accs.forEach(function (sec) {
-    setOpen(sec, hasSaved ? !!saved[sec.dataset.key] : sec.dataset.key === 'hazard');
+    setOpen(sec, hasSaved ? !!saved[sec.dataset.key] : false);
     sec.querySelector(':scope > button').addEventListener('click', function () {
       setOpen(sec, !sec.classList.contains('open')); persist();
     });
@@ -387,13 +381,6 @@ function renderChips() {
   document.getElementById('collapseAll').addEventListener('click', function () { accs.forEach(function (a) { setOpen(a, false); }); persist(); });
 
   document.querySelectorAll('a.n').forEach(function (a) { a.addEventListener('click', showLoading); });
-
-  // Injury "My Data": no links for users with plant access
-  document.querySelectorAll('.sr-acc.in.has-plant .sub-acc.mine a.n').forEach(function (a) {
-    var s = document.createElement('span');
-    s.textContent = a.textContent.trim();
-    a.replaceWith(s);
-  });
 })();
 </script>
 {% endblock %}
