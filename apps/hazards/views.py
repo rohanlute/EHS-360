@@ -105,7 +105,7 @@ HAZARD_STATUS_LABELS = dict(HAZARD_STATUS_FILTER_CHOICES)
 
 
 def filter_hazards_by_status(queryset, selected_status):
-    """Apply computed hazard status filters without changing the model schema."""
+    """Apply a single computed hazard status filter without changing the model schema."""
     if not selected_status:
         return queryset
 
@@ -133,6 +133,67 @@ def filter_hazards_by_status(queryset, selected_status):
         return queryset.filter(pk__in=matched_hazard_ids)
 
     return queryset.filter(status=selected_status)
+
+
+def filter_hazards_by_statuses(queryset, selected_statuses):
+    """Apply multiple computed hazard statuses (OR semantics)."""
+    statuses = [s for s in (selected_statuses or []) if s]
+    if not statuses:
+        return queryset
+
+    # Normalize aliases and de-duplicate
+    normalized = []
+    for s in statuses:
+        s = s.upper()
+        if s == 'IN_PROGRESS':
+            s = 'ACTION_ASSIGNED'
+        if s == 'LATE_CLOSED':
+            s = 'CLOSED_LATE'
+        if s not in normalized:
+            normalized.append(s)
+
+    # OPEN is a wildcard: everything except CLOSED
+    if 'OPEN' in normalized:
+        return queryset.exclude(status='CLOSED')
+
+    # Model-backed statuses (can be filtered at the DB level)
+    db_statuses = [
+        s for s in normalized
+        if s not in {'REPORTED', 'ACTION_ASSIGNED', 'OVERDUE', 'CLOSED_LATE'}
+    ]
+
+    # Computed statuses (need Python-side evaluation)
+    computed_statuses = [
+        s for s in normalized
+        if s in {'REPORTED', 'ACTION_ASSIGNED', 'OVERDUE', 'CLOSED_LATE'}
+    ]
+
+    hazard_pks = set()
+    if computed_statuses:
+        for hazard in queryset.prefetch_related('action_items'):
+            if hazard.effective_status in computed_statuses:
+                hazard_pks.add(hazard.pk)
+
+    if db_statuses and hazard_pks:
+        return queryset.filter(Q(status__in=db_statuses) | Q(pk__in=hazard_pks))
+    if db_statuses:
+        return queryset.filter(status__in=db_statuses)
+    if hazard_pks:
+        return queryset.filter(pk__in=hazard_pks)
+    return queryset.none()
+
+
+def _resolve_selected_statuses(params):
+    """
+    Read multi-check 'statuses' from a QueryDict and fold in any legacy
+    single 'status' parameter. Returns (list, singular_alias).
+    """
+    status_list = [s for s in params.getlist('statuses') if s]
+    legacy = params.get('status', '')
+    if legacy and legacy not in status_list:
+        status_list.append(legacy)
+    singular = status_list[0] if len(status_list) == 1 else ''
+    return status_list, singular
 
 
 # ============================================================================
@@ -221,7 +282,10 @@ class HazardListView(LoginRequiredMixin, ListView):
         if params.get('risk_level'):
             queryset = queryset.filter(severity=params['risk_level'])
 
-        queryset = filter_hazards_by_status(queryset, params.get('status', ''))
+        # Multi-status (and legacy single status)
+        status_list, _ = _resolve_selected_statuses(params)
+        if status_list:
+            queryset = filter_hazards_by_statuses(queryset, status_list)
 
         if params.get('assigned_by'):
             queryset = queryset.filter(reported_by_id=params['assigned_by'])
@@ -293,7 +357,11 @@ class HazardListView(LoginRequiredMixin, ListView):
         context['search_query'] = params.get('search', '')
         context['selected_hazard_type'] = params.get('hazard_type', '')
         context['selected_risk_level'] = params.get('risk_level', '')
-        context['selected_status'] = params.get('status', '')
+
+        status_list, status_singular = _resolve_selected_statuses(params)
+        context['selected_status_ids'] = status_list
+        context['selected_status'] = status_singular
+
         context['selected_assigned_by'] = selected_assigned_by
         context['selected_assigned_to'] = selected_assigned_to
 
@@ -1034,7 +1102,9 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
             if lv and lv not in target:
                 target.append(lv)
 
-        selected_status = self.request.GET.get('status', '')
+        # Multi-check statuses + legacy single status
+        selected_status_ids, selected_status = _resolve_selected_statuses(self.request.GET)
+
         selected_overdue = self.request.GET.get('overdue', '')
         selected_closed = self.request.GET.get('closed', '')
 
@@ -1073,13 +1143,14 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
         if month_q is not None:
             filtered_hazards = filtered_hazards.filter(month_q)
 
-        filtered_hazards = filter_hazards_by_status(filtered_hazards, selected_status)
+        # Multi-status filter
+        filtered_hazards = filter_hazards_by_statuses(filtered_hazards, selected_status_ids)
 
         if selected_overdue == 'true':
-            filtered_hazards = filter_hazards_by_status(filtered_hazards, 'OVERDUE')
+            filtered_hazards = filter_hazards_by_statuses(filtered_hazards, ['OVERDUE'])
 
         if selected_closed == 'true':
-            filtered_hazards = filter_hazards_by_status(filtered_hazards, 'CLOSED')
+            filtered_hazards = filter_hazards_by_statuses(filtered_hazards, ['CLOSED'])
 
         context['current_month_value'] = (
             selected_month_ids[0] if selected_month_ids else today.strftime('%Y-%m')
@@ -1098,12 +1169,12 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
             incident_datetime__date__lte=fy_end
         ).count()
 
-        context['closed_hazards_count'] = filter_hazards_by_status(
-            filtered_hazards, 'CLOSED'
+        context['closed_hazards_count'] = filter_hazards_by_statuses(
+            filtered_hazards, ['CLOSED']
         ).count()
 
-        context['overdue_hazards_count'] = filter_hazards_by_status(
-            filtered_hazards, 'OVERDUE'
+        context['overdue_hazards_count'] = filter_hazards_by_statuses(
+            filtered_hazards, ['OVERDUE']
         ).count()
 
         context['this_month_hazards'] = filtered_hazards.count()
@@ -1165,6 +1236,7 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
         context['selected_category_ids'] = selected_category_ids
         context['selected_type_ids'] = selected_type_ids
         context['selected_department_ids'] = selected_department_ids
+        context['selected_status_ids'] = selected_status_ids
         context['selected_status'] = selected_status
         context['selected_overdue'] = selected_overdue
         context['selected_closed'] = selected_closed
@@ -1173,7 +1245,7 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
             selected_plant_ids or selected_zone_ids or selected_location_ids
             or selected_sublocation_ids or selected_month_ids or selected_severity_ids
             or selected_category_ids or selected_type_ids or selected_department_ids
-            or selected_status or selected_overdue or selected_closed
+            or selected_status_ids or selected_overdue or selected_closed
         )
 
         # ---- Paginated list ----
@@ -1299,7 +1371,7 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
             'TOTAL', 'REPORTED', 'ACTION_ASSIGNED', 'CLOSED', 'OVERDUE', 'CLOSED_LATE'
         ]
         dashboard_status_counts = {
-            'TOTAL': 0 if selected_status else filtered_hazards.count(),
+            'TOTAL': 0 if selected_status_ids else filtered_hazards.count(),
             'REPORTED': 0, 'ACTION_ASSIGNED': 0, 'CLOSED': 0,
             'OVERDUE': 0, 'CLOSED_LATE': 0,
         }
@@ -1692,15 +1764,16 @@ class ExportHazardsView(LoginRequiredMixin, View):
         if month_q is not None:
             queryset = queryset.filter(month_q)
 
-        selected_status = request.GET.get('status')
+        # Multi-status + legacy single status
+        status_list, _ = _resolve_selected_statuses(request.GET)
         selected_overdue = request.GET.get('overdue')
         selected_closed = request.GET.get('closed')
 
-        queryset = filter_hazards_by_status(queryset, selected_status)
+        queryset = filter_hazards_by_statuses(queryset, status_list)
         if selected_overdue == 'true':
-            queryset = filter_hazards_by_status(queryset, 'OVERDUE')
+            queryset = filter_hazards_by_statuses(queryset, ['OVERDUE'])
         if selected_closed == 'true':
-            queryset = filter_hazards_by_status(queryset, 'CLOSED')
+            queryset = filter_hazards_by_statuses(queryset, ['CLOSED'])
 
         queryset = queryset.select_related(
             'plant', 'zone', 'location', 'sublocation',

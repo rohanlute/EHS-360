@@ -1343,41 +1343,53 @@ class EnvironmentalDashboardView(LoginRequiredMixin, TemplateView):
     """
     Environmental Dashboard with strict access control and dynamic filtering.
     Admins see all data, while users see only assigned plant data.
+    Supports multi-check plant and month filters.
     """
     template_name = 'data_collection/env_dashboard.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        
+
         # --- 1. USER ACCESS CONTROL (Plants logic) ---
         if user.is_superuser or user.is_staff or getattr(user, 'is_admin_user', False):
-            # Admin can see everything
             accessible_plants = Plant.objects.filter(is_active=True).order_by('name')
         else:
-            # HOD/Employee sees only assigned plants
-            # Note: Using the same logic as your PlantMonthlyEntryView
             assigned = user.assigned_plants.filter(is_active=True)
             if not assigned.exists() and getattr(user, 'plant', None):
                 accessible_plants = Plant.objects.filter(id=user.plant.id, is_active=True)
             else:
                 accessible_plants = assigned.order_by('name')
 
-        # --- 2. EXTRACT FILTERS ---
-        selected_plant_id = self.request.GET.get('plant')
-        selected_month_code = self.request.GET.get('month')
-        if selected_plant_id:
-            accessible_plants = accessible_plants.filter(id=selected_plant_id)        
+        # --- 2. EXTRACT MULTI-VALUE FILTERS ---
+        selected_plant_ids = [
+            int(x) for x in self.request.GET.getlist('plants') if str(x).isdigit()
+        ]
+        selected_month_codes = [m for m in self.request.GET.getlist('months') if m]
+
+        # Legacy single-value fallback
+        legacy_plant = self.request.GET.get('plant')
+        if legacy_plant and str(legacy_plant).isdigit():
+            lp = int(legacy_plant)
+            if lp not in selected_plant_ids:
+                selected_plant_ids.append(lp)
+
+        legacy_month = self.request.GET.get('month')
+        if legacy_month and legacy_month not in selected_month_codes:
+            selected_month_codes.append(legacy_month)
+
+        # Restrict plant filter to plants the user can access
+        allowed_plant_ids = set(accessible_plants.values_list('id', flat=True))
+        selected_plant_ids = [pid for pid in selected_plant_ids if pid in allowed_plant_ids]
+
+        # Apply plant filter
+        if selected_plant_ids:
+            accessible_plants = accessible_plants.filter(id__in=selected_plant_ids)
+
         questions = EnvironmentalQuestion.objects.filter(is_active=True)
 
-        # --- 3. BASE DATA QUERYSET (Filter by accessible plants first) ---
-        # Optimization: select_related to avoid N+1 queries on SQLite
-        data_qs = []
-        current_year = datetime.now().year
-        # month_choices = MonthlyIndicatorData.MONTH_CHOICES
-
+        # --- 3. BUILD FY MONTH CHOICES ---
         today = datetime.now()
-        # FY start year
         if today.month < 4:
             fy_start_year = today.year - 1
         else:
@@ -1389,53 +1401,56 @@ class EnvironmentalDashboardView(LoginRequiredMixin, TemplateView):
         ]
 
         month_choices = []
-
         for m in FY_MONTH_ORDER:
             month_num = datetime.strptime(m, "%b").month
-
-            # Jan–Mar → next year
             if m in ["JAN", "FEB", "MAR"]:
                 year = fy_start_year + 1
             else:
                 year = fy_start_year
-
-            label = f"{month_name[month_num]} {year}"  
+            label = f"{month_name[month_num]} {year}"
             month_choices.append((m, label))
 
-        updated_at = None
+        # Apply month filter
+        if selected_month_codes:
+            active_month_choices = [
+                (code, label) for code, label in month_choices
+                if code in selected_month_codes
+            ]
+        else:
+            active_month_choices = month_choices
+
+        # --- 4. DATA QUERYSET ---
+        data_qs = []
+        current_year = datetime.now().year
+
         for plant in accessible_plants:
             for q in questions:
-                for month_code, month_label in month_choices:
-
-                    # Apply user-selected filters
-                    if selected_month_code and month_code != selected_month_code:
-                        continue
+                for month_code, month_label in active_month_choices:
                     value = None
+                    updated_at = None
+
                     if q.source_type == "MANUAL":
                         manual_entry = MonthlyIndicatorData.objects.filter(
                             plant=plant,
                             indicator=q,
                             month=month_code
                         ).first()
-
                         if manual_entry:
                             value = manual_entry.value
                             updated_at = manual_entry.updated_at
-                        else:
-                            updated_at = None
-
                     else:
                         month_number = datetime.strptime(month_code, "%b").month
-
                         start_date = datetime(current_year, month_number, 1)
-
                         if month_number == 12:
                             end_date = datetime(current_year + 1, 1, 1)
                         else:
                             end_date = datetime(current_year, month_number + 1, 1)
 
-                        model_map = {"INCIDENT": (Incident, "plant"),"HAZARD": (Hazard, "plant"),"INSPECTION": (InspectionSchedule, "plants")}
-
+                        model_map = {
+                            "INCIDENT": (Incident, "plant"),
+                            "HAZARD": (Hazard, "plant"),
+                            "INSPECTION": (InspectionSchedule, "plants"),
+                        }
                         model_tuple = model_map.get(q.source_type)
 
                         if model_tuple:
@@ -1445,21 +1460,29 @@ class EnvironmentalDashboardView(LoginRequiredMixin, TemplateView):
                                 "created_at__gte": start_date,
                                 "created_at__lt": end_date,
                             }
-
                             queryset = model.objects.filter(**filters)
                             queryset = apply_question_filters(queryset, q)
-                            value = queryset.distinct().count() if q.source_type == "INSPECTION" else queryset.count()
+                            value = (
+                                queryset.distinct().count()
+                                if q.source_type == "INSPECTION"
+                                else queryset.count()
+                            )
 
                     if value not in [None, ""]:
-                        data_qs.append({"plant": plant,"indicator": q,"month": month_code,"value": value,"updated_at":updated_at,"category": q.unit_category.name if q.unit_category else "Other"})
+                        data_qs.append({
+                            "plant": plant,
+                            "indicator": q,
+                            "month": month_code,
+                            "value": value,
+                            "updated_at": updated_at,
+                            "category": q.unit_category.name if q.unit_category else "Other",
+                        })
 
-
-        # --- 4. CALCULATE STATISTICS (Based on Filtered Data) ---
+        # --- 5. STATISTICS ---
         context['total_indicators_count'] = questions.count()
         context['total_data_points'] = len(data_qs)
         context['plants_count'] = accessible_plants.count()
-        
-        # Sum of numeric values (Safe conversion for SQLite)
+
         total_vol = 0
         for entry in data_qs:
             try:
@@ -1468,36 +1491,67 @@ class EnvironmentalDashboardView(LoginRequiredMixin, TemplateView):
                 continue
         context['total_volume'] = total_vol
 
-        # --- 5. PREPARE CHARTS (JSON format) ---
-        # Category Chart
+        # --- 6. CHARTS ---
         cat_counter = Counter([e["category"] for e in data_qs])
         context['cat_labels_json'] = json.dumps(list(cat_counter.keys()))
         context['cat_data_json'] = json.dumps(list(cat_counter.values()))
 
-        # --- 6. DATA TABLE (Show ALL filtered data) ---
-        # context['data_entries'] = sorted(data_qs,key=lambda x: (x["plant"].name, x["indicator"].order))
-        # month_order = [m[0] for m in month_choices]
-        # trend_counter = Counter([e["month"] for e in data_qs])
-        # context['trend_labels_json'] = json.dumps([dict(month_choices).get(m) for m in month_order])
-        # context['trend_values_json'] = json.dumps([trend_counter.get(m, 0) for m in month_order])
-        context['data_entries'] = sorted(data_qs,key=lambda x: (x["plant"].name, x["indicator"].order))
-        # --- Trend Chart (FY Order) ---
-        FY_MONTH_ORDER = [
-            "APR", "MAY", "JUN", "JUL", "AUG", "SEP",
-            "OCT", "NOV", "DEC", "JAN", "FEB", "MAR"
-        ]
-        trend_counter = Counter([e["month"] for e in data_qs])
-        context['trend_labels_json'] = json.dumps([dict(month_choices).get(m) for m in FY_MONTH_ORDER])
-        context['trend_values_json'] = json.dumps([trend_counter.get(m, 0) for m in FY_MONTH_ORDER])
+        context['data_entries'] = sorted(
+            data_qs, key=lambda x: (x["plant"].name, x["indicator"].order)
+        )
 
-        # --- 7. FILTER OPTIONS ---
-        # context['plants'] = Plant.objects.filter(is_active=True)
-        context['plants'] = accessible_plants 
+        trend_counter = Counter([e["month"] for e in data_qs])
+        context['trend_labels_json'] = json.dumps(
+            [dict(month_choices).get(m) for m in FY_MONTH_ORDER]
+        )
+        context['trend_values_json'] = json.dumps(
+            [trend_counter.get(m, 0) for m in FY_MONTH_ORDER]
+        )
+
+        # --- 7. FILTER OPTIONS & SELECTED STATE ---
+        context['plants'] = accessible_plants
+        context['all_plants'] = (
+            accessible_plants if selected_plant_ids else accessible_plants
+        )  # full options list shown in the dropdown
+
+        # Full dropdown options (must not be filtered) — fetch fresh:
+        if user.is_superuser or user.is_staff or getattr(user, 'is_admin_user', False):
+            dropdown_plants = Plant.objects.filter(is_active=True).order_by('name')
+        else:
+            assigned = user.assigned_plants.filter(is_active=True)
+            if not assigned.exists() and getattr(user, 'plant', None):
+                dropdown_plants = Plant.objects.filter(id=user.plant.id, is_active=True)
+            else:
+                dropdown_plants = assigned.order_by('name')
+        context['plants'] = dropdown_plants
+
         context['month_choices'] = month_choices
-        context['selected_plant'] = selected_plant_id
-        context['selected_month'] = selected_month_code
-        context['has_active_filters'] = bool(selected_plant_id or selected_month_code)
-        print("context=========",context)
+        context['selected_plant_ids'] = selected_plant_ids
+        context['selected_month_codes'] = selected_month_codes
+
+        # Legacy aliases
+        context['selected_plant'] = (
+            str(selected_plant_ids[0]) if len(selected_plant_ids) == 1 else ''
+        )
+        context['selected_month'] = (
+            selected_month_codes[0] if len(selected_month_codes) == 1 else ''
+        )
+
+        # Active filter names for badges
+        if selected_plant_ids:
+            selected_plant_names = list(
+                dropdown_plants.filter(id__in=selected_plant_ids).values_list('name', flat=True)
+            )
+        else:
+            selected_plant_names = []
+        context['selected_plant_names'] = selected_plant_names
+
+        month_label_map = dict(month_choices)
+        context['selected_month_labels'] = [
+            month_label_map.get(m, m) for m in selected_month_codes
+        ]
+
+        context['has_active_filters'] = bool(selected_plant_ids or selected_month_codes)
         return context
         
 class ExportExcelView(LoginRequiredMixin, View):

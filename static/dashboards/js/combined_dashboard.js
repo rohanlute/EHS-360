@@ -258,7 +258,7 @@ const RED = '#dc3545', AMBER = '#f0ad4e', BLUE = '#007bff', GREEN = '#28a745', T
 
 // chart sizes live here too, so a stale CSS file can never leave the boxes 0px high
 const CHART_IDS = ':is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging)';
-document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:420px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:520px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
 
 function draw(id, option, values) {
   const el = $('#' + id);
@@ -418,35 +418,55 @@ function renderPlantLoad(d) {
 
 function renderDeptLoad(d) {
   const rows = d.dept_load || [];
-  const colors = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4'];
-  const max = Math.max(1, ...rows.map(r => r.open));
+  const colors = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#3ba2b8', '#c47fd5', '#7a8b99', '#e07b91'];
+  const totalOpen = rows.reduce((s, r) => s + r.open, 0);
+  const totalOverdue = rows.reduce((s, r) => s + r.overdue, 0);
+  const picked = state.filters.departments.map(String);
+  const deptId = name => state.options?.departments.find(o => o.name === name)?.id;
+  const center = ['50%', '46%'];
 
-  // polar bar: one ring per department, arc length = pending actions
   const c = draw('deptLoad', {
-    polar: { radius: [30, '80%'] },
-    angleAxis: { max, startAngle: 75, minInterval: 1, axisLabel: text },
-    radiusAxis: {
-      type: 'category',
-      inverse: true, // first department on the outer ring
-      data: rows.map(r => r.name),
-      axisLabel: text,
-    },
     tooltip: tip({
       trigger: 'item',
-      formatter: p => `${echarts.format.encodeHTML(p.name)}<br>Pending: ${p.value}<br>Overdue: ${rows[p.dataIndex].overdue}`,
+      formatter: p => p.seriesIndex === 1
+        ? `${echarts.format.encodeHTML(p.name)}<br>Pending: ${p.value} (${p.percent}%)<br>Overdue: ${rows[p.dataIndex].overdue}`
+        : `All departments<br>${echarts.format.encodeHTML(p.name)}: ${p.value} (${p.percent}%)`,
     }),
-    series: {
-      type: 'bar',
-      coordinateSystem: 'polar',
-      barMaxWidth: 26,
-      data: rows.map((r, i) => ({ value: r.open, itemStyle: { color: colors[i % colors.length] } })),
-      label: { show: true, position: 'middle', formatter: '{c}', color: '#fff', fontSize: FONT, fontWeight: 'bold' },
-      emphasis: { itemStyle: { shadowBlur: 12, shadowColor: 'rgba(0,0,0,.3)' } },
-    },
-    animation: false,
+    legend: { type: 'scroll', bottom: 0, data: rows.map(r => r.name), textStyle: text },
+    series: [
+      { // inner pie: pending split into overdue and on track, all departments together
+        name: 'Status', type: 'pie', radius: [0, '30%'], center,
+        label: { position: 'inner', fontSize: FONT, color: '#fff', formatter: p => p.value ? `${p.name}\n${p.value}` : '' },
+        labelLine: { show: false },
+        data: [
+          { value: totalOpen - totalOverdue, name: 'On track', itemStyle: { color: BLUE } },
+          { value: totalOverdue, name: 'Overdue', itemStyle: { color: RED } },
+        ],
+      },
+      { // outer ring: pending actions per department (click to filter)
+        name: 'Pending actions', type: 'pie', selectedMode: 'single', radius: ['45%', '60%'], center,
+        labelLine: { length: 30 },
+        label: {
+          formatter: '{a|{a}}{abg|}\n{hr|}\n  {b|{b}：}{c}  {per|{d}%}  ',
+          backgroundColor: '#F6F8FC', borderColor: '#8C8D8E', borderWidth: 1, borderRadius: 4,
+          rich: {
+            a: { color: '#6E7079', lineHeight: 22, align: 'center', fontSize: FONT },
+            hr: { borderColor: '#8C8D8E', width: '100%', borderWidth: 1, height: 0 },
+            b: { color: '#4C5058', fontSize: FONT, fontWeight: 'bold', lineHeight: 30 },
+            per: { color: '#fff', backgroundColor: '#4C5058', padding: [3, 4], borderRadius: 4, fontSize: FONT },
+          },
+        },
+        data: rows.map((r, i) => ({
+          value: r.open, name: r.name,
+          itemStyle: { color: colors[i % colors.length] },
+          selected: picked.includes(String(deptId(r.name))), // highlights the active department filter
+        })),
+      },
+    ],
   }, rows.map(r => r.open));
 
-  c?.on('click', p => { // click a department ring to filter, click again to clear
+  c?.on('click', p => { // click a department to filter, click again to clear
+    if (p.seriesIndex !== 1) return;
     const dept = state.options?.departments.find(o => o.name === p.name);
     if (!dept) return;
     state.filters.departments = String(state.filters.departments[0]) === String(dept.id) ? [] : [String(dept.id)];
