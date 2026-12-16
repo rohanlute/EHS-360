@@ -11,6 +11,8 @@ from urllib.parse import urlencode
 import qrcode
 from django.conf import settings
 from django.contrib import messages
+from django.core.mail import send_mail
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.staticfiles import finders
@@ -19,7 +21,7 @@ from django.db import transaction
 from django.db.models import Avg, Count, Max, ProtectedError, Q, Sum
 from django.db.models.functions import ExtractHour, TruncDate
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import get_template
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -41,7 +43,9 @@ from html2image import Html2Image
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
-
+from django.template.loader import render_to_string
+from django.utils.html import strip_tags
+from django.core.mail import EmailMultiAlternatives
 from apps.organizations.models import Plant
 
 from .forms import (
@@ -52,6 +56,7 @@ from .forms import (
     QuestionForm,
     QuestionFormSet,
     QuestionnaireForm,
+    InductionEmailConfigForm,
 )
 from .languages import portal_languages
 from .models import (
@@ -65,9 +70,128 @@ from .models import (
     Questionnaire,
     QuestionnaireQuestion,
     UserCategory,
+    InductionEmailConfig,
 )
 
+
+
 _log = logging.getLogger(__name__)
+
+def send_induction_pass_email(attempt_id):
+    """
+    Send an HTML email only to individually selected employees
+    when an induction attempt is successfully submitted and passed.
+    """
+
+    try:
+        attempt = (
+            InductionAttempt.objects
+            .select_related(
+                "plant",
+                "questionnaire",
+                "user_category"
+            )
+            .get(pk=attempt_id)
+        )
+
+        # Send only after successful submission and PASS
+        if attempt.status != "SUBMITTED" or attempt.result != "PASS":
+            return 0
+
+        # Get enabled email configuration for this plant
+        config = InductionEmailConfig.objects.filter(
+            plant=attempt.plant,
+            is_enabled=True
+        ).first()
+
+        if not config:
+            _log.info(
+                "Induction email disabled or not configured for plant %s",
+                attempt.plant_id
+            )
+            return 0
+
+        # Only individually selected employees receive emails
+        individual_recipients = (
+            config.employees
+            .filter(
+                is_active=True,
+                is_active_employee=True
+            )
+            .exclude(email__isnull=True)
+            .exclude(email="")
+        )
+
+        # Remove duplicate email addresses
+        recipient_emails = sorted({
+            email.strip().lower()
+            for email in individual_recipients.values_list(
+                "email", flat=True
+            )
+            if email and email.strip()
+        })
+
+        if not recipient_emails:
+            _log.warning(
+                "No individually selected email recipients found "
+                "for plant %s",
+                attempt.plant_id
+            )
+            return 0
+
+        # Prepare email subject
+        participant_name = attempt.participant_name or "Participant"
+
+        subject = (
+            f"I-Care | Induction Successfully Completed | "
+            f"{participant_name} | {attempt.plant.name}"
+        )
+
+        # Prepare email context
+        context = {
+            "subject": subject,
+            "attempt": attempt,
+        }
+
+        # Render HTML email template
+        html_message = render_to_string(
+            "induction/induction_pass_email.html",
+            context
+        )
+
+        # Plain-text fallback
+        plain_message = strip_tags(html_message)
+
+        # Create HTML email
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=recipient_emails,
+        )
+
+        email.attach_alternative(html_message, "text/html")
+
+        # Send email
+        sent_count = email.send(fail_silently=False)
+
+        _log.info(
+            "Induction PASS email sent for attempt %s. "
+            "Recipients: %s. Emails sent: %s",
+            attempt_id,
+            recipient_emails,
+            sent_count
+        )
+
+        return sent_count
+
+    except Exception:
+        _log.exception(
+            "Failed to send induction PASS email for attempt %s",
+            attempt_id
+        )
+        return 0
+
 
 
 # =====================================================================
@@ -1218,6 +1342,140 @@ class AssignDeleteView(SafeDeleteView):
             "and its plants were released.",
         )
 
+
+
+def induction_email_config(request, plant_id):
+
+    # Check login
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    # Check permission
+    if not request.user.has_permission("ADD/EDIT_ASSIGN_QUE"):
+        raise PermissionDenied(
+            "You do not have permission to manage email configuration."
+        )
+
+    # Get accessible plant
+    plant = get_object_or_404(
+        get_induction_accessible_plants(request.user),
+        pk=plant_id
+    )
+
+    # One configuration per plant
+    config, created = InductionEmailConfig.objects.get_or_create(
+        plant=plant,
+        defaults={
+            "created_by": request.user
+        }
+    )
+
+    if request.method == "POST":
+
+        form = InductionEmailConfigForm(
+            request.POST,
+            instance=config,
+            plant=plant
+        )
+
+        if form.is_valid():
+
+            saved_config = form.save(commit=False)
+
+            if created:
+                saved_config.created_by = request.user
+
+            saved_config.save()
+            form.save_m2m()
+
+            return JsonResponse({
+                "ok": True,
+                "message": "Email configuration saved successfully."
+            })
+
+        return JsonResponse({
+            "ok": False,
+            "errors": form.errors.get_json_data()
+        }, status=400)
+
+    form = InductionEmailConfigForm(
+        instance=config,
+        plant=plant
+    )
+
+    return render(
+        request,
+        "induction/email_config_form.html",
+        {
+            "form": form,
+            "plant": plant,
+            "config": config,
+        }
+    )
+
+
+
+
+@login_required
+def induction_email_config_users(request, plant_id):
+
+    if not request.user.has_permission("ADD/EDIT_ASSIGN_QUE"):
+        raise PermissionDenied(
+            "You do not have permission to view email recipients."
+        )
+
+    plant = get_object_or_404(
+        get_induction_accessible_plants(request.user),
+        pk=plant_id
+    )
+
+    department_ids = request.GET.getlist("departments")
+    role_ids = request.GET.getlist("roles")
+
+    # Both filters are required
+    if not department_ids or not role_ids:
+        return JsonResponse({"users": []})
+
+    User = get_user_model()
+
+    users = User.objects.filter(
+        is_active=True,
+        is_active_employee=True,
+    ).filter(
+        Q(plant=plant) |
+        Q(assigned_plants=plant)
+    ).filter(
+        department_id__in=department_ids,
+        role_id__in=role_ids,
+    ).distinct().order_by(
+        "first_name",
+        "last_name"
+    )
+
+    user_data = []
+
+    for user in users:
+        if not user.email or not user.email.strip():
+            continue
+
+        user_data.append({
+            "id": user.pk,
+            "name": user.get_full_name() or user.username,
+            "department": (
+                str(user.department)
+                if user.department else "N/A"
+            ),
+            "role": (
+                str(user.role)
+                if user.role else "N/A"
+            ),
+            "email": user.email,
+        })
+
+    return JsonResponse({
+        "users": user_data
+    })
+
 # =====================================================================
 # QR CODE AND POSTER
 # =====================================================================
@@ -2146,6 +2404,13 @@ class PortalSubmitView(PortalTokenMixin, View):
                 attempt.save(update_fields=["language"])
             attempt.video_completed = bool(data.get("video_completed"))
             attempt.finalize()
+
+            # Send notification only when the participant passes
+            if attempt.result == "PASS":
+                transaction.on_commit(
+                    lambda attempt_id=attempt.pk:
+                        send_induction_pass_email(attempt_id)
+                )
         return JsonResponse(
             {
                 "ok": True,

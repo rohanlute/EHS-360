@@ -1,20 +1,21 @@
 import json
 import subprocess
 from decimal import Decimal, ROUND_DOWN
-
+from django.contrib.auth import get_user_model
 from django import forms
+from django.db import models
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Q
 from django.forms import formset_factory
 from django.utils.text import slugify
-
-from apps.organizations.models import Plant
+from apps.accounts.models import Role
+from apps.organizations.models import Department, Plant
 from .languages import portal_languages          # NOT from .views (that is a circular import)
 from .models import (
     InductionQuestion, InductionQuestionOption, InductionVideo,
     Questionnaire, QuestionnairePlant, QuestionnaireQuestion,
-    UserCategory, Language,
+    UserCategory, Language, InductionEmailConfig
 )
 
 MAX_VIDEO_MB = 500
@@ -391,3 +392,148 @@ class InductionStartForm(forms.Form):
         slug = (cat.slug or slugify(cat.name)) if cat else ''
         fields = [name for name, _, _ in PARTICIPANT_FIELDS.get(slug, [])]
         return {name: self.cleaned_data.get(name, '') for name in fields}
+
+
+
+
+User = get_user_model()
+
+
+class InductionEmailConfigForm(forms.ModelForm):
+
+    class Meta:
+        model = InductionEmailConfig
+        fields = [
+            "is_enabled",
+            "departments",
+            "roles",
+            "employees",
+        ]
+
+        widgets = {
+            "is_enabled": forms.CheckboxInput(
+                attrs={"class": "form-check-input"}
+            ),
+            "departments": forms.SelectMultiple(
+                attrs={
+                    "class": "form-select",
+                    "id": "id_departments",
+                }
+            ),
+            "roles": forms.SelectMultiple(
+                attrs={
+                    "class": "form-select",
+                    "id": "id_roles",
+                }
+            ),
+            "employees": forms.SelectMultiple(
+                attrs={
+                    "class": "form-select",
+                    "id": "id_employees",
+                }
+            ),
+        }
+
+    def __init__(self, *args, plant=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.plant = plant
+
+        self.fields["departments"].queryset = (
+            Department.objects
+            .filter(is_active=True)
+            .order_by("name")
+        )
+
+        self.fields["roles"].queryset = (
+            Role.objects.order_by("name")
+        )
+
+        # Read selected filters from POST or existing configuration
+        if self.is_bound:
+            department_ids = self.data.getlist("departments")
+            role_ids = self.data.getlist("roles")
+        elif self.instance.pk:
+            department_ids = list(
+                self.instance.departments.values_list("pk", flat=True)
+            )
+            role_ids = list(
+                self.instance.roles.values_list("pk", flat=True)
+            )
+        else:
+            department_ids = []
+            role_ids = []
+
+        # Start with active employees belonging to this plant
+        employees = User.objects.filter(
+            is_active=True,
+            is_active_employee=True,
+        )
+
+        if plant:
+            employees = employees.filter(
+                models.Q(plant=plant) |
+                models.Q(assigned_plants=plant)
+            )
+        else:
+            employees = User.objects.none()
+
+        # Both Department and Role are mandatory for user filtering
+        if department_ids and role_ids:
+            employees = employees.filter(
+                department_id__in=department_ids,
+                role_id__in=role_ids,
+            ).distinct()
+        else:
+            employees = User.objects.none()
+
+        self.fields["employees"].queryset = employees.order_by(
+            "first_name", "last_name"
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        departments = cleaned_data.get("departments")
+        roles = cleaned_data.get("roles")
+        employees = cleaned_data.get("employees")
+
+        # Users cannot be selected without both filters
+        if employees and (not departments or not roles):
+            self.add_error(
+                "employees",
+                "Please select Department and Role before selecting employees."
+            )
+
+        # Validate every selected employee against the current plant
+        if employees and self.plant:
+            eligible_users = User.objects.filter(
+                pk__in=employees.values_list("pk", flat=True),
+                is_active=True,
+                is_active_employee=True,
+            ).filter(
+                models.Q(plant=self.plant) |
+                models.Q(assigned_plants=self.plant)
+            )
+
+            if departments and roles:
+                eligible_users = eligible_users.filter(
+                    department__in=departments,
+                    role__in=roles,
+                )
+
+            eligible_ids = set(
+                eligible_users.values_list("pk", flat=True)
+            )
+
+            submitted_ids = set(
+                employees.values_list("pk", flat=True)
+            )
+
+            if submitted_ids != eligible_ids:
+                self.add_error(
+                    "employees",
+                    "One or more selected employees do not match the selected Plant, Department and Role."
+                )
+
+        return cleaned_data

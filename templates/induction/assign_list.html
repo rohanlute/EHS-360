@@ -290,6 +290,15 @@
     border-color: rgba(231,74,59,.3);
 }
 
+.asg-actions .btn-email {
+    color: #1cc88a;
+}
+
+.asg-actions .btn-email:hover {
+    background: rgba(28,200,138,.1);
+    border-color: rgba(28,200,138,.3);
+}
+
 /* ===================== EMPTY STATE ===================== */
 
 .asg-empty {
@@ -622,6 +631,14 @@
                                     onclick="qrModal(this.dataset.plantId, this.dataset.plantName)">
                                 <i class="fas fa-qrcode"></i>
                             </button>
+
+                            {% for link in q.plant_links.all %}
+                                <a href="{% url 'induction:email_config' link.plant.id %}"
+                                class="btn btn-email"
+                                title="Email Configuration - {{ link.plant.name }}">
+                                    <i class="fas fa-envelope"></i>
+                                </a>
+                            {% endfor %}
 
                             <a class="btn btn-view"
                                href="{% url 'induction:assign_detail' q.pk %}"

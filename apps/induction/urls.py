@@ -29,7 +29,8 @@ urlpatterns = [
     path('assign/<int:pk>/delete/', views.AssignDeleteView.as_view(), name='assign_delete'),
     path('assign/qr/info/', views.QRInfoView.as_view(), name='qr_info'),
     path('assign/qr/<int:plant_id>/image/', views.QRImageView.as_view(), name='qr_image'),
-
+    path("email-config/<int:plant_id>/",views.induction_email_config,name="email_config"),
+    path("email-config/<int:plant_id>/users/",views.induction_email_config_users,name="email_config_users"),
     # Scorecard
     path('scorecard/', views.ScorecardListView.as_view(), name='scorecard_list'),
     path('scorecard/export/', views.ScorecardExportView.as_view(), name='scorecard_export'),
