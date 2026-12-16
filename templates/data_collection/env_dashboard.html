@@ -9,70 +9,188 @@
     /* Professional Dashboard Styling - Matches Hazard Module */
     .dashboard-card { border:none; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.1); transition:transform .3s ease; margin-bottom:20px; }
     .dashboard-card:hover { transform:translateY(-5px); box-shadow:0 5px 20px rgba(0,0,0,0.15); }
-    
+
     .stat-card { padding:20px; border-left:4px solid; position: relative; }
     .stat-card.primary { border-left-color:#007bff; background:linear-gradient(135deg,#fff 0%,#e3f2fd 100%); }
     .stat-card.success { border-left-color:#28a745; background:linear-gradient(135deg,#fff 0%,#e8f5e9 100%); }
     .stat-card.warning { border-left-color:#ffc107; background:linear-gradient(135deg,#fff 0%,#fff9e6 100%); }
     .stat-card.info { border-left-color:#17a2b8; background:linear-gradient(135deg,#fff 0%,#e6f7ff 100%); }
-    
+
     .stat-card .stat-icon { font-size:2.8rem; opacity:.2; position:absolute; right:20px; top:50%; transform:translateY(-50%); }
     .stat-card .stat-number { font-size:2.4rem; font-weight:700; margin:0; color:#333; }
     .stat-card .stat-label { font-size:.85rem; color:#6c757d; margin-top:5px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
-    
+
     .filter-section { background:#fff; border-radius:10px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,0.1); margin-bottom:20px; }
+    .filter-section .form-label { font-weight:600; color:#495057; margin-bottom:5px; font-size:.9rem; }
     .chart-container { position:relative; height:320px; padding:15px; }
     .section-header { border-bottom:3px solid #007bff; padding-bottom:10px; margin-bottom:20px; }
-    
+
     .active-filter-badge { display:inline-block; background:#007bff; color:#fff; padding:6px 15px; border-radius:20px; font-size:.8rem; margin:5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
     .active-filter-badge i { margin-left:8px; cursor:pointer; font-size: 0.7rem; }
-    
+
     .env-data-table th { background-color:#f8f9fa; font-weight:700; text-transform:uppercase; font-size:.75rem; color: #555; vertical-align: middle !important; }
     .env-data-table td { vertical-align: middle !important; }
+
+    /* ============================================
+       MULTI-CHECK FILTER DROPDOWN (shared style)
+       ============================================ */
+    .multi-filter-dropdown { width: 100%; position: relative; }
+    .multi-filter-dropdown .multi-filter-toggle {
+        width: 100%; height: calc(2.25rem + 2px);
+        padding: .375rem 2rem .375rem .75rem;
+        color: #495057; background-color: #fff;
+        border: 1px solid #ced4da; border-radius: .25rem;
+        font-size: 1rem; line-height: 1.5; box-shadow: none;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        text-align: left;
+    }
+    .multi-filter-dropdown .multi-filter-toggle:hover,
+    .multi-filter-dropdown .multi-filter-toggle:focus {
+        color: #495057; background-color: #fff;
+        border-color: #80bdff; outline: 0;
+        box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .12);
+    }
+    .multi-filter-dropdown .multi-filter-toggle::after {
+        position: absolute; right: 12px; top: 50%; transform: translateY(-25%);
+    }
+    .multi-filter-dropdown .multi-filter-menu,
+    .multi-filter-dropdown .multi-filter-menu.show {
+        position: absolute !important; top: 100% !important; bottom: auto !important;
+        left: 0 !important; right: auto !important; transform: none !important;
+        width: 100%; min-width: 240px;
+        max-height: min(350px, calc(100vh - 120px));
+        margin-top: 2px !important; padding: 8px; overflow: hidden;
+        background-color: #fff; border: 1px solid rgba(0, 0, 0, .15);
+        border-radius: .25rem; box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
+        z-index: 1050;
+    }
+    .multi-filter-options { max-height: min(275px, calc(100vh - 195px)); overflow-y: auto; }
+    .multi-filter-option {
+        display: flex; align-items: center; gap: 9px;
+        min-height: 36px; padding: 7px 9px; margin: 0;
+        color: #495057; border-radius: .25rem; cursor: pointer;
+        font-size: .95rem; font-weight: 400;
+    }
+    .multi-filter-option:hover { color: #212529; background-color: #f8f9fa; }
+    .multi-filter-option input { flex: 0 0 auto; margin: 0; accent-color: #007bff; }
+    .multi-filter-option span { line-height: 1.35; }
+    .multi-filter-all-option { font-weight: 600; }
+    .multi-filter-footer { padding: 8px 0 0; margin-top: 6px; border-top: 1px solid #dee2e6; }
 </style>
 {% endblock %}
 
 {% block content %}
 
-<!-- Dynamic Filter Section (Hazard Style) -->
+<!-- Dynamic Filter Section (multi-check) -->
 <div class="filter-section">
     <form method="GET" action="{% url 'environmental:dashboard' %}" id="filterForm">
         <div class="row align-items-end">
+
+            <!-- Plant (multi-check) -->
             <div class="col-md-5 mb-3">
-                <label class="form-label small font-weight-bold"><i class="fas fa-industry mr-1 text-primary"></i> Filter by Plant</label>
-                <select name="plant" class="form-control select2">
-                    <option value="">-- All Assigned Plants --</option>
-                    {% for p in plants %}
-                    <option value="{{ p.id }}" {% if selected_plant == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
-                    {% endfor %}
-                </select>
+                <label class="form-label small font-weight-bold">
+                    <i class="fas fa-industry mr-1 text-primary"></i> Filter by Plant
+                </label>
+                <div class="dropdown multi-filter-dropdown" data-filter="plants">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Assigned Plants</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all"
+                                       {% if not selected_plant_ids %}checked{% endif %}>
+                                <span><strong>All Plants</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for p in plants %}
+                            <label class="multi-filter-option" data-option-id="{{ p.id }}">
+                                <input type="checkbox" name="plants" value="{{ p.id }}"
+                                       class="multi-filter-checkbox"
+                                       {% if p.id in selected_plant_ids %}checked{% endif %}>
+                                <span>{{ p.name }}</span>
+                            </label>
+                            {% empty %}
+                            <div class="small text-muted px-2 py-2">No plants available.</div>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Month (multi-check) -->
             <div class="col-md-4 mb-3">
-                <label class="form-label small font-weight-bold"><i class="fas fa-calendar-alt mr-1 text-primary"></i> Filter by Month</label>
-                <select name="month" class="form-control">
-                    <option value="">-- All Months --</option>
-                    {% for val, label in month_choices %}
-                    <option value="{{ val }}" {% if selected_month == val %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
+                <label class="form-label small font-weight-bold">
+                    <i class="fas fa-calendar-alt mr-1 text-primary"></i> Filter by Month
+                </label>
+                <div class="dropdown multi-filter-dropdown" data-filter="months">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Months</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all"
+                                       {% if not selected_month_codes %}checked{% endif %}>
+                                <span><strong>All Months</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for val, label in month_choices %}
+                            <label class="multi-filter-option" data-option-id="{{ val }}">
+                                <input type="checkbox" name="months" value="{{ val }}"
+                                       class="multi-filter-checkbox"
+                                       {% if val in selected_month_codes %}checked{% endif %}>
+                                <span>{{ label }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Apply -->
             <div class="col-md-3 mb-3">
-                <button type="submit" class="btn btn-primary btn-block shadow-sm"><i class="fas fa-filter mr-1"></i> Apply Filters</button>
+                <button type="submit" class="btn btn-primary btn-block shadow-sm">
+                    <i class="fas fa-filter mr-1"></i> Apply Filters
+                </button>
             </div>
         </div>
 
-        <!-- Active Filter Logic -->
+        <!-- Active Filters -->
         {% if has_active_filters %}
         <div class="row mt-2 border-top pt-2">
             <div class="col-12">
                 <span class="small text-muted mr-2 font-weight-bold">Active Filters:</span>
-                {% if selected_plant_name %}<span class="active-filter-badge">Plant: {{ selected_plant_name }}<i class="fas fa-times" onclick="removeFilter('plant')"></i></span>{% endif %}
-                {% if selected_month_label %}<span class="active-filter-badge">Month: {{ selected_month_label }}<i class="fas fa-times" onclick="removeFilter('month')"></i></span>{% endif %}
-                <a href="{% url 'environmental:dashboard' %}" class="btn btn-sm btn-outline-danger ml-2 rounded-pill shadow-sm"><i class="fas fa-undo mr-1"></i> Reset All</a>
+                {% for plant_name in selected_plant_names %}
+                <span class="active-filter-badge">
+                    Plant: {{ plant_name }}
+                    <i class="fas fa-times" onclick="removeMultiPlantFilter('{{ plant_name|escapejs }}')"></i>
+                </span>
+                {% endfor %}
+                {% for month_label in selected_month_labels %}
+                <span class="active-filter-badge">
+                    Month: {{ month_label }}
+                    <i class="fas fa-times" onclick="removeMultiFilterLabel('months', '{{ month_label|escapejs }}')"></i>
+                </span>
+                {% endfor %}
+                <a href="{% url 'environmental:dashboard' %}"
+                   class="btn btn-sm btn-outline-danger ml-2 rounded-pill shadow-sm">
+                    <i class="fas fa-undo mr-1"></i> Reset All
+                </a>
             </div>
         </div>
         {% endif %}
-    </form> 
+    </form>
 </div>
 
 <!-- Statistics Cards -->
@@ -193,16 +311,15 @@
 </div>
 
 {% endblock %}
+
 {% block extra_js %}
-<!-- ✅ STEP 1: Chart.js ke saath Datalabels Plugin Library add ki gayi hai -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    
+document.addEventListener('DOMContentLoaded', function () {
+
     // --- 1. Submission Trend (Line Chart) ---
-    // Is chart mein koi badlav nahi hai
     const trendCtx = document.getElementById('trendChart').getContext('2d');
     new Chart(trendCtx, {
         type: 'line',
@@ -230,7 +347,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // --- 2. Category Distribution (Doughnut Chart) - UPDATED ---
+    // --- 2. Category Distribution (Doughnut Chart) ---
     const catCtx = document.getElementById('categoryChart').getContext('2d');
     new Chart(catCtx, {
         type: 'doughnut',
@@ -239,7 +356,7 @@ document.addEventListener('DOMContentLoaded', function() {
             datasets: [{
                 data: {{ cat_data_json|safe }},
                 backgroundColor: ['#17a2b8', '#5e72e4', '#2dce89', '#f5365c', '#fb6340', '#007bff'],
-                borderWidth: 2, // Thoda border accha lagega
+                borderWidth: 2,
                 borderColor: '#fff'
             }]
         },
@@ -247,39 +364,27 @@ document.addEventListener('DOMContentLoaded', function() {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { 
-                    position: 'bottom', 
-                    labels: { boxWidth: 12, font: { size: 11 } } 
+                legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 12, font: { size: 11 } }
                 },
-                // ✅ STEP 3: Datalabels ko configure kiya gaya hai
                 datalabels: {
-                    color: '#fff', // Text color white hoga
-                    font: {
-                        weight: 'bold', // Text bold hoga
-                        size: 16       // Font size 16px
-                    },
-                    // Formatter function value ko display karega
-                    formatter: (value) => {
-                        // Agar value 0 hai to label nahi dikhega
-                        return value > 0 ? value : ''; 
-                    }
+                    color: '#fff',
+                    font: { weight: 'bold', size: 16 },
+                    formatter: (value) => value > 0 ? value : ''
                 }
             },
             cutout: '65%'
         },
-        // ✅ STEP 2: Plugin ko chart ke liye register kiya gaya hai
         plugins: [ChartDataLabels]
     });
 
-
-    // --- Show More Button Logic (No changes here) ---
+    // --- Show More Button Logic ---
     const btnShowMore = document.getElementById('btn-show-more');
     if (btnShowMore) {
         btnShowMore.addEventListener('click', function() {
             const hiddenRows = document.querySelectorAll('.entry-row.d-none');
-            hiddenRows.forEach(row => {
-                row.classList.remove('d-none');
-            });
+            hiddenRows.forEach(row => row.classList.remove('d-none'));
 
             const wrapper = document.getElementById('table-scroll-wrapper');
             wrapper.style.maxHeight = "500px";
@@ -289,10 +394,152 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('show-more-container').style.display = 'none';
         });
     }
+
+    // ============================================================
+    // GENERIC MULTI-FILTER SETUP
+    // ============================================================
+    function setupMultiFilter(dropdownEl, opts) {
+        if (!dropdownEl) return null;
+        opts = opts || {};
+        const filterName = dropdownEl.dataset.filter;
+        const labelEl = dropdownEl.querySelector('.multi-filter-label');
+        const allCb = dropdownEl.querySelector('.multi-filter-all');
+        const optionEls = Array.from(dropdownEl.querySelectorAll('.multi-filter-option[data-option-id]'));
+        const checkboxes = optionEls.map(el => el.querySelector('.multi-filter-checkbox')).filter(Boolean);
+        const doneBtn = dropdownEl.querySelector('.multi-filter-done');
+        const menu = dropdownEl.querySelector('.multi-filter-menu');
+
+        if (menu) menu.addEventListener('click', e => e.stopPropagation());
+
+        function updateLabel() {
+            const selected = checkboxes.filter(cb => cb.checked);
+            const allChecked = allCb && allCb.checked;
+            const every = checkboxes.length > 0 && selected.length === checkboxes.length;
+
+            if (!labelEl) return;
+            if (allChecked || selected.length === 0 || every) {
+                labelEl.textContent = opts.allLabel || 'All';
+            } else if (selected.length === 1) {
+                const span = selected[0].closest('.multi-filter-option').querySelector('span');
+                labelEl.textContent = span ? span.textContent.trim() : '1 selected';
+            } else {
+                labelEl.textContent = selected.length + ' selected';
+            }
+        }
+
+        function setAllMode() {
+            checkboxes.forEach(cb => cb.checked = false);
+            if (allCb) allCb.checked = true;
+            updateLabel();
+        }
+
+        if (allCb) {
+            allCb.addEventListener('change', function () {
+                if (allCb.checked) {
+                    setAllMode();
+                } else if (checkboxes.every(cb => !cb.checked)) {
+                    allCb.checked = true;
+                }
+                updateLabel();
+            });
+        }
+
+        checkboxes.forEach(cb => {
+            cb.addEventListener('change', function () {
+                if (cb.checked && allCb) allCb.checked = false;
+                if (checkboxes.every(c => !c.checked)) {
+                    setAllMode();
+                } else {
+                    updateLabel();
+                }
+            });
+        });
+
+        if (doneBtn) {
+            doneBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
+                    jQuery(dropdownEl.querySelector('.multi-filter-toggle')).dropdown('hide');
+                }
+            });
+        }
+
+        updateLabel();
+
+        return {
+            filterName, checkboxes, optionEls, allCb, updateLabel, setAllMode,
+            getSelectedValues: () => checkboxes.filter(cb => cb.checked).map(cb => cb.value)
+        };
+    }
+
+    // Setup plant and month dropdowns
+    setupMultiFilter(
+        document.querySelector('.multi-filter-dropdown[data-filter="plants"]'),
+        { allLabel: 'All Assigned Plants' }
+    );
+    setupMultiFilter(
+        document.querySelector('.multi-filter-dropdown[data-filter="months"]'),
+        { allLabel: 'All Months' }
+    );
 });
 
 /**
- * Utility to remove a specific filter and reload page
+ * Remove a filter value by its checkbox value and reload.
+ */
+function removeMultiFilter(filterName, value) {
+    const urlParams = new URLSearchParams(window.location.search);
+    const current = urlParams.getAll(filterName);
+    urlParams.delete(filterName);
+    current.forEach(v => {
+        if (String(v) !== String(value)) urlParams.append(filterName, v);
+    });
+    window.location.href = window.location.pathname + '?' + urlParams.toString();
+}
+
+/**
+ * Remove a filter by the human-readable label (used for Month badges where
+ * the badge text is the month label, e.g. "April 2026", not the code "APR").
+ */
+function removeMultiFilterLabel(filterName, label) {
+    const dropdown = document.querySelector(`.multi-filter-dropdown[data-filter="${filterName}"]`);
+    let valueToRemove = null;
+    if (dropdown) {
+        dropdown.querySelectorAll('.multi-filter-option').forEach(opt => {
+            const span = opt.querySelector('span');
+            if (span && span.textContent.trim() === label) {
+                const cb = opt.querySelector('.multi-filter-checkbox');
+                if (cb) valueToRemove = cb.value;
+            }
+        });
+    }
+    if (valueToRemove) {
+        removeMultiFilter(filterName, valueToRemove);
+    }
+}
+
+/**
+ * For Plant badges the label is the plant name — resolve to its id then remove.
+ */
+function removeMultiPlantFilter(plantName) {
+    const dropdown = document.querySelector('.multi-filter-dropdown[data-filter="plants"]');
+    let valueToRemove = null;
+    if (dropdown) {
+        dropdown.querySelectorAll('.multi-filter-option').forEach(opt => {
+            const span = opt.querySelector('span');
+            if (span && span.textContent.trim() === plantName) {
+                const cb = opt.querySelector('.multi-filter-checkbox');
+                if (cb) valueToRemove = cb.value;
+            }
+        });
+    }
+    if (valueToRemove) {
+        removeMultiFilter('plants', valueToRemove);
+    }
+}
+
+/**
+ * Legacy helper (kept for any other code that may call it)
  */
 function removeFilter(filterName) {
     const urlParams = new URLSearchParams(window.location.search);
@@ -300,4 +547,294 @@ function removeFilter(filterName) {
     window.location.href = window.location.pathname + '?' + urlParams.toString();
 }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+{% verbatim %}
+<script>
+/* Monthly EHS Indicators Dashboard: info, download and full screen on every card. */
+(function () {
+'use strict';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const sum = a => a.reduce((x, y) => x + (+y || 0), 0);
+const pct = (n, t) => (t ? Math.round(n * 100 / t) : 0);
+const topIdx = a => a.reduce((b, v, i) => (v > a[b] ? i : b), 0);
+const num = el => parseInt(String(el ? el.textContent : '').replace(/\D/g, ''), 10) || 0;
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+const NONE = 'No records for the selected filters.';
+const DASH_TITLE = 'Monthly EHS Indicators Dashboard';
+const TABLE_ROWS_IN_IMAGE = 20;
+
+/* ---------- live summaries, built from the charts and cards on the page ---------- */
+const chartOf = id => window.Chart && Chart.getChart(id);
+
+function series(id) {
+  const c = chartOf(id);
+  if (!c) return null;
+  return { labels: (c.data.labels || []).map(String), data: ((c.data.datasets[0] || {}).data || []).map(Number) };
+}
+
+function leader(id, noun, unit) {
+  const s = series(id);
+  if (!s || !sum(s.data)) return NONE;
+  const t = sum(s.data), i = topIdx(s.data);
+  const rest = s.labels.map((l, j) => (j !== i && s.data[j] ? `${l} ${s.data[j]}` : null)).filter(Boolean);
+  return `${s.labels[i]} is the top ${noun}: ${s.data[i]} of ${t} ${unit} (${pct(s.data[i], t)}%).` +
+    (rest.length ? ` Others: ${rest.join(', ')}.` : '');
+}
+
+const CHARTS = {
+  trendChart: ['Number of monthly data entries logged in each month, for the selected filters.', () => {
+    const s = series('trendChart');
+    if (!s || !sum(s.data)) return NONE;
+    const t = sum(s.data), i = topIdx(s.data), n = s.data.length - 1;
+    return `${t} entries logged over ${s.labels.length} month(s). Busiest month: ${s.labels[i]} (${s.data[i]}). ` +
+      `Latest month, ${s.labels[n]}: ${s.data[n]}.`;
+  }],
+  categoryChart: ['Share of data entries by indicator category, for the selected filters.',
+    () => leader('categoryChart', 'category', 'entries')],
+};
+
+const kpi = cls => num($('.stat-card.' + cls + ' .stat-number'));
+const KPIS = {
+  primary: ['Number of monthly EHS indicator questions counted for the selected filters.',
+    n => `${n} indicator question(s).`],
+  success: ['Number of monthly data records submitted for the selected filters.',
+    n => `${n} data record(s) across ${kpi('warning')} plant(s).`],
+  warning: ['Plants whose data is included for the selected filters.', n => {
+    const r = kpi('success');
+    return `${n} plant(s) monitored, ${r} record(s) in total${n ? `, about ${Math.round(r / n)} per plant` : ''}.`;
+  }],
+  info: ['Sum of all reported values for the selected filters. Different units are added together, so use it as a rough size only.',
+    (n, label, raw) => `Total reported volume: ${raw}.`],
+};
+
+function tableSummary(card) {
+  const rows = $$('tbody tr.entry-row', card);
+  if (!rows.length) return 'No monthly data entries found.';
+  const cells = rows.map(r => $$('td', r).map(td => clean(td.textContent)));
+  const plants = new Set(cells.map(c => c[0])), cats = new Set(cells.map(c => c[1]));
+  const f = cells[0];
+  return `${rows.length} record(s) across ${plants.size} plant(s) and ${cats.size} categor${cats.size === 1 ? 'y' : 'ies'}. ` +
+    `First entry listed: ${f[2]}, ${f[0]}, ${f[3]}: ${f[4]}.`;
+}
+
+/* ---------- styles ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.dashboard-card{position:relative}
+.section-header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.me-tools{display:inline-flex;gap:8px;flex-shrink:0;vertical-align:middle}
+.section-header .badge + .me-tools{margin-left:10px}
+.me-tools button{width:33px;height:33px;padding:0;border:1px solid #e4e6ea;border-radius:50%;background:#f0f1f3;color:#222;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px}
+.me-tools button:hover{background:#e2e5e9;color:#007bff}
+.me-tools button.on{background:#007bff;border-color:#007bff;color:#fff}
+.me-tools.kpi{position:absolute;right:10px;bottom:10px;opacity:0;transition:opacity .15s;z-index:3}
+.me-tools.kpi button{width:28px;height:28px;font-size:12px}
+.dashboard-card:hover .me-tools.kpi,.dashboard-card:focus-within .me-tools.kpi,.me-full .me-tools.kpi{opacity:1}
+@media(hover:none){.me-tools.kpi{opacity:1}}
+.me-insight{margin:12px 0 0;padding:10px 12px;border-left:3px solid #007bff;background:#f4f8fc;border-radius:6px;font-size:.85rem;color:#212529;text-align:left;font-weight:500;text-transform:none;letter-spacing:0}
+.me-insight[hidden]{display:none}
+.me-insight .a{color:#6c757d;font-weight:400;margin-bottom:4px}
+.me-insight .s{font-weight:600}
+.me-back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1040}
+.dashboard-card.me-full{position:fixed!important;inset:5vh 5vw;z-index:1050;margin:0;overflow:auto;background:#fff;transform:none!important}
+.dashboard-card.me-kpi.me-full{inset:25vh 20vw}
+.me-full .chart-container{height:62vh}
+.me-full .chart-container canvas{max-height:none}
+.me-full #table-scroll-wrapper{max-height:none!important;overflow:visible!important}
+.me-full .stat-card .stat-number{font-size:5rem}
+.me-full .stat-card .stat-label{font-size:1.2rem}
+.me-dlwrap{position:fixed;left:-10000px;top:0;background:#fff}
+.me-dlhead{padding:12px 18px;background:linear-gradient(135deg,#007bff,#17a2b8);color:#fff;font-weight:700;font-size:13px;display:flex;justify-content:space-between;gap:16px}
+.me-dlfoot{padding:14px 18px 16px;background:#f8f9fa;border-top:3px solid #007bff;color:#212529}
+.me-dlfoot b{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#007bff;margin-top:8px}
+.me-dlfoot b:first-child{margin-top:0}
+.me-dlfoot p{margin:3px 0 0;font-size:14px;line-height:1.55}
+.me-dlfoot small{display:block;margin-top:10px;color:#6c757d;font-size:11.5px}
+.me-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#343a40;color:#fff;padding:10px 18px;border-radius:6px;font-size:13px;font-weight:600;z-index:2000}
+</style>`);
+
+/* ---------- helpers ---------- */
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'me-toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+
+const filtersText = () => {
+  const f = $$('.active-filter-badge').map(b => clean(b.textContent)).filter(Boolean);
+  return f.length ? f.join('; ') : 'None (all data)';
+};
+
+function toolsHTML(kpiCard) {
+  return `<span class="me-tools${kpiCard ? ' kpi' : ''}">` +
+    [['info', 'fa-info-circle', 'About this card'], ['dl', 'fa-download', 'Download image'], ['full', 'fa-expand', 'Full screen']]
+      .map(([t, i, n]) => `<button type="button" data-tool="${t}" title="${n}" aria-label="${n}"><i class="fas ${i}"></i></button>`).join('') +
+    '</span>';
+}
+
+/* ---------- attach tools to every card ---------- */
+function setup() {
+  $$('.dashboard-card').forEach(card => {
+    const stat = $('.stat-card', card);
+    const canvas = $('canvas', card);
+    const head = $('.section-header h5', card);
+    let cfg = null, host = null;
+
+    if (stat) {
+      const kind = ['primary', 'success', 'warning', 'info'].find(k => stat.classList.contains(k));
+      if (!kind) return;
+      const label = () => clean($('.stat-label', stat).textContent);
+      const raw = () => clean($('.stat-number', stat).textContent);
+      cfg = {
+        title: label(), about: KPIS[kind][0],
+        summary: () => KPIS[kind][1](num($('.stat-number', stat)), label(), raw()),
+      };
+      card.classList.add('me-kpi');
+      card.insertAdjacentHTML('beforeend', toolsHTML(true));
+      host = stat;
+    } else if (canvas && CHARTS[canvas.id] && head) {
+      cfg = { title: clean(head.textContent), about: CHARTS[canvas.id][0], summary: CHARTS[canvas.id][1] };
+    } else if (head && $('#env-entries-table', card)) {
+      cfg = {
+        title: clean(head.textContent),
+        about: 'Monthly EHS data entries for the selected plant and month filters.',
+        summary: () => tableSummary(card),
+        table: true,
+      };
+    }
+    if (!cfg) return;
+
+    if (!stat) {
+      const sh = $('.section-header', card);
+      const target = $(':scope > div', sh) || sh;
+      target.insertAdjacentHTML('beforeend', toolsHTML(false));
+      host = $('.card-body', card) || card;
+    }
+    host.insertAdjacentHTML('beforeend', '<div class="me-insight" aria-live="polite" hidden><div class="a"></div><div class="s"></div></div>');
+    card._me = cfg;
+  });
+}
+
+/* ---------- info ---------- */
+function info(card, cfg, force) {
+  const box = $('.me-insight', card), btn = $('[data-tool=info]', card);
+  const show = force != null ? force : box.hidden;
+  if (show) {
+    $('.a', box).textContent = cfg.about;
+    $('.s', box).textContent = cfg.summary();
+  }
+  box.hidden = !show;
+  btn.classList.toggle('on', show);
+}
+
+/* ---------- full screen ---------- */
+let back = null;
+function full(card, cfg, on) {
+  const box = $('.me-insight', card);
+  card.classList.toggle('me-full', on);
+  document.body.style.overflow = on ? 'hidden' : '';
+  $('[data-tool=full] i', card).className = on ? 'fas fa-compress' : 'fas fa-expand';
+  if (on) {
+    card.dataset.infoWas = box.hidden ? '0' : '1';
+    back = document.createElement('div');
+    back.className = 'me-back';
+    back.addEventListener('click', () => full(card, cfg, false));
+    document.body.appendChild(back);
+    info(card, cfg, true);
+  } else {
+    if (back) { back.remove(); back = null; }
+    info(card, cfg, card.dataset.infoWas === '1');
+  }
+  setTimeout(() => $$('canvas', card).forEach(cv => { const ch = chartOf(cv); if (ch) ch.resize(); }), 60);
+}
+
+/* ---------- download: card image + description footer ---------- */
+function download(card, cfg) {
+  if (!window.html2canvas) return toast('Image library did not load.');
+  toast('Preparing image…');
+
+  const clone = card.cloneNode(true);
+  clone.classList.remove('me-full', 'me-kpi');
+  clone.style.cssText = 'margin:0;transform:none;box-shadow:none;position:static;inset:auto;overflow:visible;border-radius:0';
+  const src = card.querySelectorAll('canvas'), dst = clone.querySelectorAll('canvas');
+  src.forEach((c, i) => {
+    const img = new Image();
+    img.src = c.toDataURL('image/png');
+    img.style.cssText = `display:block;width:${c.clientWidth}px;height:${c.clientHeight}px`;
+    dst[i].parentNode.replaceChild(img, dst[i]);
+  });
+  $$('.me-tools,.me-insight,#show-more-container', clone).forEach(e => e.remove());
+
+  let note = '';
+  if (cfg.table) {
+    const w = $('#table-scroll-wrapper', clone);
+    if (w) { w.style.maxHeight = 'none'; w.style.overflow = 'visible'; }
+    $$('.table-responsive', clone).forEach(e => { e.style.overflow = 'visible'; });
+    const rows = $$('tbody tr.entry-row', clone);
+    rows.forEach((r, i) => { if (i >= TABLE_ROWS_IN_IMAGE) r.remove(); else r.classList.remove('d-none'); });
+    if (rows.length > TABLE_ROWS_IN_IMAGE) note = `  ·  Image shows the first ${TABLE_ROWS_IN_IMAGE} of ${rows.length} records`;
+  }
+
+  const stamp = new Date().toLocaleString();
+  const wrap = document.createElement('div');
+  wrap.className = 'me-dlwrap';
+  wrap.style.width = Math.max(card.offsetWidth, 420) + 'px';
+  wrap.innerHTML = '<div class="me-dlhead"><span></span><span></span></div>';
+  wrap.firstChild.children[0].textContent = DASH_TITLE;
+  wrap.firstChild.children[1].textContent = stamp;
+  wrap.appendChild(clone);
+
+  const foot = document.createElement('div');
+  foot.className = 'me-dlfoot';
+  foot.innerHTML = '<b>About</b><p></p><b>Summary</b><p></p><small></small>';
+  const p = foot.querySelectorAll('p');
+  p[0].textContent = cfg.about;
+  p[1].textContent = cfg.summary();
+  foot.querySelector('small').textContent = 'Filters: ' + filtersText() + '  ·  Generated: ' + stamp + note;
+  wrap.appendChild(foot);
+  document.body.appendChild(wrap);
+
+  html2canvas(wrap, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
+    .then(cv => new Promise(res => cv.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = slug(cfg.title) + '-' + new Date().toISOString().slice(0, 10) + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => { URL.revokeObjectURL(a.href); res(); }, 400);
+    }, 'image/png')))
+    .catch(() => toast('Could not create the image.'))
+    .finally(() => wrap.remove());
+}
+
+/* ---------- wiring ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('.me-tools button');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const card = b.closest('.dashboard-card'), cfg = card && card._me;
+  if (!cfg) return;
+  const t = b.dataset.tool;
+  if (t === 'dl') download(card, cfg);
+  else if (t === 'full') full(card, cfg, !card.classList.contains('me-full'));
+  else info(card, cfg);
+}, true);
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const c = $('.dashboard-card.me-full');
+  if (c && c._me) full(c, c._me, false);
+});
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
+else setup();
+})();
+</script>
+{% endverbatim %}
 {% endblock %}

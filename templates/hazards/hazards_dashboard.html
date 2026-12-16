@@ -397,17 +397,36 @@
                 </div>
             </div>
 
-            <!-- Status (single-value — computed statuses, no multi) -->
+            <!-- Status (multi-check) -->
             <div class="col-md-3 mb-3">
-                <label for="status_filter" class="form-label small font-weight-bold"><i class="fas fa-tasks mr-1"></i> Status</label>
-                <select name="status" id="status_filter" class="form-control">
-                    <option value="">Reported</option>
-                    {% for status_value, status_label in status_choices %}
-                    <option value="{{ status_value }}" {% if selected_status == status_value %}selected{% endif %}>
-                        {% if status_value == 'REPORTED' %}Un-Assigned{% else %}{{ status_label }}{% endif %}
-                    </option>
-                    {% endfor %}
-                </select>
+                <label class="form-label small font-weight-bold"><i class="fas fa-tasks mr-1"></i> Status</label>
+                <div class="dropdown multi-filter-dropdown" data-filter="statuses">
+                    <button class="form-control dropdown-toggle text-left multi-filter-toggle"
+                            type="button" data-toggle="dropdown" data-display="static"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span class="multi-filter-label">All Statuses</span>
+                    </button>
+                    <div class="dropdown-menu multi-filter-menu">
+                        <div class="multi-filter-options">
+                            <label class="multi-filter-option multi-filter-all-option">
+                                <input type="checkbox" class="multi-filter-all" {% if not selected_status_ids %}checked{% endif %}>
+                                <span><strong>All Statuses</strong></span>
+                            </label>
+                            <div class="dropdown-divider my-1"></div>
+                            {% for status_value, status_label in status_choices %}
+                            <label class="multi-filter-option" data-option-id="{{ status_value }}">
+                                <input type="checkbox" name="statuses" value="{{ status_value }}"
+                                       class="multi-filter-checkbox"
+                                       {% if status_value in selected_status_ids %}checked{% endif %}>
+                                <span>{% if status_value == 'REPORTED' %}Un-Assigned{% else %}{{ status_label }}{% endif %}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div class="multi-filter-footer">
+                            <button type="button" class="btn btn-primary btn-sm btn-block multi-filter-done">Done</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Apply -->
@@ -428,8 +447,8 @@
                 {% for tv, tn in hazard_types %}{% if tv in selected_type_ids %}<span class="active-filter-badge">Type: {{ tn }}<i class="fas fa-times" onclick="removeMultiFilter('hazard_types', '{{ tv }}')"></i></span>{% endif %}{% endfor %}
                 {% for cv, cn in all_categories %}{% if cv in selected_category_ids %}<span class="active-filter-badge">Category: {{ cn }}<i class="fas fa-times" onclick="removeMultiFilter('categories', '{{ cv }}')"></i></span>{% endif %}{% endfor %}
                 {% for m in month_options %}{% if m.value in selected_month_ids %}<span class="active-filter-badge">Month: {{ m.label }}<i class="fas fa-times" onclick="removeMultiFilter('months', '{{ m.value }}')"></i></span>{% endif %}{% endfor %}
+                {% for sv, sl in status_choices %}{% if sv in selected_status_ids %}<span class="active-filter-badge">Status: {% if sv == 'REPORTED' %}Un-Assigned{% else %}{{ sl }}{% endif %}<i class="fas fa-times" onclick="removeMultiFilter('statuses', '{{ sv }}')"></i></span>{% endif %}{% endfor %}
                 {% if selected_severity_ids %}<span class="active-filter-badge">Risk: {{ selected_severity_ids|join:", "|capfirst }}<i class="fas fa-times" onclick="removeMultiFilter('severities', '')"></i></span>{% endif %}
-                {% if selected_status %}<span class="active-filter-badge">Status: {% if selected_status == 'REPORTED' %}Un-Assigned{% elif selected_status == 'ACTION_ASSIGNED' %}Action Assigned{% elif selected_status == 'CLOSED' %}Closed{% elif selected_status == 'OVERDUE' %}Overdue{% elif selected_status == 'CLOSED_LATE' %}Closed Late{% endif %}<i class="fas fa-times" onclick="removeFilter('status')"></i></span>{% endif %}
                 {% if selected_overdue == 'true' %}<span class="active-filter-badge">Overdue<i class="fas fa-times" onclick="removeFilter('overdue')"></i></span>{% endif %}
                 {% if selected_closed == 'true' %}<span class="active-filter-badge">Closed<i class="fas fa-times" onclick="removeFilter('closed')"></i></span>{% endif %}
                 <a href="{% url 'hazards:hazard_dashboard' %}" class="btn btn-sm btn-outline-danger ml-2"><i class="fas fa-times-circle"></i> Clear All</a>
@@ -848,6 +867,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="hazard_types"]'), { allLabel: 'All Types' });
     setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="categories"]'), { allLabel: 'All Categories' });
     setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="months"]'), { allLabel: 'All Time' });
+    setupMultiFilter(document.querySelector('.multi-filter-dropdown[data-filter="statuses"]'), { allLabel: 'All Statuses' });
 
     // ============================================================
     // CASCADING (client-side, no AJAX)
@@ -1004,7 +1024,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         const statusKeys = {{ status_keys|safe }};
                         const clickedStatusKey = statusKeys[elements[0].index];
                         const p = new URLSearchParams(window.location.search);
-                        p.set('status', clickedStatusKey);
+                        p.delete('statuses');
+                        p.append('statuses', clickedStatusKey);
                         window.location.href = window.location.pathname + '?' + p.toString();
                     }
                 }
@@ -1088,7 +1109,7 @@ document.addEventListener('DOMContentLoaded', function () {
             data: {
                 labels: categoryLabels,
                 datasets: [
-                {% if not selected_status %}
+                {% if not selected_status_ids %}
                 { label: 'Reported', data: {{ all_category_counts|safe }}, backgroundColor: '#007bff', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
                 {% endif %}
                 { label: 'Un-Assigned', data: categoryStatusData.REPORTED, backgroundColor: '#6c757d', borderRadius: 8, barPercentage: 0.72, categoryPercentage: 0.58 },
@@ -1143,7 +1164,7 @@ document.addEventListener('DOMContentLoaded', function () {
             data: {
                 labels: deptLabels,
                 datasets: [
-                {% if not selected_status %}
+                {% if not selected_status_ids %}
                 { label: 'Reported', data: {{ department_total_data|safe }}, backgroundColor: '#007bff', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
                 {% endif %}
                 { label: 'Un-Assigned', data: {{ department_reported_data|safe }}, backgroundColor: '#6c757d', barPercentage: 0.56, categoryPercentage: 0.72, maxBarThickness: 26 },
@@ -1220,7 +1241,7 @@ document.addEventListener('DOMContentLoaded', function () {
             data: {
                 labels: plantLabels,
                 datasets: [
-                {% if not selected_status %}
+                {% if not selected_status_ids %}
                 { label: 'Reported', data: {{ plant_total_data|safe }}, backgroundColor: chColors.total, barPercentage: 0.72, categoryPercentage: 0.58 },
                 {% endif %}
                 { label: 'Un-Assigned', data: {{ plant_reported_data|safe }}, backgroundColor: chColors.reported, barPercentage: 0.72, categoryPercentage: 0.58 },
@@ -1273,4 +1294,303 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+{% verbatim %}
+<script>
+/* Hazard Management Dashboard: info, download and full screen on every card. */
+(function () {
+'use strict';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const sum = a => a.reduce((x, y) => x + (+y || 0), 0);
+const pct = (n, t) => (t ? Math.round(n * 100 / t) : 0);
+const topIdx = a => a.reduce((b, v, i) => (v > a[b] ? i : b), 0);
+const num = el => parseInt(String(el ? el.textContent : '').replace(/\D/g, ''), 10) || 0;
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const NONE = 'No records for the selected filters.';
+const DASH_TITLE = 'Hazard Management Dashboard';
+
+/* ---------- live summaries, built from the charts on the page ---------- */
+const chartOf = id => window.Chart && Chart.getChart(id);
+
+function series(id) {
+  const c = chartOf(id);
+  if (!c) return null;
+  return { labels: (c.data.labels || []).map(String), data: ((c.data.datasets[0] || {}).data || []).map(Number) };
+}
+
+function leader(id, noun, unit) {
+  const s = series(id);
+  if (!s || !sum(s.data)) return NONE;
+  const t = sum(s.data), i = topIdx(s.data);
+  const rest = s.labels.map((l, j) => (j !== i && s.data[j] ? `${l} ${s.data[j]}` : null)).filter(Boolean);
+  return `${s.labels[i]} is the top ${noun}: ${s.data[i]} of ${t} ${unit || 'hazards'} (${pct(s.data[i], t)}%).` +
+    (rest.length ? ` Others: ${rest.join(', ')}.` : '');
+}
+
+// charts with one dataset per status: the "Reported" dataset is the total when it is present
+function multi(id, noun) {
+  const c = chartOf(id);
+  if (!c) return NONE;
+  const labels = (c.data.labels || []).map(String), sets = c.data.datasets || [];
+  const rep = sets.find(s => s.label === 'Reported'), rest = sets.filter(s => s !== rep);
+  const tot = labels.map((_, i) => (rep ? (+rep.data[i] || 0) : sum(rest.map(s => s.data[i]))));
+  const all = sum(tot);
+  if (!all) return NONE;
+  const i = topIdx(tot);
+  const split = rest.map(s => [s.label, sum(s.data)]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`);
+  return `${labels[i]} is the top ${noun} with ${tot[i]} of ${all} hazards (${pct(tot[i], all)}%).` +
+    (split.length ? ` Overall: ${split.join(', ')}.` : '');
+}
+
+const CHARTS = {
+  severityChart: ['Share of hazards by risk level for the selected filters. Click a slice to filter.',
+    () => leader('severityChart', 'risk level')],
+  statusChart: ['Hazards by current status. Click a bar to filter by that status.',
+    () => leader('statusChart', 'status')],
+  monthlyTrendChart: ['Hazards reported per month for the selected filters.', () => {
+    const s = series('monthlyTrendChart');
+    if (!s || !sum(s.data)) return NONE;
+    const t = sum(s.data), i = topIdx(s.data), n = s.data.length - 1;
+    return `${t} hazards over ${s.labels.length} month(s). Busiest month: ${s.labels[i]} (${s.data[i]}). ` +
+      `Latest month, ${s.labels[n]}: ${s.data[n]}.`;
+  }],
+  hazardTypeChart: ['Hazards grouped by hazard type. Click a bar to filter.',
+    () => leader('hazardTypeChart', 'hazard type')],
+  overdueDepartmentChart: ['Hazards past their action deadline, grouped by department.',
+    () => leader('overdueDepartmentChart', 'department', 'overdue hazards')],
+  allCategoryChart: ['Hazards in every category, split by status. Click a bar to filter by category.',
+    () => multi('allCategoryChart', 'category')],
+  departmentChart: ['Hazards by assigned department, split by status. Click a bar to filter by department.',
+    () => multi('departmentChart', 'department')],
+  plantHazardStatusChart: ['Hazards by plant, split by status. Switch between Stacked and Grouped. Click a bar to filter by plant.',
+    () => multi('plantHazardStatusChart', 'plant')],
+};
+
+const totalHazards = () => num($('.stat-card.primary .stat-number'));
+const KPIS = {
+  primary: ['All hazard reports matching the selected filters.',
+    n => `${n} hazards in total.`],
+  success: ['Hazards with status Closed.',
+    n => `${n} of ${totalHazards()} hazards are closed (${pct(n, totalHazards())}%).`],
+  warning: ['Hazards in the current month, or in the months chosen in the Month filter.',
+    (n, label) => `${n} hazards in ${label.toLowerCase()}, ${pct(n, totalHazards())}% of the total shown.`],
+  danger: ['Open hazards that have passed their action deadline.',
+    n => `${n} overdue hazard(s), ${pct(n, totalHazards())}% of all hazards shown.`],
+};
+
+/* ---------- styles ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.dashboard-card{position:relative}
+.section-header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hz-tools{display:inline-flex;gap:8px;flex-shrink:0}
+.hz-tools button{width:33px;height:33px;padding:0;border:1px solid #e4e6ea;border-radius:50%;background:#f0f1f3;color:#222;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px}
+.hz-tools button:hover{background:#e2e5e9;color:#007bff}
+.hz-tools button.on{background:#007bff;border-color:#007bff;color:#fff}
+.hz-tools.kpi{position:absolute;right:10px;bottom:10px;opacity:0;transition:opacity .15s;z-index:3}
+.hz-tools.kpi button{width:28px;height:28px;font-size:12px}
+.dashboard-card:hover .hz-tools.kpi,.dashboard-card:focus-within .hz-tools.kpi,.hz-full .hz-tools.kpi{opacity:1}
+@media(hover:none){.hz-tools.kpi{opacity:1}}
+.hz-insight{margin:12px 0 0;padding:10px 12px;border-left:3px solid #007bff;background:#f4f8fc;border-radius:6px;font-size:.85rem;color:#212529;text-align:left;font-weight:500;text-transform:none;letter-spacing:0}
+.hz-insight[hidden]{display:none}
+.hz-insight .a{color:#6c757d;font-weight:400;margin-bottom:4px}
+.hz-insight .s{font-weight:600}
+.hz-back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1040}
+.dashboard-card.hz-full{position:fixed!important;inset:5vh 5vw;z-index:1050;margin:0;overflow:auto;background:#fff;transform:none!important}
+.dashboard-card.hz-kpi.hz-full{inset:25vh 20vw}
+.hz-full .chart-container{height:62vh}
+.hz-full .chart-container canvas{max-height:none}
+.hz-full .dept-chart-stage{height:62vh}
+.hz-full .stat-card .stat-number{font-size:5rem}
+.hz-full .stat-card .stat-label{font-size:1.2rem}
+.hz-dlwrap{position:fixed;left:-10000px;top:0;background:#fff}
+.hz-dlhead{padding:12px 18px;background:linear-gradient(135deg,#007bff,#17a2b8);color:#fff;font-weight:700;font-size:13px;display:flex;justify-content:space-between;gap:16px}
+.hz-dlfoot{padding:14px 18px 16px;background:#f8f9fa;border-top:3px solid #007bff;color:#212529}
+.hz-dlfoot b{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#007bff;margin-top:8px}
+.hz-dlfoot b:first-child{margin-top:0}
+.hz-dlfoot p{margin:3px 0 0;font-size:14px;line-height:1.55}
+.hz-dlfoot small{display:block;margin-top:10px;color:#6c757d;font-size:11.5px}
+.hz-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#343a40;color:#fff;padding:10px 18px;border-radius:6px;font-size:13px;font-weight:600;z-index:2000}
+</style>`);
+
+/* ---------- helpers ---------- */
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'hz-toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+
+const filtersText = () => {
+  const f = $$('.active-filter-badge').map(b => b.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return f.length ? f.join('; ') : 'None (all data)';
+};
+
+function toolsHTML(kpi) {
+  return `<span class="hz-tools${kpi ? ' kpi' : ''}">` +
+    [['info', 'fa-info-circle', 'About this card'], ['dl', 'fa-download', 'Download image'], ['full', 'fa-expand', 'Full screen']]
+      .map(([t, i, n]) => `<button type="button" data-tool="${t}" title="${n}" aria-label="${n}"><i class="fas ${i}"></i></button>`).join('') +
+    '</span>';
+}
+
+/* ---------- attach tools to every card ---------- */
+function setup() {
+  $$('.dashboard-card').forEach(card => {
+    const stat = $('.stat-card', card);
+    const canvas = $('canvas', card);
+    const head = $('.section-header h5', card) || $('.tracker-panel-header h5', card);
+    let cfg = null, host = null;
+
+    if (stat) {
+      const kind = ['primary', 'success', 'warning', 'danger'].find(k => stat.classList.contains(k));
+      if (!kind) return;
+      const label = () => ($('.stat-label', stat).textContent || '').replace(/\s+/g, ' ').trim();
+      cfg = {
+        title: label(), about: KPIS[kind][0],
+        summary: () => KPIS[kind][1](num($('.stat-number', stat)), label()),
+      };
+      card.classList.add('hz-kpi');
+      card.insertAdjacentHTML('beforeend', toolsHTML(true));
+      host = stat;
+    } else if (canvas && CHARTS[canvas.id] && head) {
+      cfg = { title: head.textContent.replace(/\s+/g, ' ').trim(), about: CHARTS[canvas.id][0], summary: CHARTS[canvas.id][1] };
+    } else if (head && /Recent Hazards/i.test(head.textContent)) {
+      cfg = {
+        title: head.textContent.trim(),
+        about: 'The latest hazard reports for the selected filters (one page at a time).',
+        summary: () => {
+          const rows = $$('tbody tr', card).filter(r => !r.querySelector('td[colspan]'));
+          if (!rows.length) return 'No recent hazards found.';
+          const c = $$('td', rows[0]).map(td => td.textContent.replace(/\s+/g, ' ').trim());
+          return `${rows.length} hazard(s) on this page. Latest: ${c[1]}, "${c[4]}" (${c[6]} risk) on ${c[7]}, status ${c[8]}.`;
+        },
+      };
+    }
+    if (!cfg) return;
+
+    if (!stat) {
+      // the plant card has no title bar of its own, so its tools go beside the Stacked / Grouped buttons
+      const target = $('.chart-mode-toggle', card) || $('.section-header', card) || head.parentNode;
+      target.insertAdjacentHTML('beforeend', toolsHTML(false));
+      host = $('.card-body', card) || card;
+    }
+    host.insertAdjacentHTML('beforeend', '<div class="hz-insight" aria-live="polite" hidden><div class="a"></div><div class="s"></div></div>');
+    card._hz = cfg;
+  });
+}
+
+/* ---------- info ---------- */
+function info(card, cfg, force) {
+  const box = $('.hz-insight', card), btn = $('[data-tool=info]', card);
+  const show = force != null ? force : box.hidden;
+  if (show) {
+    $('.a', box).textContent = cfg.about;
+    $('.s', box).textContent = cfg.summary();
+  }
+  box.hidden = !show;
+  btn.classList.toggle('on', show);
+}
+
+/* ---------- full screen ---------- */
+let back = null;
+function full(card, cfg, on) {
+  const box = $('.hz-insight', card);
+  card.classList.toggle('hz-full', on);
+  document.body.style.overflow = on ? 'hidden' : '';
+  $('[data-tool=full] i', card).className = on ? 'fas fa-compress' : 'fas fa-expand';
+  if (on) {
+    card.dataset.infoWas = box.hidden ? '0' : '1';
+    back = document.createElement('div');
+    back.className = 'hz-back';
+    back.addEventListener('click', () => full(card, cfg, false));
+    document.body.appendChild(back);
+    info(card, cfg, true);
+  } else {
+    if (back) { back.remove(); back = null; }
+    info(card, cfg, card.dataset.infoWas === '1');
+  }
+  setTimeout(() => $$('canvas', card).forEach(cv => { const ch = chartOf(cv); if (ch) ch.resize(); }), 60);
+}
+
+/* ---------- download: card image + description footer ---------- */
+function download(card, cfg) {
+  if (!window.html2canvas) return toast('Image library did not load.');
+  toast('Preparing image…');
+
+  const clone = card.cloneNode(true);
+  clone.classList.remove('hz-full', 'hz-kpi');
+  clone.style.cssText = 'margin:0;transform:none;box-shadow:none;position:static;inset:auto;overflow:visible;border-radius:0';
+  const src = card.querySelectorAll('canvas'), dst = clone.querySelectorAll('canvas');
+  let wide = 0;
+  src.forEach((c, i) => {
+    const img = new Image();
+    img.src = c.toDataURL('image/png');
+    img.style.cssText = `display:block;width:${c.clientWidth}px;height:${c.clientHeight}px`;
+    dst[i].parentNode.replaceChild(img, dst[i]);
+    wide = Math.max(wide, c.clientWidth);
+  });
+  // wide charts scroll sideways on the page; show them whole in the image
+  $$('.tracker-scroll,.dept-tracker-scroll,.table-responsive', clone).forEach(e => { e.style.overflow = 'visible'; });
+  $$('.hz-tools,.hz-insight,.chart-mode-toggle', clone).forEach(e => e.remove());
+
+  const stamp = new Date().toLocaleString();
+  const wrap = document.createElement('div');
+  wrap.className = 'hz-dlwrap';
+  wrap.style.width = Math.max(card.offsetWidth, 420, wide + 120) + 'px';
+  wrap.innerHTML = '<div class="hz-dlhead"><span></span><span></span></div>';
+  wrap.firstChild.children[0].textContent = DASH_TITLE;
+  wrap.firstChild.children[1].textContent = stamp;
+  wrap.appendChild(clone);
+
+  const foot = document.createElement('div');
+  foot.className = 'hz-dlfoot';
+  foot.innerHTML = '<b>About</b><p></p><b>Summary</b><p></p><small></small>';
+  const p = foot.querySelectorAll('p');
+  p[0].textContent = cfg.about;
+  p[1].textContent = cfg.summary();
+  foot.querySelector('small').textContent = 'Filters: ' + filtersText() + '  ·  Generated: ' + stamp;
+  wrap.appendChild(foot);
+  document.body.appendChild(wrap);
+
+  html2canvas(wrap, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
+    .then(cv => new Promise(res => cv.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = slug(cfg.title) + '-' + new Date().toISOString().slice(0, 10) + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => { URL.revokeObjectURL(a.href); res(); }, 400);
+    }, 'image/png')))
+    .catch(() => toast('Could not create the image.'))
+    .finally(() => wrap.remove());
+}
+
+/* ---------- wiring ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('.hz-tools button');
+  if (!b) return;
+  e.preventDefault(); // KPI cards sit inside links
+  e.stopPropagation();
+  const card = b.closest('.dashboard-card'), cfg = card && card._hz;
+  if (!cfg) return;
+  const t = b.dataset.tool;
+  if (t === 'dl') download(card, cfg);
+  else if (t === 'full') full(card, cfg, !card.classList.contains('hz-full'));
+  else info(card, cfg);
+}, true);
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const c = $('.dashboard-card.hz-full');
+  if (c && c._hz) full(c, c._hz, false);
+});
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
+else setup();
+})();
+</script>
+{% endverbatim %}
 {% endblock %}

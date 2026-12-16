@@ -210,7 +210,7 @@
     <nav class="mt-2">
       <ul class="nav nav-pills nav-sidebar flex-column"
           data-widget="treeview" role="menu" data-accordion="false">
-
+        
         <!-- 1. Dashboard -->
         <li class="nav-item has-treeview {% if url in 'home IncidentAccidentDashboardView hazard_dashboard' %}menu-open{% endif %}">
           <a href="#" class="nav-link {% if url in 'home IncidentAccidentDashboardView hazard_dashboard' %}active{% endif %}">
@@ -223,6 +223,13 @@
                 <i class="nav-icon far fa-circle"></i><p>I-Care Dashboard</p>
               </a>
             </li>
+             <li class="nav-item">
+          <a href="{% url 'dashboards:combined_dashboard' %}"
+            class="nav-link {% if request.resolver_match.url_name == 'combined_dashboard' %}active{% endif %}">
+            <i class="nav-icon fas fa-th-large"></i>
+            <p>Central Dashboard</p>
+          </a>
+        </li>
             {% if request.user|has_perm:'INJURY_DASHBOARD' %}
             <li class="nav-item">
               <a href="{% url 'accidents:IncidentAccidentDashboardView' %}" class="nav-link {% if url == 'IncidentAccidentDashboardView' %}active{% endif %}">
@@ -247,13 +254,6 @@
             </li>
             {% endif %}
           </ul>
-        </li>
-       <li class="nav-item">
-          <a href="{% url 'dashboards:combined_dashboard' %}"
-            class="nav-link {% if request.resolver_match.url_name == 'combined_dashboard' %}active{% endif %}">
-            <i class="nav-icon fas fa-th-large"></i>
-            <p>Combined EHS Dashboard</p>
-          </a>
         </li>
         <!-- 2. Organization Setup - Admin only -->
         {% if request.user.can_access_organization %}
@@ -312,62 +312,6 @@
           </ul>
         </li>
         {% endif %}
-
-        <!-- 4. Injury Type Configuration - Admin only -->
-        {% if request.user.is_superuser or request.user.is_admin_user %}
-        <li class="nav-item">
-          <a href="#" class="nav-link {% if 'accounts' in request.path %}active{% endif %}">
-            <i class="nav-icon fas fa-exclamation-triangle"></i>
-            <p>Injury Type Configuration<i class="right fas fa-angle-left"></i></p>
-          </a>
-          <ul class="nav nav-treeview">
-            <li class="nav-item">
-              <a href="{% url 'accidents:incident_type_create' %}"
-                 class="nav-link {% if request.resolver_match.url_name == 'incident_type_create' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>Create New Injury</p>
-              </a>
-            </li>
-            <li class="nav-item">
-              <a href="{% url 'accidents:incident_type_list' %}"
-                 class="nav-link {% if request.resolver_match.url_name == 'incident_type_list' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>All Injuries Type</p>
-              </a>
-            </li>
-          </ul>
-        </li>
-        {% endif %}
-
-        <!-- 5. Inspection Configuration -->
-        {% if request.user.is_superuser or request.user.is_admin_user or request.user|has_perm:'MANAGE_INSPECTION_CONFIGURATION' %}
-        <li class="nav-item {% if 'inspections' in request.path and request.resolver_match.url_name in 'category_list question_list template_list' %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if 'inspections' in request.path and request.resolver_match.url_name in 'category_list question_list template_list' %}active{% endif %}">
-            <i class="nav-icon fas fa-cog"></i>
-            <p>Inspection Configuration<i class="right fas fa-angle-left"></i></p>
-          </a>
-          <ul class="nav nav-treeview">
-            <li class="nav-item">
-              <a href="{% url 'inspections:category_list' %}" class="nav-link {% if request.resolver_match.url_name == 'category_list' %}active{% endif %}">
-                <i class="nav-icon far fa-dot-circle"></i>
-                <p>Categories</p>
-              </a>
-            </li>
-            <li class="nav-item">
-              <a href="{% url 'inspections:question_list' %}" class="nav-link {% if request.resolver_match.url_name == 'question_list' %}active{% endif %}">
-                <i class="nav-icon far fa-dot-circle"></i>
-                <p>Questions</p>
-              </a>
-            </li>
-            <li class="nav-item">
-              <a href="{% url 'inspections:template_list' %}" class="nav-link {% if request.resolver_match.url_name == 'template_list' %}active{% endif %}">
-                <i class="nav-icon far fa-dot-circle"></i>
-                <p>Templates</p>
-              </a>
-            </li>
-          </ul>
-        </li>
-        {% endif %}
         <!-- 6. Notification Configuration - Admin only -->
         {% if request.user.is_superuser or request.user.is_admin_user %}
         <li class="nav-item {% if 'notifications' in request.path %}menu-open{% endif %}">
@@ -410,61 +354,99 @@
             </a>
           </li>
           {% endif %}
+      <!-- 7. INSPECTION MANAGEMENT (Configuration + Management) -->
+          {% if request.user.can_access_inspection_module %}
+          <li class="nav-item {% if 'inspections' in request.path %}menu-open{% endif %}">
+            <a href="#" class="nav-link {% if 'inspections' in request.path %}active{% endif %}">
+              <i class="nav-icon fas fa-clipboard-check"></i>
+              <p>Inspection Management <i class="right fas fa-angle-left"></i></p>
+            </a>
 
+            <ul class="nav nav-treeview">
 
-          
+              <!-- ============ 1. CONFIGURATION ============ -->
+              {% if request.user.is_superuser or request.user.is_admin_user or request.user|has_perm:'MANAGE_INSPECTION_CONFIGURATION' %}
+              <li class="nav-item">
+                <a href="#" class="nav-link {% if request.resolver_match.url_name == 'category_list' or request.resolver_match.url_name == 'question_list' or request.resolver_match.url_name == 'template_list' %}active{% endif %}">
+                  <i class="nav-icon fas fa-cog"></i>
+                  <p>Configuration <i class="right fas fa-angle-left"></i></p>
+                </a>
+                <ul class="nav nav-treeview">
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:category_list' %}" class="nav-link {% if request.resolver_match.url_name == 'category_list' %}active{% endif %}">
+                      <i class="nav-icon far fa-dot-circle"></i>
+                      <p>Categories</p>
+                    </a>
+                  </li>
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:question_list' %}" class="nav-link {% if request.resolver_match.url_name == 'question_list' %}active{% endif %}">
+                      <i class="nav-icon far fa-dot-circle"></i>
+                      <p>Questions</p>
+                    </a>
+                  </li>
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:template_list' %}" class="nav-link {% if request.resolver_match.url_name == 'template_list' %}active{% endif %}">
+                      <i class="nav-icon far fa-dot-circle"></i>
+                      <p>Templates</p>
+                    </a>
+                  </li>
+                </ul>
+              </li>
+              {% endif %}
 
-        <!-- 7. INSPECTION MANAGEMENT (without configuration inside) -->
-        {% if request.user.can_access_inspection_module %}
-        <li class="nav-item {% if 'inspections' in request.path %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if 'inspections' in request.path %}active{% endif %}">
-            <i class="nav-icon fas fa-clipboard-check"></i>
-            <p>Inspection Management <i class="right fas fa-angle-left"></i></p>
-          </a>
-          <ul class="nav nav-treeview">
-            {% if request.user|has_perm:'INSPECTION_DASHBOARD' %}
-            <li class="nav-item">
-              <a href="{% url 'inspections:inspection_dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'inspection_dashboard' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>Dashboard</p>
-              </a>
-            </li>
-            {% endif %}
-            {% if request.user|has_perm:'CONDUCT_INSPECTION' %}
-            <li class="nav-item">
-              <a href="{% url 'inspections:my_inspections' %}" class="nav-link {% if request.resolver_match.url_name == 'my_inspections' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>My Inspections</p>
-              </a>
-            </li>
-            {% endif %}
-            {% if request.user|has_perm:'CREATE_INSPECTION' %}
-            <li class="nav-item">
-              <a href="{% url 'inspections:schedule_create' %}" class="nav-link {% if request.resolver_match.url_name == 'schedule_create' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>Schedule Inspection</p>
-              </a>
-            </li>
-            {% endif %}
-            {% if request.user|has_perm:'VIEW_INSPECTION' %}
-            <li class="nav-item">
-              <a href="{% url 'inspections:schedule_list' %}" class="nav-link {% if request.resolver_match.url_name == 'schedule_list' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>All Schedules</p>
-              </a>
-            </li>
-            {% endif %}
-            {% if request.user|has_perm:'VIEW_NO_ANSWER_ITEMS' %}
-            <li class="nav-item">
-              <a href="{% url 'inspections:no_answers_list' %}" class="nav-link {% if request.resolver_match.url_name == 'no_answers_list' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>No Answer Items</p>
-              </a>
-            </li>
-            {% endif %}
-          </ul>
-        </li>
-        {% endif %}
+              <!-- ============ 2. MANAGEMENT ============ -->
+              <li class="nav-item">
+                <a href="#" class="nav-link {% if request.resolver_match.url_name == 'inspection_dashboard' or request.resolver_match.url_name == 'my_inspections' or request.resolver_match.url_name == 'schedule_create' or request.resolver_match.url_name == 'schedule_list' or request.resolver_match.url_name == 'no_answers_list' %}active{% endif %}">
+                  <i class="nav-icon fas fa-tasks"></i>
+                  <p>Management <i class="right fas fa-angle-left"></i></p>
+                </a>
+                <ul class="nav nav-treeview">
+                  {% if request.user|has_perm:'INSPECTION_DASHBOARD' %}
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:inspection_dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'inspection_dashboard' %}active{% endif %}">
+                      <i class="nav-icon far fa-circle"></i>
+                      <p>Dashboard</p>
+                    </a>
+                  </li>
+                  {% endif %}
+                  {% if request.user|has_perm:'CONDUCT_INSPECTION' %}
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:my_inspections' %}" class="nav-link {% if request.resolver_match.url_name == 'my_inspections' %}active{% endif %}">
+                      <i class="nav-icon far fa-circle"></i>
+                      <p>My Inspections</p>
+                    </a>
+                  </li>
+                  {% endif %}
+                  {% if request.user|has_perm:'CREATE_INSPECTION' %}
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:schedule_create' %}" class="nav-link {% if request.resolver_match.url_name == 'schedule_create' %}active{% endif %}">
+                      <i class="nav-icon far fa-circle"></i>
+                      <p>Schedule Inspection</p>
+                    </a>
+                  </li>
+                  {% endif %}
+                  {% if request.user|has_perm:'VIEW_INSPECTION' %}
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:schedule_list' %}" class="nav-link {% if request.resolver_match.url_name == 'schedule_list' %}active{% endif %}">
+                      <i class="nav-icon far fa-circle"></i>
+                      <p>All Schedules</p>
+                    </a>
+                  </li>
+                  {% endif %}
+                  {% if request.user|has_perm:'VIEW_NO_ANSWER_ITEMS' %}
+                  <li class="nav-item">
+                    <a href="{% url 'inspections:no_answers_list' %}" class="nav-link {% if request.resolver_match.url_name == 'no_answers_list' %}active{% endif %}">
+                      <i class="nav-icon far fa-circle"></i>
+                      <p>No Answer Items</p>
+                    </a>
+                  </li>
+                  {% endif %}
+                </ul>
+              </li>
+
+            </ul>
+          </li>
+          {% endif %}
 
         <!-- 8. Hazard Management -->
         <li class="nav-item {% if 'hazards' in request.path %}menu-open{% endif %}">
@@ -513,66 +495,104 @@
           </ul>
         </li>
 
-        <!-- 9. Injury Management -->
+        <!-- 9. Injury Management (3-section: Configuration / Management / Approval) -->
         <li class="nav-item {% if 'accidents' in request.path %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if 'incidents' in request.path %}active{% endif %}">
+          <a href="#" class="nav-link {% if 'accidents' in request.path %}active{% endif %}">
             <i class="nav-icon fas fa-exclamation-triangle"></i>
             <p>Injury Management <i class="right fas fa-angle-left"></i></p>
           </a>
+
           <ul class="nav nav-treeview">
-            {% if request.user|has_perm:'INJURY_DASHBOARD' %}
+
+            <!-- ============ 1. CONFIGURATION (Admin only) ============ -->
+            {% if request.user.is_superuser or request.user.is_admin_user %}
             <li class="nav-item">
-              <a href="{% url 'accidents:dashboard' %}"
-                 class="nav-link {% if request.resolver_match.url_name == 'dashboard' and 'accidents' in request.path %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>Dashboard</p>
+              <a href="#" class="nav-link {% if request.resolver_match.url_name == 'incident_type_create' or request.resolver_match.url_name == 'incident_type_list' %}active{% endif %}">
+                <i class="nav-icon fas fa-cogs"></i>
+                <p>Configuration <i class="right fas fa-angle-left"></i></p>
               </a>
+              <ul class="nav nav-treeview">
+                <li class="nav-item">
+                  <a href="{% url 'accidents:incident_type_create' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'incident_type_create' %}active{% endif %}">
+                    <i class="nav-icon far fa-circle"></i>
+                    <p>Create New Injury Type</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="{% url 'accidents:incident_type_list' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'incident_type_list' %}active{% endif %}">
+                    <i class="nav-icon far fa-circle"></i>
+                    <p>All Injury Types</p>
+                  </a>
+                </li>
+              </ul>
             </li>
             {% endif %}
-            {% if request.user|has_perm:'CREATE_INJURY' %}
+
+            <!-- ============ 2. MANAGEMENT (Operational) ============ -->
             <li class="nav-item">
-              <a href="{% url 'accidents:incident_create' %}"
-                 class="nav-link {% if request.resolver_match.url_name == 'incident_create' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>Report Injury</p>
-              </a>
-            </li>
-            {% endif %}
-            {% if request.user|has_perm:'VIEW_INJURY' %}
-            <li class="nav-item">
-              <a href="{% url 'accidents:incident_list' %}"
-                 class="nav-link {% if request.resolver_match.url_name == 'incident_list' %}active{% endif %}">
-                <i class="nav-icon far fa-circle"></i>
-                <p>All Injuries</p>
-              </a>
-            </li>
-            {% endif %}
-            <li class="nav-item">
-              <a href="{% url 'accidents:my_action_items' %}"
-                class="nav-link {% if request.resolver_match.url_name == 'my_action_items' %}active{% endif %}">
+              <a href="#" class="nav-link {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'incident_create' or request.resolver_match.url_name == 'incident_list' or request.resolver_match.url_name == 'my_action_items' %}active{% endif %}">
                 <i class="nav-icon fas fa-tasks"></i>
-                <p>My Action Items</p>
+                <p>Management <i class="right fas fa-angle-left"></i></p>
+              </a>
+              <ul class="nav nav-treeview">
+                {% if request.user|has_perm:'INJURY_DASHBOARD' %}
+                <li class="nav-item">
+                  <a href="{% url 'accidents:dashboard' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'dashboard' and 'accidents' in request.path %}active{% endif %}">
+                    <i class="nav-icon far fa-circle"></i>
+                    <p>Dashboard</p>
+                  </a>
+                </li>
+                {% endif %}
+                {% if request.user|has_perm:'CREATE_INJURY' %}
+                <li class="nav-item">
+                  <a href="{% url 'accidents:incident_create' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'incident_create' %}active{% endif %}">
+                    <i class="nav-icon far fa-circle"></i>
+                    <p>Report Injury</p>
+                  </a>
+                </li>
+                {% endif %}
+                {% if request.user|has_perm:'VIEW_INJURY' %}
+                <li class="nav-item">
+                  <a href="{% url 'accidents:incident_list' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'incident_list' %}active{% endif %}">
+                    <i class="nav-icon far fa-circle"></i>
+                    <p>All Injuries</p>
+                  </a>
+                </li>
+                {% endif %}
+                <li class="nav-item">
+                  <a href="{% url 'accidents:my_action_items' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'my_action_items' %}active{% endif %}">
+                    <i class="nav-icon fas fa-tasks"></i>
+                    <p>My Action Items</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+
+            <!-- ============ 3. APPROVAL (reuse existing Approvals page) ============ -->
+            {% if request.user|has_perm:'APPROVE_INJURY' %}
+            <li class="nav-item">
+              <a href="{% url 'dashboards:approvals' %}" class="nav-link {% if request.resolver_match.url_name == 'approvals' %}active{% endif %}">
+                <i class="nav-icon fas fa-clipboard-check text-warning"></i>
+                <p>
+                  Approval
+                  {% with pending_count=request.user.get_pending_approvals_count %}
+                  {% if pending_count > 0 %}
+                    <span class="badge badge-warning right">{{ pending_count }}</span>
+                  {% endif %}
+                  {% endwith %}
+                </p>
               </a>
             </li>
+            {% endif %}
+
           </ul>
         </li>
-
-        <!-- 10. Approvals -->
-        {% if request.user|has_perm:'APPROVE_PERMIT' or request.user|has_perm:'APPROVE_HAZARD' or request.user|has_perm:'APPROVE_INJURY' or request.user|has_perm:'APPROVE_INSPECTION' %}
-        <li class="nav-item">
-          <a href="{% url 'dashboards:approvals' %}" class="nav-link {% if request.resolver_match.url_name == 'approvals' %}active{% endif %}">
-            <i class="nav-icon fas fa-clipboard-check text-warning"></i>
-            <p>
-              Approvals
-              {% with pending_count=request.user.get_pending_approvals_count %}
-              {% if pending_count > 0 %}
-                <span class="badge badge-warning right">{{ pending_count }}</span>
-              {% endif %}
-              {% endwith %}
-            </p>
-          </a>
-        </li>
-        {% endif %}
        <li class="nav-item {% if 'induction' in request.path %}menu-open{% endif %}">
           <a href="#" class="nav-link {% if 'induction' in request.path %}active{% endif %}">
             <i class="nav-icon fas fa-graduation-cap"></i>
