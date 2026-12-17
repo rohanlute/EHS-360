@@ -62,7 +62,14 @@ def _month_q_from_ids(month_ids):
             continue
     return mq if has_any else None
 
-
+def _get_request_values(request, plural, singular=None):
+    """De-duplicated values from ?plural=a&plural=b (+ legacy ?singular=a)."""
+    values = [v for v in request.GET.getlist(plural) if v]
+    if singular:
+        legacy = request.GET.get(singular, '')
+        if legacy and legacy not in values:
+            values.append(legacy)
+    return list(dict.fromkeys(values))
 # ============================================================================
 # INCIDENT TYPE
 # ============================================================================
@@ -604,14 +611,17 @@ class IncidentListView(LoginRequiredMixin, ListView):
                 Q(affected_person_name__icontains=search)
             )
 
-        # ---- Single-value filters ----
-        incident_type = self.request.GET.get('incident_type')
-        if incident_type:
-            qs = qs.filter(incident_type_id=incident_type)
+        # ---- Multi-value filters (type / status) ----
+        incident_type_ids = [
+            int(v) for v in _get_request_values(self.request, 'incident_types', 'incident_type')
+            if v.isdigit()
+        ]
+        if incident_type_ids:
+            qs = qs.filter(incident_type_id__in=incident_type_ids)
 
-        status = self.request.GET.get('status')
-        if status:
-            qs = qs.filter(status=status)
+        statuses = _get_request_values(self.request, 'statuses', 'status')
+        if statuses:
+            qs = qs.filter(status__in=statuses)
 
         # ---- Multi-value filters (ONLY when the user can view plant data) ----
         if can_view_plant_data:
@@ -674,6 +684,7 @@ class IncidentListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        request = self.request
 
         can_view_plant_data = bool(
             user.is_superuser
@@ -682,6 +693,16 @@ class IncidentListView(LoginRequiredMixin, ListView):
         )
         context['can_view_plant_data'] = can_view_plant_data
 
+        def selected_ints(plural, singular):
+            return [
+                str(int(v)) for v in _get_request_values(request, plural, singular)
+                if v.isdigit()
+            ]
+
+        # Plant / Zone / Location / Sub-Location options
+        filter_plants = Plant.objects.none()
+        zone_options, location_options, sublocation_options = [], [], []
+
         if can_view_plant_data:
             is_admin = user.is_superuser or (
                 getattr(user, 'role', None) and user.role.name == 'ADMIN'
@@ -689,31 +710,47 @@ class IncidentListView(LoginRequiredMixin, ListView):
             filter_plants = Plant.objects.filter(is_active=True)
             if not is_admin:
                 user_plants = user.get_all_plants()
-                if user_plants:
-                    filter_plants = filter_plants.filter(pk__in=[p.pk for p in user_plants])
-                else:
-                    filter_plants = Plant.objects.none()
-            context['filter_plants'] = filter_plants.order_by('name')
-        else:
-            context['filter_plants'] = Plant.objects.none()
+                filter_plants = (
+                    filter_plants.filter(pk__in=[p.pk for p in user_plants])
+                    if user_plants else Plant.objects.none()
+                )
+            filter_plants = filter_plants.order_by('name')
 
-        selected_ids = [
-            int(p) for p in self.request.GET.getlist('plants') if p.isdigit()
+            zone_options = list(
+                Zone.objects.filter(is_active=True, plant__in=filter_plants)
+                .order_by('name').values_list('id', 'name'))
+            location_options = list(
+                Location.objects.filter(is_active=True, zone__plant__in=filter_plants)
+                .order_by('name').values_list('id', 'name'))
+            sublocation_options = list(
+                SubLocation.objects.filter(is_active=True, location__zone__plant__in=filter_plants)
+                .order_by('name').values_list('id', 'name'))
+
+        context['filter_plants'] = filter_plants
+        context['plant_options'] = [(p.pk, p.name) for p in filter_plants]
+        context['zone_options'] = zone_options
+        context['location_options'] = location_options
+        context['sublocation_options'] = sublocation_options
+
+        context['selected_plant_values'] = selected_ints('plants', 'plant') if can_view_plant_data else []
+        context['selected_zone_values'] = selected_ints('zones', 'zone') if can_view_plant_data else []
+        context['selected_location_values'] = selected_ints('locations', 'location') if can_view_plant_data else []
+        context['selected_sublocation_values'] = selected_ints('sublocations', 'sublocation') if can_view_plant_data else []
+
+        # Incident type / status
+        context['incident_type_options'] = [
+            (it.id, f"{it.code} - {it.name}")
+            for it in IncidentType.objects.filter(is_active=True).order_by('name')
         ]
-        legacy_plant = self.request.GET.get('plant')
-        if legacy_plant and legacy_plant.isdigit() and int(legacy_plant) not in selected_ids:
-            selected_ids.append(int(legacy_plant))
-        context['selected_plant_ids'] = selected_ids if can_view_plant_data else []
+        context['status_choices'] = Incident.STATUS_CHOICES
+        context['selected_incident_type_values'] = selected_ints('incident_types', 'incident_type')
+        context['selected_status_values'] = _get_request_values(request, 'statuses', 'status')
 
-        query_params = self.request.GET.copy()
+        context['search_query'] = request.GET.get('search', '')
+
+        query_params = request.GET.copy()
         query_params.pop('page', None)
         context['query_params'] = query_params
-
-        context['incident_types'] = IncidentType.objects.filter(is_active=True).order_by('name')
-        context['status_choices'] = Incident.STATUS_CHOICES
-        context['search_query'] = self.request.GET.get('search', '')
-        context['selected_incident_type'] = self.request.GET.get('incident_type', '')
-        context['selected_status'] = self.request.GET.get('status', '')
         return context
 
 

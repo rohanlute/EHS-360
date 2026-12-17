@@ -966,7 +966,13 @@ def schedule_list(request):
     # ------------------------------------------------------------
     # FILTER PARAMETERS
     # ------------------------------------------------------------
-    status = request.GET.get('status')
+    # Multi-value status (+ legacy single ?status=)
+    valid_statuses = {value for value, _ in InspectionSchedule.STATUS_CHOICES}
+    selected_statuses = [s for s in request.GET.getlist('statuses') if s]
+    legacy_status = request.GET.get('status', '')
+    if legacy_status and legacy_status not in selected_statuses:
+        selected_statuses.append(legacy_status)
+    selected_statuses = [s for s in selected_statuses if s in valid_statuses]
     search = request.GET.get('search')
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
@@ -990,8 +996,8 @@ def schedule_list(request):
     # ------------------------------------------------------------
     # APPLY FILTERS
     # ------------------------------------------------------------
-    if status:
-        schedules = schedules.filter(status=status)
+    if selected_statuses:
+        schedules = schedules.filter(status__in=selected_statuses)
 
     if selected_plant_ids:
         schedules = schedules.filter(plants__id__in=selected_plant_ids)
@@ -1199,7 +1205,7 @@ def schedule_list(request):
         'roles': roles,
         'filter_users': filter_users,
         'templates': templates,
-        'selected_status': status,
+        'selected_status_values': selected_statuses,
         'selected_plant_ids': selected_plant_ids,
         'selected_role_ids': selected_role_ids,
         'selected_user_ids': selected_user_ids,

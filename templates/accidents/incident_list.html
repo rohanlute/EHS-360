@@ -114,184 +114,46 @@
         <form method="get">
             <div class="row align-items-end">
 
-                <!-- Plant (only when user has ACCESS_PLANT_INJURY_DATA) -->
                 {% if can_view_plant_data %}
+                <!-- Plant -->
                 <div class="col-md-3">
                     <label class="form-label">Plant</label>
-                    <div class="dropdown ms-filter" id="plantMs"
-                         data-all-label="All Plants" data-noun="Plant">
-                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
-                                data-toggle="dropdown" data-display="static"
-                                aria-haspopup="true" aria-expanded="false">
-                            <i class="fas fa-industry mr-1 text-muted"></i>
-                            <span class="ms-label">All Plants</span>
-                        </button>
-                        <div class="dropdown-menu ms-menu">
-                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
-                                   placeholder="Search plant..." autocomplete="off">
-                            <div class="ms-options">
-                                <label class="ms-option ms-all">
-                                    <input type="checkbox" class="ms-all-cb">
-                                    <span>All Plants</span>
-                                </label>
-                                <div class="dropdown-divider my-1 ms-divider"></div>
-                                {% for plant in filter_plants %}
-                                <label class="ms-option ms-item" data-text="{{ plant.name|lower }}">
-                                    <input type="checkbox" name="plants" value="{{ plant.pk }}"
-                                           class="ms-cb"
-                                           {% if plant.pk in selected_plant_ids %}checked{% endif %}>
-                                    <span>{{ plant.name }}</span>
-                                </label>
-                                {% endfor %}
-                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No plants available.</div>
-                            </div>
-                            <div class="ms-footer">
-                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
-                            </div>
-                        </div>
-                    </div>
+                    {% include 'accidents/_ms_filter.html' with id='plantMs' name='plants' all_label='All Plants' noun='Plant' noun_plural='Plants' icon='fa-industry' placeholder='Search plant...' options=plant_options selected=selected_plant_values %}
                 </div>
 
-                <!-- Zone (only when permission) -->
+                <!-- Zone -->
                 <div class="col-md-3">
                     <label class="form-label">Zone</label>
-                    <div class="dropdown ms-filter" id="zoneMs"
-                         data-all-label="All Zones" data-noun="Zone">
-                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
-                                data-toggle="dropdown" data-display="static"
-                                aria-haspopup="true" aria-expanded="false">
-                            <i class="fas fa-map-pin mr-1 text-muted"></i>
-                            <span class="ms-label">All Zones</span>
-                        </button>
-                        <div class="dropdown-menu ms-menu">
-                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
-                                   placeholder="Search zone..." autocomplete="off">
-                            <div class="ms-options">
-                                <label class="ms-option ms-all">
-                                    <input type="checkbox" class="ms-all-cb">
-                                    <span>All Zones</span>
-                                </label>
-                                <div class="dropdown-divider my-1 ms-divider"></div>
-                                {% for zone in all_zones %}
-                                <label class="ms-option ms-item" data-text="{{ zone.name|lower }}">
-                                    <input type="checkbox" name="zones" value="{{ zone.id }}"
-                                           class="ms-cb"
-                                           {% if zone.id in selected_zone_ids %}checked{% endif %}>
-                                    <span>{{ zone.name }}</span>
-                                </label>
-                                {% endfor %}
-                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No zones available.</div>
-                            </div>
-                            <div class="ms-footer">
-                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
-                            </div>
-                        </div>
-                    </div>
+                    {% include 'accidents/_ms_filter.html' with id='zoneMs' name='zones' all_label='All Zones' noun='Zone' noun_plural='Zones' icon='fa-map-pin' placeholder='Search zone...' options=zone_options selected=selected_zone_values %}
                 </div>
 
-                <!-- Location (only when permission) -->
+                <!-- Location -->
                 <div class="col-md-3">
                     <label class="form-label">Location</label>
-                    <div class="dropdown ms-filter" id="locationMs"
-                         data-all-label="All Locations" data-noun="Location">
-                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
-                                data-toggle="dropdown" data-display="static"
-                                aria-haspopup="true" aria-expanded="false">
-                            <i class="fas fa-map-marker-alt mr-1 text-muted"></i>
-                            <span class="ms-label">All Locations</span>
-                        </button>
-                        <div class="dropdown-menu ms-menu">
-                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
-                                   placeholder="Search location..." autocomplete="off">
-                            <div class="ms-options">
-                                <label class="ms-option ms-all">
-                                    <input type="checkbox" class="ms-all-cb">
-                                    <span>All Locations</span>
-                                </label>
-                                <div class="dropdown-divider my-1 ms-divider"></div>
-                                {% for loc in all_locations %}
-                                <label class="ms-option ms-item" data-text="{{ loc.name|lower }}">
-                                    <input type="checkbox" name="locations" value="{{ loc.id }}"
-                                           class="ms-cb"
-                                           {% if loc.id in selected_location_ids %}checked{% endif %}>
-                                    <span>{{ loc.name }}</span>
-                                </label>
-                                {% endfor %}
-                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No locations available.</div>
-                            </div>
-                            <div class="ms-footer">
-                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
-                            </div>
-                        </div>
-                    </div>
+                    {% include 'accidents/_ms_filter.html' with id='locationMs' name='locations' all_label='All Locations' noun='Location' noun_plural='Locations' icon='fa-map-marker-alt' placeholder='Search location...' options=location_options selected=selected_location_values %}
                 </div>
 
-                <!-- Sub-Location (only when permission) -->
+                <!-- Sub-Location -->
                 <div class="col-md-3">
                     <label class="form-label">Sub-Location</label>
-                    <div class="dropdown ms-filter" id="sublocationMs"
-                         data-all-label="All Sub-Locations" data-noun="Sub-Location">
-                        <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
-                                data-toggle="dropdown" data-display="static"
-                                aria-haspopup="true" aria-expanded="false">
-                            <i class="fas fa-map-marker mr-1 text-muted"></i>
-                            <span class="ms-label">All Sub-Locations</span>
-                        </button>
-                        <div class="dropdown-menu ms-menu">
-                            <input type="text" class="form-control form-control-sm mb-2 ms-search"
-                                   placeholder="Search sub-location..." autocomplete="off">
-                            <div class="ms-options">
-                                <label class="ms-option ms-all">
-                                    <input type="checkbox" class="ms-all-cb">
-                                    <span>All Sub-Locations</span>
-                                </label>
-                                <div class="dropdown-divider my-1 ms-divider"></div>
-                                {% for sub in all_sublocations %}
-                                <label class="ms-option ms-item" data-text="{{ sub.name|lower }}">
-                                    <input type="checkbox" name="sublocations" value="{{ sub.id }}"
-                                           class="ms-cb"
-                                           {% if sub.id in selected_sublocation_ids %}checked{% endif %}>
-                                    <span>{{ sub.name }}</span>
-                                </label>
-                                {% endfor %}
-                                <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No sub-locations available.</div>
-                            </div>
-                            <div class="ms-footer">
-                                <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
-                            </div>
-                        </div>
-                    </div>
+                    {% include 'accidents/_ms_filter.html' with id='sublocationMs' name='sublocations' all_label='All Sub-Locations' noun='Sub-Location' noun_plural='Sub-Locations' icon='fa-map-marker' placeholder='Search sub-location...' options=sublocation_options selected=selected_sublocation_values %}
                 </div>
                 {% endif %}
 
                 <!-- Incident Type -->
-                <div class="col-md-3">
+                <div class="col-md-3 {% if can_view_plant_data %}mt-2{% endif %}">
                     <label class="form-label">Incident Type</label>
-                    <select name="incident_type" class="form-control">
-                        <option value="">All Types</option>
-                        {% for it in incident_types %}
-                        <option value="{{ it.id }}" {% if selected_incident_type == it.id|stringformat:"s" %}selected{% endif %}>
-                            {{ it.code }} - {{ it.name }}
-                        </option>
-                        {% endfor %}
-                    </select>
+                    {% include 'accidents/_ms_filter.html' with id='incidentTypeMs' name='incident_types' all_label='All Types' noun='Type' noun_plural='Types' icon='fa-tags' placeholder='Search type...' options=incident_type_options selected=selected_incident_type_values %}
                 </div>
 
                 <!-- Status -->
-                <div class="col-md-3">
+                <div class="col-md-3 {% if can_view_plant_data %}mt-2{% endif %}">
                     <label class="form-label">Status</label>
-                    <select name="status" class="form-control">
-                        <option value="">All Statuses</option>
-                        {% for value, label in status_choices %}
-                        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>
-                            {{ label }}
-                        </option>
-                        {% endfor %}
-                    </select>
+                    {% include 'accidents/_ms_filter.html' with id='statusMs' name='statuses' all_label='All Statuses' noun='Status' noun_plural='Statuses' icon='fa-tasks' placeholder='Search status...' options=status_choices selected=selected_status_values %}
                 </div>
 
                 <!-- Search -->
-                <div class="col-md-3">
+                <div class="col-md-3 {% if can_view_plant_data %}mt-2{% endif %}">
                     <label class="form-label">Search</label>
                     <input type="text" name="search" class="form-control"
                            placeholder="Report number, affected person..."
@@ -457,6 +319,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const doneBtn = root.querySelector('.ms-done');
         const allLabel = root.dataset.allLabel;
         const noun = root.dataset.noun;
+        const nounPl = root.dataset.nounPlural || (noun + 's');
 
         function items() { return Array.from(root.querySelectorAll('.ms-item')); }
         function checks() { return Array.from(root.querySelectorAll('.ms-cb')); }
@@ -465,7 +328,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const n = checks().filter(c => c.checked).length;
             allCb.checked = (n === 0);
             label.textContent = n === 0 ? allLabel
-                : `${n} ${noun}${n > 1 ? 's' : ''} Selected`;
+                : `${n} ${n > 1 ? nounPl : noun} Selected`;
         }
 
         function applySearch() {

@@ -192,6 +192,18 @@ def _resolve_selected_statuses(params):
     singular = status_list[0] if len(status_list) == 1 else ''
     return status_list, singular
 
+def _multi_values(params, plural, singular=None):
+    """Return de-duplicated non-empty values from ?plural=a&plural=b (+ legacy ?singular=a)."""
+    values = [v for v in params.getlist(plural) if v]
+    if singular:
+        legacy = params.get(singular, '')
+        if legacy and legacy not in values:
+            values.append(legacy)
+    return list(dict.fromkeys(values))
+
+
+def _multi_int_values(params, name):
+    return [int(v) for v in _multi_values(params, name) if str(v).isdigit()]
 
 # ============================================================================
 # DASHBOARD (simple)
@@ -286,24 +298,35 @@ class HazardListView(LoginRequiredMixin, ListView):
                 Q(report_number__icontains=search) |
                 Q(hazard_title__icontains=search)
             )
-        if params.get('hazard_type'):
-            queryset = queryset.filter(hazard_type=params['hazard_type'])
-        if params.get('risk_level'):
-            queryset = queryset.filter(severity=params['risk_level'])
 
-        # Multi-status (and legacy single status)
+        hazard_types = _multi_values(params, 'hazard_types', 'hazard_type')
+        if hazard_types:
+            queryset = queryset.filter(hazard_type__in=hazard_types)
+
+        risk_levels = _multi_values(params, 'risk_levels', 'risk_level')
+        if risk_levels:
+            queryset = queryset.filter(severity__in=risk_levels)
+
         status_list, _ = _resolve_selected_statuses(params)
         if status_list:
             queryset = filter_hazards_by_statuses(queryset, status_list)
 
-        if params.get('assigned_by'):
-            queryset = queryset.filter(reported_by_id=params['assigned_by'])
-        if params.get('assigned_to'):
-            selected_user = User.objects.filter(id=params['assigned_to']).first()
-            if selected_user:
-                queryset = queryset.filter(
-                    action_items__responsible_emails__icontains=selected_user.email
-                ).distinct()
+        assigned_by_ids = _multi_int_values(params, 'assigned_by')
+        if assigned_by_ids:
+            queryset = queryset.filter(reported_by_id__in=assigned_by_ids)
+
+        assigned_to_ids = _multi_int_values(params, 'assigned_to')
+        if assigned_to_ids:
+            emails = User.objects.filter(
+                id__in=assigned_to_ids
+            ).values_list('email', flat=True)
+            email_q = Q()
+            for email in emails:
+                if email:
+                    email_q |= Q(action_items__responsible_emails__icontains=email)
+            if email_q:
+                queryset = queryset.filter(email_q).distinct()
+
         if params.get('date_from'):
             queryset = queryset.filter(incident_datetime__date__gte=params['date_from'])
         if params.get('date_to'):
@@ -317,28 +340,35 @@ class HazardListView(LoginRequiredMixin, ListView):
         params = self.request.GET
         visible = visible_hazards(user)
 
-        context['can_view_plant_data'] = can_view_plant_data(user)
-        context['filter_plants'] = self.get_available_plants()
-        context['selected_plant_ids'] = self.get_selected_plant_ids(
-            context['filter_plants']
-        )
+        def user_label(u):
+            return u.get_full_name() or u.username
 
-        context['assigned_by_users'] = User.objects.filter(
+        context['can_view_plant_data'] = can_view_plant_data(user)
+
+        # Plant
+        filter_plants = self.get_available_plants()
+        selected_plant_ids = self.get_selected_plant_ids(filter_plants)
+        context['plant_options'] = [(p.pk, p.name) for p in filter_plants]
+        context['selected_plant_values'] = [str(i) for i in selected_plant_ids]
+
+        # Assigned By
+        assigned_by_users = User.objects.filter(
             hazards_reported__in=visible,
             is_active=True,
             is_superuser=False,
             is_active_employee=True
         ).distinct().order_by('first_name', 'last_name')
+        context['assigned_by_options'] = [(u.pk, user_label(u)) for u in assigned_by_users]
 
-        selected_assigned_by = params.get('assigned_by', '')
-        selected_assigned_to = params.get('assigned_to', '')
+        selected_assigned_by = _multi_int_values(params, 'assigned_by')
 
+        # Assigned To (depends on Assigned By)
         action_items = HazardActionItem.objects.filter(
             hazard__in=visible
         ).exclude(responsible_emails='')
         if selected_assigned_by:
             action_items = action_items.filter(
-                hazard__reported_by_id=selected_assigned_by
+                hazard__reported_by_id__in=selected_assigned_by
             )
 
         assigned_emails = {
@@ -353,26 +383,26 @@ class HazardListView(LoginRequiredMixin, ListView):
             is_superuser=False,
             is_active_employee=True
         ).distinct().order_by('first_name', 'last_name')
+        valid_assigned_to = set(assigned_to_users.values_list('pk', flat=True))
+        selected_assigned_to = [
+            i for i in _multi_int_values(params, 'assigned_to') if i in valid_assigned_to
+        ]
+        context['assigned_to_options'] = [(u.pk, user_label(u)) for u in assigned_to_users]
 
-        if selected_assigned_to and not assigned_to_users.filter(
-            id=selected_assigned_to
-        ).exists():
-            selected_assigned_to = ''
-
-        context['assigned_to_users'] = assigned_to_users
+        # Static choices
         context['hazard_types'] = Hazard.HAZARD_TYPE_CHOICES
         context['risk_levels'] = Hazard.SEVERITY_CHOICES
         context['status_choices'] = HAZARD_STATUS_FILTER_CHOICES
-        context['search_query'] = params.get('search', '')
-        context['selected_hazard_type'] = params.get('hazard_type', '')
-        context['selected_risk_level'] = params.get('risk_level', '')
 
-        status_list, status_singular = _resolve_selected_statuses(params)
+        # Selected values (strings, so the include can compare them)
+        context['selected_hazard_types'] = _multi_values(params, 'hazard_types', 'hazard_type')
+        context['selected_risk_levels'] = _multi_values(params, 'risk_levels', 'risk_level')
+        status_list, _ = _resolve_selected_statuses(params)
         context['selected_status_ids'] = status_list
-        context['selected_status'] = status_singular
+        context['selected_assigned_by_values'] = [str(i) for i in selected_assigned_by]
+        context['selected_assigned_to_values'] = [str(i) for i in selected_assigned_to]
 
-        context['selected_assigned_by'] = selected_assigned_by
-        context['selected_assigned_to'] = selected_assigned_to
+        context['search_query'] = params.get('search', '')
 
         query_params = params.copy()
         query_params.pop('page', None)

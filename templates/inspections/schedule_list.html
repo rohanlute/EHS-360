@@ -42,7 +42,7 @@
     margin-right: 4px;
 }
 
-/* === Reusable multi-select checkbox dropdown (Plant / Template / Role / User) === */
+/* === Reusable multi-select checkbox dropdown (Template / Plant / Role / User / Status) === */
 .ms-filter { width: 100%; position: relative; }
 
 .ms-filter .ms-toggle {
@@ -403,17 +403,41 @@
                             </div>
                         </div>
 
-                        <!-- Status -->
+                        <!-- Status (multi) -->
                         <div class="col-md-3 mt-2">
                             <label class="form-label">Status</label>
-                            <select name="status" class="form-control">
-                                <option value="">All Status</option>
-                                {% for value, label in status_choices %}
-                                <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>
-                                    {{ label }}
-                                </option>
-                                {% endfor %}
-                            </select>
+                            <div class="dropdown ms-filter" id="statusMs"
+                                 data-all-label="All Status" data-noun="Status" data-noun-plural="Statuses">
+                                <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
+                                        data-toggle="dropdown" data-display="static"
+                                        aria-haspopup="true" aria-expanded="false">
+                                    <i class="fas fa-tasks mr-1 text-muted"></i>
+                                    <span class="ms-label">All Status</span>
+                                </button>
+                                <div class="dropdown-menu ms-menu">
+                                    <input type="text" class="form-control form-control-sm mb-2 ms-search"
+                                           placeholder="Search status..." autocomplete="off">
+                                    <div class="ms-options">
+                                        <label class="ms-option ms-all">
+                                            <input type="checkbox" class="ms-all-cb">
+                                            <span>All Status</span>
+                                        </label>
+                                        <div class="dropdown-divider my-1 ms-divider"></div>
+                                        {% for value, label in status_choices %}
+                                        <label class="ms-option ms-item" data-text="{{ label|lower }}">
+                                            <input type="checkbox" name="statuses" value="{{ value }}"
+                                                   class="ms-cb"
+                                                   {% if value in selected_status_values %}checked{% endif %}>
+                                            <span>{{ label }}</span>
+                                        </label>
+                                        {% endfor %}
+                                        <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No results.</div>
+                                    </div>
+                                    <div class="ms-footer">
+                                        <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Search -->
@@ -867,7 +891,7 @@
 {{ filter_users|json_script:"filterUsersData" }}
 {{ selected_user_ids|json_script:"selectedUserIds" }}
 
-<!-- Multi-select filters (Template / Plant / Role / User) -->
+<!-- Multi-select filters (Template / Plant / Role / User / Status) -->
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -883,6 +907,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const doneBtn = root.querySelector('.ms-done');
         const allLabel = root.dataset.allLabel;
         const noun = root.dataset.noun;
+        const nounPl = root.dataset.nounPlural || (noun + 's');
 
         function items() { return Array.from(root.querySelectorAll('.ms-item')); }
         function checks() { return Array.from(root.querySelectorAll('.ms-cb')); }
@@ -893,7 +918,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (n === 0) {
                 label.textContent = allLabel;
             } else {
-                label.textContent = n + ' ' + noun + (n > 1 ? 's' : '') + ' Selected';
+                label.textContent = n + ' ' + (n > 1 ? nounPl : noun) + ' Selected';
             }
         }
 

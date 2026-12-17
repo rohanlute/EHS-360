@@ -1,0 +1,32 @@
+<div class="dropdown ms-filter" id="{{ id }}"
+     data-all-label="{{ all_label }}"
+     data-noun="{{ noun }}" data-noun-plural="{{ noun_plural }}">
+  <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
+          data-toggle="dropdown" data-display="static"
+          aria-haspopup="true" aria-expanded="false">
+    <i class="fas {{ icon }} mr-1 text-muted"></i>
+    <span class="ms-label">{{ all_label }}</span>
+  </button>
+  <div class="dropdown-menu ms-menu">
+    <input type="text" class="form-control form-control-sm mb-2 ms-search"
+           placeholder="{{ placeholder }}" autocomplete="off">
+    <div class="ms-options">
+      <label class="ms-option ms-all">
+        <input type="checkbox" class="ms-all-cb">
+        <span>{{ all_label }}</span>
+      </label>
+      <div class="dropdown-divider my-1 ms-divider"></div>
+      {% for value, label in options %}
+      <label class="ms-option ms-item" data-text="{{ label|lower }}">
+        <input type="checkbox" name="{{ name }}" value="{{ value }}" class="ms-cb"
+               {% if value|stringformat:"s" in selected %}checked{% endif %}>
+        <span>{{ label }}</span>
+      </label>
+      {% endfor %}
+      <div class="ms-empty small text-muted px-2 py-2" style="display:none;">No results.</div>
+    </div>
+    <div class="ms-footer">
+      <button type="button" class="btn btn-primary btn-sm btn-block ms-done">Done</button>
+    </div>
+  </div>
+</div>
