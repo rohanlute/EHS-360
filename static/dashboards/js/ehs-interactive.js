@@ -241,7 +241,7 @@ function download(card) {
     img.style.cssText = `display:block;width:${src.clientWidth}px;height:${src.clientHeight}px`;
     dst.parentNode.replaceChild(img, dst);
   });
-  $$('.ehs-tools,.ehs-insight,.ehs-badge,#plantViews', clone).forEach(e => e.remove());
+  $$('.ehs-tools,.ehs-insight,.ehs-badge,#plantViews,#donutViews', clone).forEach(e => e.remove());
 
   const stamp = new Date().toLocaleString();
   const wrap = document.createElement('div');

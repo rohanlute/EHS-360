@@ -156,17 +156,14 @@ def filter_hazards_by_statuses(queryset, selected_statuses):
     if 'OPEN' in normalized:
         return queryset.exclude(status='CLOSED')
 
-    # Model-backed statuses (can be filtered at the DB level)
-    db_statuses = [
-        s for s in normalized
-        if s not in {'REPORTED', 'ACTION_ASSIGNED', 'OVERDUE', 'CLOSED_LATE'}
-    ]
+    # Statuses that depend on effective_status (computed in Python).
+    # CLOSED must be here too, because Closed Late also has status='CLOSED' in the DB.
+    COMPUTED = {'REPORTED', 'ACTION_ASSIGNED', 'OVERDUE', 'CLOSED', 'CLOSED_LATE'}
 
-    # Computed statuses (need Python-side evaluation)
-    computed_statuses = [
-        s for s in normalized
-        if s in {'REPORTED', 'ACTION_ASSIGNED', 'OVERDUE', 'CLOSED_LATE'}
-    ]
+    # Anything else can be filtered directly on the model field
+    db_statuses = [s for s in normalized if s not in COMPUTED]
+
+    computed_statuses = [s for s in normalized if s in COMPUTED]
 
     hazard_pks = set()
     if computed_statuses:
