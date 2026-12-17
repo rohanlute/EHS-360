@@ -258,7 +258,7 @@ const RED = '#dc3545', AMBER = '#f0ad4e', BLUE = '#007bff', GREEN = '#28a745', T
 
 // chart sizes live here too, so a stale CSS file can never leave the boxes 0px high
 const CHART_IDS = ':is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging)';
-document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:520px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:720px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
 
 function draw(id, option, values) {
   const el = $('#' + id);
@@ -316,9 +316,43 @@ function setActivity(name) {
   refresh();
 }
 
+/* ---------- EHS activity mix: Donut (default) or Treemap ---------- */
+let donutView = 'donut';
+
+function donutTreemapOption(data, colors) {
+  return {
+    tooltip: tip({ trigger: 'item', formatter: '{b}: {c}' }),
+    series: [{
+      name: 'Activities', type: 'treemap', roam: false, nodeClick: false,
+      breadcrumb: { show: false }, width: '100%', height: '100%',
+      itemStyle: { gapWidth: 3, borderRadius: 6 },
+      label: { show: true, fontSize: FONT, color: '#fff', formatter: '{b}\n{c}' },
+      data: data.filter(x => x.value > 0).map((x, i) => ({ ...x, itemStyle: { color: colors[i % colors.length] } })),
+    }],
+  };
+}
+
 function renderDonut(d) {
   const data = Object.entries(d.activity_mix || {}).map(([name, value]) => ({ name, value }));
-  const c = draw('donut', donutOption(data, ['#2875d0', '#0d9488', '#e59a28'], 'activities'), data.map(x => x.value));
+  const colors = ['#2875d0', '#0d9488', '#e59a28'];
+  const el = $('#donut');
+  let bar = $('#donutViews');
+  if (!bar) {
+    el.insertAdjacentHTML('beforebegin', '<div id="donutViews" class="btn-group btn-group-sm mb-2">' +
+      [['donut', 'Donut'], ['treemap', 'Treemap']]
+        .map(([k, l]) => `<button type="button" class="btn btn-outline-primary" data-view="${k}">${l}</button>`).join('') + '</div>');
+    bar = $('#donutViews');
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('[data-view]');
+      if (b) { donutView = b.dataset.view; renderDonut(state.data); }
+    });
+  }
+  $$('[data-view]', bar).forEach(b => b.classList.toggle('active', b.dataset.view === donutView));
+
+  const option = donutView === 'treemap'
+    ? donutTreemapOption(data, colors)
+    : donutOption(data, colors, 'activities');
+  const c = draw('donut', option, data.map(x => x.value));
   c?.on('click', p => setActivity(p.name));
 }
 
@@ -361,6 +395,7 @@ function renderRisk(d) {
   draw('riskDist', barOption('Hazards', r.map(x => x.label), values, RED), values);
 }
 
+/* ---------- Plant-wise open actions: Stacked bar or Rose (no treemap) ---------- */
 let plantView = 'stacked';
 
 function plantOption(rows, view = plantView) {
@@ -383,13 +418,14 @@ function plantOption(rows, view = plantView) {
     };
   }
   const data = rows.map(r => ({ name: r.name, value: r.open }));
-  const shared = { name: 'Open actions', data, label: { show: true, fontSize: FONT, formatter: '{b}\n{c}' } };
   return {
     color: ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4'],
     tooltip: tip({ trigger: 'item', formatter: '{b}: {c} open actions' }),
-    series: [plantView === 'rose'
-      ? { ...shared, type: 'pie', roseType: 'area', radius: [25, '72%'], itemStyle: { borderRadius: 6 } }
-      : { ...shared, type: 'treemap', roam: false, nodeClick: false, breadcrumb: { show: false }, itemStyle: { gapWidth: 3, borderRadius: 6 } }],
+    series: [{
+      name: 'Open actions', type: 'pie', roseType: 'area', radius: [25, '72%'],
+      itemStyle: { borderRadius: 6 }, data,
+      label: { show: true, fontSize: FONT, formatter: '{b}\n{c}' },
+    }],
   };
 }
 
@@ -398,7 +434,7 @@ function renderPlantLoad(d) {
   let bar = $('#plantViews');
   if (!bar) {
     el.insertAdjacentHTML('beforebegin', '<div id="plantViews" class="btn-group btn-group-sm mb-2">' +
-      [['stacked', 'Stacked bar'], ['rose', 'Rose'], ['treemap', 'Treemap']]
+      [['stacked', 'Stacked bar'], ['rose', 'Rose']]
         .map(([k, l]) => `<button type="button" class="btn btn-outline-primary" data-view="${k}">${l}</button>`).join('') + '</div>');
     bar = $('#plantViews');
     bar.addEventListener('click', e => {
@@ -423,7 +459,7 @@ function renderDeptLoad(d) {
   const totalOverdue = rows.reduce((s, r) => s + r.overdue, 0);
   const picked = state.filters.departments.map(String);
   const deptId = name => state.options?.departments.find(o => o.name === name)?.id;
-  const center = ['50%', '46%'];
+  const center = ['50%', '42%']; // moved up so the bottom legend does not touch the labels
 
   const c = draw('deptLoad', {
     tooltip: tip({
