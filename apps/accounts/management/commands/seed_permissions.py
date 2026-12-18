@@ -58,6 +58,8 @@ class Command(BaseCommand):
             ('ACCESS_PLANT_INJURY_DATA', 'Access Plant Injury Data',
             'Can view all Injury Reported items within their assigned plants',
             'INJURY', 'VIEW', 9),
+            ('DELETE_INJURY','Delete Injury','Can delete injuries',
+            'INJURY','DELETE',10),
             
             # === HAZARD MODULE ===
             ('ACCESS_HAZARD_MODULE', 'Access Hazard Module', 'Can access hazard module', 

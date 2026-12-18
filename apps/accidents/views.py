@@ -731,7 +731,9 @@ class IncidentListView(LoginRequiredMixin, ListView):
         context['zone_options'] = zone_options
         context['location_options'] = location_options
         context['sublocation_options'] = sublocation_options
-
+        context['can_delete_incident'] = bool(
+            user.is_superuser or user.has_permission('DELETE_INJURY')
+        )
         context['selected_plant_values'] = selected_ints('plants', 'plant') if can_view_plant_data else []
         context['selected_zone_values'] = selected_ints('zones', 'zone') if can_view_plant_data else []
         context['selected_location_values'] = selected_ints('locations', 'location') if can_view_plant_data else []
@@ -863,10 +865,20 @@ class IncidentDetailView(LoginRequiredMixin, DetailView):
 
 
 class IncidentDeleteView(LoginRequiredMixin, View):
+    def dispatch(self, request, *args, **kwargs):
+        if not (
+            request.user.is_superuser
+            or request.user.has_permission('DELETE_INJURY')
+        ):
+            messages.error(request, "You don't have permission to delete incidents.")
+            return redirect('accidents:incident_list')
+        return super().dispatch(request, *args, **kwargs)
+
     def post(self, request, pk):
         incident = get_object_or_404(Incident, pk=pk)
+        report_number = incident.report_number
         incident.delete()
-        messages.success(request, "Incident deleted successfully.")
+        messages.success(request, f"Incident {report_number} deleted successfully.")
         return redirect('accidents:incident_list')
 
 

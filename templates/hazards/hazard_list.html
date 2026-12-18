@@ -9,7 +9,7 @@
 <li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
 <li class="breadcrumb-item"><a href="{% url 'hazards:dashboard' %}">Hazard Management</a></li>
 <li class="breadcrumb-item active">All Hazards</li>
-{% endblock %} 
+{% endblock %}
 
 {% block content %}
 <div class="ehs-card">
@@ -66,7 +66,7 @@
         </div>
         {% endif %}
 
-        <!-- Assigned By (submits on Done so Assigned To can refresh) -->
+        <!-- Assigned By -->
         <div class="col-md-3 mb-2">
           {% include 'hazards/_ms_filter.html' with id='assignedByMs' name='assigned_by' all_label='All Assigned By' noun='User' noun_plural='Users' icon='fa-user' placeholder='Search user...' options=assigned_by_options selected=selected_assigned_by_values submit_on_done=True %}
         </div>
@@ -130,7 +130,6 @@
           {% for hazard in hazards %}
           <tr>
             <td>{{ forloop.counter }}</td>
-            <!-- Report Number -->
             <td>
               <a href="{% url 'hazards:hazard_detail' hazard.pk %}" class="text-primary font-weight-bold">
                 {{ hazard.report_number }}
@@ -142,9 +141,8 @@
               {% endif %}
             </td>
 
-            <!-- Type -->
             <td>
-              <span class="badge 
+              <span class="badge
                 {% if hazard.hazard_category == 'slip_trip_fall' %}badge-warning
                 {% elif hazard.hazard_category == 'chemical' %}badge-danger
                 {% elif hazard.hazard_category == 'electrical' %}badge-info
@@ -154,24 +152,20 @@
               </span>
             </td>
 
-            <!-- Hazard Title -->
             <td>{{ hazard.hazard_title|truncatewords:8 }}</td>
 
-            <!-- Date & Time -->
             <td>
               {{ hazard.incident_datetime|date:"d/m/Y" }}<br>
               <small class="text-muted">{{ hazard.incident_datetime|time:"H:i" }}</small>
             </td>
 
-            <!-- Plant / Location -->
             <td>
               <strong>{{ hazard.plant.code }}</strong><br>
               <small class="text-muted">{{ hazard.location.name }}</small>
             </td>
 
-            <!-- Risk Level -->
             <td>
-              <span class="badge 
+              <span class="badge
                 {% if hazard.severity == 'critical' %}badge-dark
                 {% elif hazard.severity == 'high' %}badge-danger
                 {% elif hazard.severity == 'medium' %}badge-warning
@@ -180,7 +174,6 @@
               </span>
             </td>
 
-            <!-- Assigned By -->
             <td>
                 {% if hazard.reported_by %}
                     {{ hazard.reported_by.get_full_name|default:hazard.reported_by.username }}
@@ -189,26 +182,16 @@
                 {% endif %}
             </td>
 
-            <!-- Assigned To -->
             <td>
-
                 {% if hazard.action_items.exists %}
-
                     {% for action_item in hazard.action_items.all %}
-
                         {% for assigned_user in action_item.get_responsible_users %}
-
                             {% if assigned_user in action_item.completed_by_users.all %}
-
-                                <!-- User who actually completed -->
                                 <span class="badge badge-success mr-1 mb-1">
                                     <i class="fas fa-check-circle"></i>
                                     {% firstof assigned_user.get_full_name assigned_user.username %}
                                 </span>
-
                             {% elif action_item.status == 'COMPLETED' %}
-
-                                <!-- Other assigned users after item is completed -->
                                 <span class="badge mr-1 mb-1"
                                     style="background-color:#d4edda;
                                             color:#155724;
@@ -216,56 +199,44 @@
                                     <i class="fas fa-check-circle"></i>
                                     {% firstof assigned_user.get_full_name assigned_user.username %}
                                 </span>
-
                             {% else %}
-
-                                <!-- Still pending -->
                                 <span class="badge badge-warning mr-1 mb-1">
                                     <i class="fas fa-clock"></i>
                                     {% firstof assigned_user.get_full_name assigned_user.username %}
                                 </span>
-
                             {% endif %}
-
                         {% endfor %}
-
                     {% endfor %}
-
                 {% else %}
-
                     <span class="text-muted">Not Assigned</span>
-
                 {% endif %}
-
             </td>
 
-            <!-- Workflow Status -->
             <td>
               <span class="badge {{ hazard.status_badge_class }}">
                 {{ hazard.effective_status_display }}
               </span>
             </td>
 
-            <!-- Actions -->
             <td>
               <div class="btn-group" role="group">
                 {% if user|has_perm:'VIEW_HAZARD' %}
-                <a href="{% url 'hazards:hazard_detail' hazard.pk %}" 
-                   class="btn btn-sm btn-info" 
+                <a href="{% url 'hazards:hazard_detail' hazard.pk %}"
+                   class="btn btn-sm btn-info"
                    title="View Details">
                   <i class="fas fa-eye"></i>
                 </a>
                 {% endif %}
                 {% if user|has_perm:'EDIT_HAZARD' %}
-                <a href="{% url 'hazards:hazard_update' hazard.pk %}" 
-                   class="btn btn-sm btn-primary" 
+                <a href="{% url 'hazards:hazard_update' hazard.pk %}"
+                   class="btn btn-sm btn-primary"
                    title="Edit Hazard">
                   <i class="fas fa-edit"></i>
                 </a>
                 {% endif %}
                 {% if user|has_perm:'EXPORT_HAZARD_PDF' %}
-                <a href="{% url 'hazards:hazard_pdf' hazard.pk %}" 
-                   class="btn btn-sm btn-danger" 
+                <a href="{% url 'hazards:hazard_pdf' hazard.pk %}"
+                   class="btn btn-sm btn-danger"
                    target="_blank"
                    title="Download PDF">
                   <i class="fas fa-file-pdf"></i>
@@ -315,13 +286,12 @@
                               </button>
                           </form>
                       </div>
-
                   </div>
               </div>
           </div>
           {% empty %}
           <tr>
-            <td colspan="{% if user.role.name != 'EMPLOYEE' %}11{% else %}11{% endif %}" class="text-center">
+            <td colspan="11" class="text-center">
               <div class="alert alert-info mb-0">
                 <i class="fas fa-info-circle mr-2"></i>No hazards found matching your filters.
               </div>
@@ -338,11 +308,9 @@
         <div class="col-md-12">
             <div class="alert alert-light border">
                 <i class="fas fa-info-circle mr-2"></i>
-
                 <strong>
                     Showing {{ hazards|length }} of {{ page_obj.paginator.count }} hazard(s)
                 </strong>
-
                 {% if search_query %}
                     matching "{{ search_query }}"
                 {% endif %}
@@ -351,43 +319,26 @@
     </div>
     {% endif %}
 
-    <!-- Pagination -->
+    <!-- Compact Pagination (rendered by JS) -->
     {% if is_paginated %}
-    <nav aria-label="Page navigation" class="mt-4">
-      <ul class="pagination justify-content-center">
-        {% if page_obj.has_previous %}
-        <li class="page-item">
-           <a class="page-link" href="?{{ query_params.urlencode }}&page=1">
-            <i class="fas fa-angle-double-left"></i>
-          </a>
-        </li>
-        <li class="page-item">
-          <a class="page-link" href="?{{ query_params.urlencode }}&page={{ page_obj.previous_page_number }}">
-            <i class="fas fa-angle-left"></i> Previous
-          </a>
-        </li>
-        {% endif %}
-
-        <li class="page-item active">
-          <span class="page-link">
-            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-          </span>
-        </li>
-
-        {% if page_obj.has_next %}
-        <li class="page-item">
-          <a class="page-link" href="?{{ query_params.urlencode }}&page={{ page_obj.next_page_number }}">
-            Next <i class="fas fa-angle-right"></i>
-          </a>
-        </li>
-        <li class="page-item">
-           <a class="page-link" href="?{{ query_params.urlencode }}&page={{ page_obj.paginator.num_pages }}">
-            <i class="fas fa-angle-double-right"></i>
-          </a>
-        </li>
-        {% endif %}
+    <div class="page-wrap">
+      <ul class="page"
+          id="hazardsPagination"
+          data-current="{{ page_obj.number }}"
+          data-total="{{ page_obj.paginator.num_pages }}">
+        <!-- rendered by JS -->
       </ul>
-    </nav>
+      <div class="page-search">
+        <label for="hazardsGotoPage" class="page-search__label">Go to</label>
+        <input id="hazardsGotoPage"
+               type="number"
+               class="page-search__input"
+               min="1"
+               max="{{ page_obj.paginator.num_pages }}"
+               placeholder="#">
+        <button type="button" id="hazardsGotoBtn" class="page-search__btn">Go</button>
+      </div>
+    </div>
     {% endif %}
 
   </div>
@@ -425,7 +376,6 @@
 
 /* === Reusable multi-select checkbox dropdown === */
 .ms-filter { width: 100%; position: relative; }
-
 .ms-filter .ms-toggle {
     width: 100%;
     height: calc(2.25rem + 2px);
@@ -474,10 +424,7 @@
     box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
     z-index: 1050;
 }
-.ms-options {
-    max-height: 240px;
-    overflow-y: auto;
-}
+.ms-options { max-height: 240px; overflow-y: auto; }
 .ms-option {
     display: flex;
     align-items: center;
@@ -500,13 +447,115 @@
     margin-top: 6px;
     border-top: 1px solid #dee2e6;
 }
+
+/* ---------- compact, theme-matched pagination (centered) ---------- */
+.page-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 1rem 0 0.25rem;
+    flex-wrap: wrap;
+}
+.page {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px;
+    margin: 0;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+    list-style: none;
+}
+.page__numbers,
+.page__btn,
+.page__dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    margin: 0 2px;
+    font-size: 13px;
+    line-height: 1;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+.page__numbers { color: #495057; }
+.page__numbers:hover { color: #007bff; background: #f1f6ff; }
+.page__numbers.active {
+    color: #fff;
+    background: #007bff;
+    border: 1px solid #007bff;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 123, 255, .35);
+}
+.page__dots { color: #adb5bd; cursor: default; min-width: 20px; }
+.page__btn { color: #adb5bd; pointer-events: none; }
+.page__btn.active { color: #495057; pointer-events: auto; }
+.page__btn.active:hover { color: #007bff; background: #f1f6ff; }
+.page__btn i { font-size: 11px; }
+
+.page-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+}
+.page-search__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #6c757d;
+    margin: 0;
+    white-space: nowrap;
+}
+.page-search__input {
+    width: 52px;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 13px;
+    color: #495057;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    outline: none;
+    text-align: center;
+}
+.page-search__input::-webkit-outer-spin-button,
+.page-search__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.page-search__input[type=number] { -moz-appearance: textfield; }
+.page-search__input:focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.15rem rgba(0, 123, 255, .15);
+}
+.page-search__btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    background: #007bff;
+    border: 1px solid #007bff;
+    color: #fff;
+}
+.page-search__btn:hover { background: #0069d9; border-color: #0069d9; color: #fff; }
 </style>
 
 {% block extra_js %}
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
+    /* =========================================================
+       1. MULTI-SELECT FILTERS
+       ========================================================= */
     function initMultiSelect(root) {
         const toggle   = root.querySelector('.ms-toggle');
         const menu     = root.querySelector('.ms-menu');
@@ -553,7 +602,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // keep clicks inside the menu from closing the dropdown
         menu.addEventListener('click', e => e.stopPropagation());
 
         allCb.addEventListener('change', function () {
@@ -586,8 +634,93 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.querySelectorAll('.ms-filter').forEach(initMultiSelect);
+
+    /* =========================================================
+       2. COMPACT PAGINATION + GO-TO-PAGE
+       ========================================================= */
+    const pagUl = document.getElementById('hazardsPagination');
+    if (!pagUl) return;
+
+    const current = parseInt(pagUl.dataset.current, 10) || 1;
+    const total   = parseInt(pagUl.dataset.total, 10) || 1;
+
+    function urlForPage(page) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', page);
+        return url.pathname + '?' + url.searchParams.toString();
+    }
+
+    /* 1, 2, … [current] … (total-1), total  — max 5 numbers + 2 dots */
+    function buildPageItems(c) {
+        if (total <= 4) {
+            return Array.from({ length: total }, (_, i) => i + 1);
+        }
+        const edge = new Set([1, 2, total - 1, total]);
+        const items = [1, 2];
+        if (!edge.has(c)) {
+            items.push('…', c, '…');
+        } else if (total - 1 > 3) {
+            items.push('…');
+        }
+        items.push(total - 1, total);
+        return items;
+    }
+
+    function goTo(page) {
+        const p = parseInt(page, 10);
+        if (!Number.isInteger(p) || p < 1 || p > total) return;
+        window.location.href = urlForPage(p);
+    }
+
+    function renderPagination() {
+        const items = buildPageItems(current);
+        const li = [];
+
+        li.push(`<li class="page__btn ${current !== 1 ? 'active' : ''}" data-page="${current - 1}" title="Previous">
+                    <i class="fas fa-chevron-left"></i></li>`);
+
+        items.forEach(it => {
+            if (it === '…') li.push(`<li class="page__dots">…</li>`);
+            else li.push(`<li class="page__numbers ${it === current ? 'active' : ''}" data-page="${it}">${it}</li>`);
+        });
+
+        li.push(`<li class="page__btn ${current < total ? 'active' : ''}" data-page="${current + 1}" title="Next">
+                    <i class="fas fa-chevron-right"></i></li>`);
+
+        pagUl.innerHTML = li.join('');
+
+        pagUl.querySelectorAll('[data-page]').forEach(el => {
+            el.addEventListener('click', () => {
+                const cls = el.classList;
+                if (cls.contains('page__btn') && !cls.contains('active')) return;
+                if (cls.contains('page__dots')) return;
+                goTo(el.dataset.page);
+            });
+        });
+    }
+
+    renderPagination();
+
+    /* ---------- go-to-page search box ---------- */
+    const gotoInput = document.getElementById('hazardsGotoPage');
+    const gotoBtn   = document.getElementById('hazardsGotoBtn');
+
+    function goToFromInput() {
+        const raw = (gotoInput.value || '').trim();
+        if (raw === '') return;
+        const p = parseInt(raw, 10);
+        if (!Number.isInteger(p)) return;
+        if (p < 1) return goTo(1);
+        if (p > total) return goTo(total);
+        goTo(p);
+    }
+    if (gotoInput) {
+        gotoInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); goToFromInput(); }
+        });
+    }
+    if (gotoBtn) gotoBtn.addEventListener('click', goToFromInput);
 });
 </script>
-
 {% endblock %}
 {% endblock %}

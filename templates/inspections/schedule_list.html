@@ -42,9 +42,8 @@
     margin-right: 4px;
 }
 
-/* === Reusable multi-select checkbox dropdown (Template / Plant / Role / User / Status) === */
+/* === Reusable multi-select checkbox dropdown === */
 .ms-filter { width: 100%; position: relative; }
-
 .ms-filter .ms-toggle {
     width: 100%;
     height: calc(2.25rem + 2px);
@@ -93,10 +92,7 @@
     box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10);
     z-index: 1050;
 }
-.ms-options {
-    max-height: 240px;
-    overflow-y: auto;
-}
+.ms-options { max-height: 240px; overflow-y: auto; }
 .ms-option {
     display: flex;
     align-items: center;
@@ -209,6 +205,107 @@
 .popover {
     font-size: .85rem;
 }
+
+/* ---------- compact, theme-matched pagination (centered) ---------- */
+.page-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 1rem 0 0.25rem;
+    flex-wrap: wrap;
+}
+.page {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px;
+    margin: 0;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+    list-style: none;
+}
+.page__numbers,
+.page__btn,
+.page__dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    margin: 0 2px;
+    font-size: 13px;
+    line-height: 1;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+.page__numbers { color: #495057; }
+.page__numbers:hover { color: #007bff; background: #f1f6ff; }
+.page__numbers.active {
+    color: #fff;
+    background: #007bff;
+    border: 1px solid #007bff;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 123, 255, .35);
+}
+.page__dots { color: #adb5bd; cursor: default; min-width: 20px; }
+.page__btn { color: #adb5bd; pointer-events: none; }
+.page__btn.active { color: #495057; pointer-events: auto; }
+.page__btn.active:hover { color: #007bff; background: #f1f6ff; }
+.page__btn i { font-size: 11px; }
+
+/* go-to-page box */
+.page-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+}
+.page-search__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #6c757d;
+    margin: 0;
+    white-space: nowrap;
+}
+.page-search__input {
+    width: 52px;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 13px;
+    color: #495057;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    outline: none;
+    text-align: center;
+}
+.page-search__input::-webkit-outer-spin-button,
+.page-search__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.page-search__input[type=number] { -moz-appearance: textfield; }
+.page-search__input:focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.15rem rgba(0, 123, 255, .15);
+}
+.page-search__btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    background: #007bff;
+    border: 1px solid #007bff;
+    color: #fff;
+}
+.page-search__btn:hover { background: #0069d9; border-color: #0069d9; color: #fff; }
 </style>
 {% endblock %}
 
@@ -234,8 +331,6 @@
         <div class="card mb-3" style="background: var(--light-blue);">
             <div class="card-body">
                 <form method="get">
-                    {# Users without plant-data permission have no Plant dropdown, but a plant filter #}
-                    {# coming from the Summary Report links must survive re-submitting this form.    #}
                     {% if not can_view_plant_data %}
                         {% for pid in selected_plant_ids %}
                         <input type="hidden" name="plants" value="{{ pid }}">
@@ -281,13 +376,12 @@
                             </div>
                         </div>
 
-                        <!-- Plant Filter — only shown if user can access plant inspection data -->
+                        <!-- Plant Filter -->
                         {% if can_view_plant_data %}
                         <div class="col-md-3">
                             <label class="form-label">Plant</label>
 
                             {% if allowed_plants_count == 1 %}
-                                <!-- Single Plant: Read-Only View -->
                                 {% for plant in plants %}
                                     <input type="text" class="form-control" value="{{ plant.name }}" readonly
                                            style="background-color: #e9ecef; cursor: not-allowed;">
@@ -295,7 +389,6 @@
                                 {% endfor %}
 
                             {% elif allowed_plants_count > 1 %}
-                                <!-- Multiple Plants: Dropdown View -->
                                 <div class="dropdown ms-filter" id="plantMs"
                                      data-all-label="All Plants" data-noun="Plant">
                                     <button class="form-control dropdown-toggle text-left ms-toggle" type="button"
@@ -329,7 +422,6 @@
                                     </div>
                                 </div>
                             {% else %}
-                                <!-- No Plants Assigned -->
                                 <input type="text" class="form-control" value="No plants assigned" readonly
                                        style="background-color: #e9ecef; cursor: not-allowed;">
                             {% endif %}
@@ -373,7 +465,7 @@
                             </div>
                         </div>
 
-                        <!-- User (multi, depends on Role / Plant) -->
+                        <!-- User (multi) -->
                         <div class="col-md-3">
                             <label class="form-label">User</label>
                             <div class="dropdown ms-filter" id="userMs"
@@ -548,7 +640,7 @@
                     </table>
                 </div>
 
-                <!-- Summary Users Modals (kept outside the table so the HTML is valid) -->
+                <!-- Summary Users Modals -->
                 {% for item in summary_page_obj %}
                 <div class="modal fade" id="{{ item.modal_id }}" tabindex="-1" role="dialog" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
@@ -564,15 +656,12 @@
                             </div>
 
                             <div class="modal-body bg-light">
-                                <!-- Plant filter -->
                                 <div class="form-group mb-4">
                                     <label class="form-label font-weight-bold text-dark">Filter by Plant</label>
                                     {% if item.plant_groups|length == 1 %}
-                                        <!-- Single plant: read-only -->
                                         <input type="text" class="form-control bg-white"
                                                value="{{ item.plant_groups.0.plant_name }}" readonly>
                                     {% else %}
-                                        <!-- Multiple plants: dropdown -->
                                         <select class="form-control summary-plant-filter shadow-sm"
                                                 data-summary-target="{{ item.modal_id }}">
                                             <option value="">All Plants</option>
@@ -583,7 +672,6 @@
                                     {% endif %}
                                 </div>
 
-                                <!-- Accordion of plants -->
                                 <div class="accordion" id="{{ item.modal_id }}Accordion">
                                     {% for pg in item.plant_groups %}
                                     <div class="card summary-plant-card border-0 shadow-sm mb-2"
@@ -606,13 +694,11 @@
                                                 </button>
                                             </h2>
                                         </div>
-                                        <!-- Collapse starts closed by default -->
                                         <div id="collapse-{{ item.modal_id }}-{{ forloop.counter }}"
                                              class="collapse"
                                              data-parent="#{{ item.modal_id }}Accordion">
                                             <div class="card-body p-0 border-top">
                                                 {% if pg.users %}
-                                                <!-- max 3 columns; rows = max(6, ceil(users / 3)) -->
                                                 <div class="user-grid" style="--rows: {{ pg.user_rows|default:6 }};">
                                                     {% for uname in pg.users %}
                                                     <div class="user-item">
@@ -642,33 +728,35 @@
 
             {% if summary_page_obj.has_other_pages %}
             <div class="card-footer bg-white border-top-0 pb-4">
-                <nav aria-label="Summary pagination">
-                    <ul class="pagination justify-content-center mb-0">
-                        {% if summary_page_obj.has_previous %}
-                        <li class="page-item">
-                            <a class="page-link border-0 shadow-sm rounded mr-1 text-dark" href="?summary_page={{ summary_page_obj.previous_page_number }}&schedule_page={{ page_obj.number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-chevron-left"></i>
-                            </a>
-                        </li>
-                        {% endif %}
-
-                        {% for num in summary_page_obj.paginator.page_range %}
-                        <li class="page-item {% if summary_page_obj.number == num %}active{% endif %}">
-                            <a class="page-link border-0 shadow-sm rounded mx-1 {% if summary_page_obj.number == num %}bg-primary text-white{% else %}text-dark{% endif %}" href="?summary_page={{ num }}&schedule_page={{ page_obj.number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                {{ num }}
-                            </a>
-                        </li>
-                        {% endfor %}
-
-                        {% if summary_page_obj.has_next %}
-                        <li class="page-item">
-                            <a class="page-link border-0 shadow-sm rounded ml-1 text-dark" href="?summary_page={{ summary_page_obj.next_page_number }}&schedule_page={{ page_obj.number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-chevron-right"></i>
-                            </a>
-                        </li>
-                        {% endif %}
+                <!-- Compact pagination (rendered by JS) -->
+                <div class="page-wrap">
+                    <ul class="page"
+                        id="summaryPagination"
+                        data-current="{{ summary_page_obj.number }}"
+                        data-total="{{ summary_page_obj.paginator.num_pages }}"
+                        data-param="summary_page"
+                        data-other-param="schedule_page"
+                        data-other-current="{{ page_obj.number }}">
+                        <!-- rendered by JS -->
                     </ul>
-                </nav>
+                    <div class="page-search">
+                        <label for="summaryGotoPage" class="page-search__label">Go to</label>
+                        <input id="summaryGotoPage"
+                               type="number"
+                               class="page-search__input"
+                               min="1"
+                               max="{{ summary_page_obj.paginator.num_pages }}"
+                               placeholder="#"
+                               data-param="summary_page"
+                               data-other-param="schedule_page"
+                               data-other-current="{{ page_obj.number }}">
+                        <button type="button" class="page-search__btn"
+                                data-target="summaryPagination"
+                                data-param="summary_page"
+                                data-other-param="schedule_page"
+                                data-other-current="{{ page_obj.number }}">Go</button>
+                    </div>
+                </div>
             </div>
             {% endif %}
         </div>
@@ -710,9 +798,7 @@
                                     {% endfor %}
                                 </td>
                                 <td>{{ schedule.scheduled_date|date:"d M Y" }}</td>
-                                <td>
-                                    {{ schedule.due_date|date:"d M Y" }}
-                                </td>
+                                <td>{{ schedule.due_date|date:"d M Y" }}</td>
                                 <td>
                                     <div class="status-cell">
                                         <span class="badge
@@ -779,7 +865,6 @@
 
                                         {% if schedule.status == 'OVERDUE' %}
                                         {% if request.user.is_superuser or request.user.is_admin_user or schedule.assigned_to_id == request.user.id %}
-                                        {# schedule_restart only accepts POST, so this must be a form, not a link #}
                                         <form method="POST"
                                               action="{% url 'inspections:schedule_restart' schedule.pk %}"
                                               onsubmit="return confirm('Restart this inspection? Any saved draft and previous submission will be cleared.');">
@@ -843,33 +928,36 @@
                     </table>
                 </div>
 
-                <!-- Pagination -->
+                <!-- Schedules pagination (compact, rendered by JS) -->
                 {% if page_obj.has_other_pages %}
-                <nav aria-label="Page navigation" class="mt-3">
-                    <ul class="pagination justify-content-center">
-                        {% if page_obj.has_previous %}
-                        <li class="page-item">
-                            <a class="page-link" href="?schedule_page={{ page_obj.previous_page_number }}&summary_page={{ summary_page_obj.number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-chevron-left"></i>
-                            </a>
-                        </li>
-                        {% endif %}
-
-                        {% for num in page_obj.paginator.page_range %}
-                        <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                            <a class="page-link" href="?schedule_page={{ num }}&summary_page={{ summary_page_obj.number }}{% if querystring %}&{{ querystring }}{% endif %}">{{ num }}</a>
-                        </li>
-                        {% endfor %}
-
-                        {% if page_obj.has_next %}
-                        <li class="page-item">
-                            <a class="page-link" href="?schedule_page={{ page_obj.next_page_number }}&summary_page={{ summary_page_obj.number }}{% if querystring %}&{{ querystring }}{% endif %}">
-                                <i class="fas fa-chevron-right"></i>
-                            </a>
-                        </li>
-                        {% endif %}
+                <div class="page-wrap">
+                    <ul class="page"
+                        id="schedulesPagination"
+                        data-current="{{ page_obj.number }}"
+                        data-total="{{ page_obj.paginator.num_pages }}"
+                        data-param="schedule_page"
+                        data-other-param="summary_page"
+                        data-other-current="{{ summary_page_obj.number }}">
+                        <!-- rendered by JS -->
                     </ul>
-                </nav>
+                    <div class="page-search">
+                        <label for="schedulesGotoPage" class="page-search__label">Go to</label>
+                        <input id="schedulesGotoPage"
+                               type="number"
+                               class="page-search__input"
+                               min="1"
+                               max="{{ page_obj.paginator.num_pages }}"
+                               placeholder="#"
+                               data-param="schedule_page"
+                               data-other-param="summary_page"
+                               data-other-current="{{ summary_page_obj.number }}">
+                        <button type="button" class="page-search__btn"
+                                data-target="schedulesPagination"
+                                data-param="schedule_page"
+                                data-other-param="summary_page"
+                                data-other-current="{{ summary_page_obj.number }}">Go</button>
+                    </div>
+                </div>
                 {% endif %}
 
                 {% else %}
@@ -891,10 +979,13 @@
 {{ filter_users|json_script:"filterUsersData" }}
 {{ selected_user_ids|json_script:"selectedUserIds" }}
 
-<!-- Multi-select filters (Template / Plant / Role / User / Status) -->
+<!-- Multi-select filters + pagination + modals -->
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
+    /* =========================================================
+       1. MULTI-SELECT FILTERS
+       ========================================================= */
     function initMultiSelect(root) {
         const toggle = root.querySelector('.ms-toggle');
         const menu = root.querySelector('.ms-menu');
@@ -915,11 +1006,7 @@ document.addEventListener('DOMContentLoaded', function () {
         function updateLabel() {
             const n = checks().filter(function (c) { return c.checked; }).length;
             allCb.checked = (n === 0);
-            if (n === 0) {
-                label.textContent = allLabel;
-            } else {
-                label.textContent = n + ' ' + (n > 1 ? nounPl : noun) + ' Selected';
-            }
+            label.textContent = n === 0 ? allLabel : n + ' ' + (n > 1 ? nounPl : noun) + ' Selected';
         }
 
         function applySearch() {
@@ -936,34 +1023,23 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         function closeMenu() {
-            if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
-                jQuery(toggle).dropdown('hide');
-            } else {
-                toggle.click();
-            }
+            if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) jQuery(toggle).dropdown('hide');
+            else toggle.click();
         }
 
-        // keep clicks inside the menu from closing the dropdown
         menu.addEventListener('click', function (e) { e.stopPropagation(); });
 
         allCb.addEventListener('change', function () {
-            if (allCb.checked) {
-                checks().forEach(function (c) { c.checked = false; });
-            }
+            if (allCb.checked) checks().forEach(function (c) { c.checked = false; });
             updateLabel();
         });
 
         root.addEventListener('change', function (e) {
-            if (e.target.classList && e.target.classList.contains('ms-cb')) {
-                updateLabel();
-            }
+            if (e.target.classList && e.target.classList.contains('ms-cb')) updateLabel();
         });
 
         search.addEventListener('input', applySearch);
-        doneBtn.addEventListener('click', function (e) {
-            e.preventDefault();
-            closeMenu();
-        });
+        doneBtn.addEventListener('click', function (e) { e.preventDefault(); closeMenu(); });
 
         if (typeof jQuery !== 'undefined') {
             jQuery(root).on('shown.bs.dropdown', function () { search.focus(); });
@@ -976,22 +1052,115 @@ document.addEventListener('DOMContentLoaded', function () {
         root.refresh = function () { updateLabel(); applySearch(); };
         root.refresh();
     }
-
     document.querySelectorAll('.ms-filter').forEach(initMultiSelect);
 
-    // ---------- Summary Modal: Plant dropdown -> Accordion filter ----------
+    /* =========================================================
+       2. COMPACT PAGINATION (both paginators)
+       ========================================================= */
+    const MN = null; // not needed here
+
+    function buildPageItems(current, total) {
+        if (total <= 4) return Array.from({ length: total }, (_, i) => i + 1);
+        const edge = new Set([1, 2, total - 1, total]);
+        const items = [1, 2];
+        if (!edge.has(current)) items.push('…', current, '…');
+        else if (total - 1 > 3) items.push('…');
+        items.push(total - 1, total);
+        return items;
+    }
+
+    function urlForPage(param, page, otherParam, otherCurrent) {
+        const url = new URL(window.location.href);
+        url.searchParams.set(param, page);
+        if (otherParam) url.searchParams.set(otherParam, otherCurrent || 1);
+        return url.pathname + '?' + url.searchParams.toString();
+    }
+
+    function initPaginator(ulId, inputId, btnEl) {
+        const ul = document.getElementById(ulId);
+        if (!ul) return;
+
+        const current = parseInt(ul.dataset.current, 10) || 1;
+        const total   = parseInt(ul.dataset.total, 10) || 1;
+        const param   = ul.dataset.param || 'page';
+        const otherParam   = ul.dataset.otherParam || '';
+        const otherCurrent = ul.dataset.otherCurrent || '1';
+
+        function goTo(page) {
+            const p = parseInt(page, 10);
+            if (!Number.isInteger(p) || p < 1 || p > total) return;
+            window.location.href = urlForPage(param, p, otherParam, otherCurrent);
+        }
+
+        function render() {
+            const items = buildPageItems(current, total);
+            const li = [];
+
+            li.push(`<li class="page__btn ${current !== 1 ? 'active' : ''}" data-page="${current - 1}" title="Previous">
+                        <i class="fas fa-chevron-left"></i></li>`);
+
+            items.forEach(function (it) {
+                if (it === '…') li.push(`<li class="page__dots">…</li>`);
+                else li.push(`<li class="page__numbers ${it === current ? 'active' : ''}" data-page="${it}">${it}</li>`);
+            });
+
+            li.push(`<li class="page__btn ${current < total ? 'active' : ''}" data-page="${current + 1}" title="Next">
+                        <i class="fas fa-chevron-right"></i></li>`);
+
+            ul.innerHTML = li.join('');
+
+            ul.querySelectorAll('[data-page]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    const cls = el.classList;
+                    if (cls.contains('page__btn') && !cls.contains('active')) return;
+                    if (cls.contains('page__dots')) return;
+                    goTo(el.dataset.page);
+                });
+            });
+        }
+
+        render();
+
+        // go-to-page box
+        const input = document.getElementById(inputId);
+        const btn = document.querySelector(
+            '[data-target="' + ulId + '"].page-search__btn'
+        );
+
+        function goToFromInput() {
+            if (!input) return;
+            const raw = (input.value || '').trim();
+            if (raw === '') return;
+            const p = parseInt(raw, 10);
+            if (!Number.isInteger(p)) return;
+            if (p < 1) return goTo(1);
+            if (p > total) return goTo(total);
+            goTo(p);
+        }
+
+        if (input) {
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); goToFromInput(); }
+            });
+        }
+        if (btn) btn.addEventListener('click', goToFromInput);
+    }
+
+    initPaginator('summaryPagination', 'summaryGotoPage');
+    initPaginator('schedulesPagination', 'schedulesGotoPage');
+
+    /* =========================================================
+       3. SUMMARY MODAL: Plant dropdown -> Accordion filter
+       ========================================================= */
     document.querySelectorAll('.summary-plant-filter').forEach(function (sel) {
         sel.addEventListener('change', function () {
             const modalId = sel.dataset.summaryTarget;
             const chosen = sel.value;
-
             document.querySelectorAll(
                 '.summary-plant-card[data-summary-parent="' + modalId + '"]'
             ).forEach(function (card) {
                 const match = !chosen || card.dataset.plantName === chosen;
                 card.style.display = match ? '' : 'none';
-
-                // Auto-open the matching accordion when the filter changes
                 if (match && chosen) {
                     const collapse = card.querySelector('.collapse');
                     if (collapse && !collapse.classList.contains('show') && typeof jQuery !== 'undefined') {
@@ -1002,18 +1171,17 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // ---------- Accordions closed + plant filter reset when a modal opens ----------
     if (typeof jQuery !== 'undefined') {
         jQuery('.modal').on('shown.bs.modal', function () {
             jQuery(this).find('.collapse').removeClass('show');
         });
     }
 
-    // ---------- Status "i" popovers on OVERDUE rows ----------
+    /* =========================================================
+       4. STATUS "i" POPOVERS
+       ========================================================= */
     if (typeof jQuery !== 'undefined' && jQuery.fn.popover) {
         jQuery('.status-info-btn').popover();
-
-        // close other popovers when one opens, and close on outside click
         jQuery('.status-info-btn').on('click', function (e) {
             e.stopPropagation();
             jQuery('.status-info-btn').not(this).popover('hide');
@@ -1023,9 +1191,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ---------- Role / Plant -> User dependency ----------
+    /* =========================================================
+       5. ROLE / PLANT -> USER DEPENDENCY
+       ========================================================= */
     const roleRoot = document.getElementById('roleMs');
-    const plantRoot = document.getElementById('plantMs');   // null if plant filter hidden or single-plant
+    const plantRoot = document.getElementById('plantMs');
     const userRoot = document.getElementById('userMs');
     const userItems = document.getElementById('userMsItems');
     if (!userRoot || !userItems) return;
@@ -1046,12 +1216,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const visible = allUsers.filter(function (u) {
             const roleOk = !roleIds.length || roleIds.indexOf(String(u.role_id)) !== -1;
-
-            // Match on ANY of the user's plants (primary + assigned)
             const userPlantIds = (u.plant_ids || []).map(String);
             const plantOk = !plantIds.length ||
                 userPlantIds.some(function (id) { return plantIds.indexOf(id) !== -1; });
-
             return roleOk && plantOk;
         });
 

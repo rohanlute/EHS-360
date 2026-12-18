@@ -11,8 +11,9 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.db.models import Q, Count, Avg, Value, F, CharField
 from django.db.models.functions import Coalesce
-from django.http import JsonResponse
+from django.http import JsonResponse, request
 from django.core.paginator import EmptyPage, Paginator
+from django.template import context
 from django.urls import reverse
 from django.utils import timezone
 from django.db import transaction
@@ -36,23 +37,20 @@ ASSIGNABLE_ROLE_NAMES = ['ADMIN', 'HOD', 'PLANT HEAD', 'SAFETY MANAGER']
 # ====================================
 
 def _user_plant_ids(user):
-    """All plant ids a user belongs to: every assigned plant + the primary plant."""
-    ids = {p.id for p in user.assigned_plants.all()}
-    primary_id = getattr(user, 'plant_id', None)
-    if primary_id:
-        ids.add(primary_id)
-    return ids
+    """Return only explicitly assigned plant IDs."""
+    return set(user.assigned_plants.values_list('id', flat=True))
 
 
 def _has_all_plant_access(user):
-    """Admins / superusers can work on every plant."""
-    return bool(user.is_superuser or getattr(user, 'is_admin_user', False))
+    return bool(
+        user.is_superuser or getattr(user, 'is_admin_user', False)
+    )
 
 
 def _plants_for_user(user, plants_qs):
-    """Restrict a Plant queryset to the plants this user actually belongs to."""
     if _has_all_plant_access(user):
         return plants_qs
+
     return plants_qs.filter(id__in=_user_plant_ids(user))
 
 
@@ -122,7 +120,7 @@ def _users_for_plants(role_names, plant_ids):
 
 
 def _schedule_form_context(form, selected, action='Create', title='Schedule New Inspection', **extra):
-    """Context for schedule_form.html that keeps everything the user already ticked."""
+    user = extra.pop('user', None)
     context = {
         'form': form,
         'action': action,
@@ -133,6 +131,16 @@ def _schedule_form_context(form, selected, action='Create', title='Schedule New 
         'selected_sublocations': selected['sublocations'],
         'selected_users': selected['users'],
     }
+    if user is not None:
+        available_plants = _plants_for_user(
+            user,
+            Plant.objects.filter(is_active=True).order_by('name')
+        )
+
+        context['available_plants'] = available_plants
+        context['available_plants_data'] = list(
+            available_plants.values('id', 'name', 'code')
+        )
     context.update(extra)
     return context
 
@@ -1244,7 +1252,10 @@ def schedule_create(request):
     # ---------------------------- GET ----------------------------
     if request.method != 'POST':
         form = InspectionScheduleForm(user=user)
-        return render(request, template_name, _schedule_form_context(form, empty_selection))
+        return render(
+            request, template_name,
+            _schedule_form_context(form, empty_selection, user=user)
+        )
 
     # ---------------------------- POST ---------------------------
     form = InspectionScheduleForm(request.POST, user=user)
@@ -1427,7 +1438,10 @@ def schedule_create(request):
             messages.error(request, f'Error creating schedule: {exc}')
 
     # Validation failed or save failed: re-render with everything the user picked
-    return render(request, template_name, _schedule_form_context(form, selected))
+    return render(
+    request, template_name,
+    _schedule_form_context(form, selected, user=user)
+)
 
 
 @login_required
@@ -1543,6 +1557,7 @@ def schedule_edit(request, pk):
         action='Edit',
         title=f'Edit Schedule: {schedule.schedule_code}',
         schedule=schedule,
+        user=request.user,
     )
     return render(request, 'inspections/schedule_form.html', context)
 

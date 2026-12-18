@@ -1,5 +1,6 @@
 from django.contrib.auth.views import LoginView, LogoutView, PasswordResetConfirmView
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.template import context
 from django.views import View
 from django.views.generic import TemplateView, ListView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
@@ -456,10 +457,9 @@ class UserUpdateView(LoginRequiredMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         user = self.object
 
-        if self.request.user.is_superuser:
-            context['all_plants'] = Plant.objects.filter(is_active=True).order_by('name')
-        else:
-            context['all_plants'] = self.request.user.assigned_plants.filter(is_active=True).order_by('name')
+        context['all_plants'] = Plant.objects.filter(
+            is_active=True
+        ).order_by('name')
 
         context['user_assigned_plants'] = list(user.assigned_plants.values_list('id', flat=True))
         context['user_assigned_zones'] = list(user.assigned_zones.values_list('id', flat=True))
@@ -501,14 +501,14 @@ class UserUpdateView(LoginRequiredMixin, UpdateView):
         # Save plant/zone/location assignments
         assigned_plants = self.request.POST.getlist('assigned_plants')
 
-        if not self.request.user.is_superuser:
-            allowed_plant_ids = set(
-                self.request.user.assigned_plants.values_list('id', flat=True)
-            )
-            assigned_plants = [
-                str(pid) for pid in assigned_plants
-                if int(pid) in allowed_plant_ids
-            ]
+        # if not self.request.user.is_superuser:
+        #     allowed_plant_ids = set(
+        #         self.request.user.assigned_plants.values_list('id', flat=True)
+        #     )
+        #     assigned_plants = [
+        #         str(pid) for pid in assigned_plants
+        #         if int(pid) in allowed_plant_ids
+        #     ]
 
         user.assigned_plants.set(assigned_plants)
         user.plant = Plant.objects.filter(id__in=assigned_plants).first()

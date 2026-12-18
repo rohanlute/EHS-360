@@ -402,7 +402,7 @@
 </div>
 {% endblock %}
 {% block extra_js %}
-{{ selected_plants|json_script:"selectedPlantsData" }}
+{{ available_plants_data|json_script:"availablePlantsData" }}
 {{ selected_zones|json_script:"selectedZonesData" }}
 {{ selected_locations|json_script:"selectedLocationsData" }}
 {{ selected_sublocations|json_script:"selectedSublocationsData" }}
@@ -514,43 +514,37 @@
     loadUsers();    // users who belong to ANY ticked plant
   }
 
-  function loadPlants() {
+ function loadPlants() {
     var grid = $id('plantsGrid');
     grid.innerHTML = '<div class="loading-text">Loading plants...</div>';
 
-    fetch('/organizations/ajax/get-all-plants/')
-      .then(function (r) {
-        if (!r.ok) throw new Error('Network response was not ok');
-        return r.json();
-      })
-      .then(function (response) {
-        var list = [];
-        if (Array.isArray(response)) list = response;
-        else if (response && Array.isArray(response.plants)) list = response.plants;
-        else if (response && Array.isArray(response.data)) list = response.data;
+    var list = readJson('availablePlantsData', []);
 
-        grid.innerHTML = '';
-        if (!list.length) {
-          grid.innerHTML = '<div class="loading-text">No plants available</div>';
-          return;
-        }
+    grid.innerHTML = '';
 
-        list.forEach(function (plant) {
-          var label = '<strong>' + esc(plant.name) + '</strong>' +
-            (plant.code ? ' <small class="text-muted">(' + esc(plant.code) + ')</small>' : '');
-          grid.appendChild(buildCheckbox(
-            'selected_plants', plant.id, 'plant_' + plant.id, label,
-            'plant-checkbox', plantState.has(Number(plant.id)), onPlantsChanged
-          ));
-        });
-        onPlantsChanged();
-      })
-      .catch(function (error) {
-        console.error('Error loading plants:', error);
-        grid.innerHTML = '<div class="loading-text text-danger">Error loading plants</div>';
-      });
-  }
+    if (!list.length) {
+        grid.innerHTML = '<div class="loading-text">No assigned plants available</div>';
+        return;
+    }
 
+    list.forEach(function (plant) {
+        var label = '<strong>' + esc(plant.name) + '</strong>' +
+            (plant.code ? ' <small class="text-muted">(' +
+                esc(plant.code) + ')</small>' : '');
+
+        grid.appendChild(buildCheckbox(
+            'selected_plants',
+            plant.id,
+            'plant_' + plant.id,
+            label,
+            'plant-checkbox',
+            plantState.has(Number(plant.id)),
+            onPlantsChanged
+        ));
+    });
+
+    onPlantsChanged();
+}
   // ───────────────────────── Zones → Locations → Sub-locations ─────────────────────────
   function resetLevel(lv) {
     placeholder(lv.grid, lv.needMsg);

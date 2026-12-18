@@ -6,6 +6,7 @@
 
 {% block extra_css %}
 <style>
+/* ---------- existing multi-select filter styles ---------- */
 .ms-filter { width: 100%; position: relative; }
 .ms-filter .ms-toggle {
     width: 100%;
@@ -90,6 +91,116 @@
     justify-content: center;
     padding: 0;
 }
+
+/* ---------- compact, theme-matched pagination (centered) ---------- */
+.page-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;   /* center pagination + search together */
+    gap: 10px;
+    margin: 1rem 0 0.25rem;
+    flex-wrap: wrap;
+}
+
+.page {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px;
+    margin: 0;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+    list-style: none;
+}
+
+.page__numbers,
+.page__btn,
+.page__dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    margin: 0 2px;
+    font-size: 13px;
+    line-height: 1;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.page__numbers { color: #495057; }
+.page__numbers:hover { color: #007bff; background: #f1f6ff; }
+.page__numbers.active {
+    color: #fff;
+    background: #007bff;
+    border: 1px solid #007bff;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 123, 255, .35);
+}
+
+.page__dots {
+    color: #adb5bd;
+    cursor: default;
+    min-width: 20px;
+}
+
+.page__btn { color: #adb5bd; pointer-events: none; }
+.page__btn.active { color: #495057; pointer-events: auto; }
+.page__btn.active:hover { color: #007bff; background: #f1f6ff; }
+.page__btn i { font-size: 11px; }
+
+/* ---------- go-to-page box (compact, centered beside pagination) ---------- */
+.page-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+}
+.page-search__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #6c757d;
+    margin: 0;
+    white-space: nowrap;
+}
+.page-search__input {
+    width: 52px;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 13px;
+    color: #495057;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    outline: none;
+    text-align: center;
+}
+.page-search__input::-webkit-outer-spin-button,
+.page-search__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.page-search__input[type=number] { -moz-appearance: textfield; }
+.page-search__input:focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.15rem rgba(0, 123, 255, .15);
+}
+.page-search__btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    background: #007bff;
+    border: 1px solid #007bff;
+    color: #fff;
+}
+.page-search__btn:hover { background: #0069d9; border-color: #0069d9; color: #fff; }
 </style>
 {% endblock %}
 
@@ -241,19 +352,30 @@
                             </span>
                         </td>
                         <td>
-                            <div class="action-buttons-container">
+                           <div class="action-buttons-container">
                                 <a href="{% url 'accidents:incident_detail' incident.pk %}"
-                                   class="btn btn-sm btn-info" title="View">
+                                class="btn btn-sm btn-info" title="View">
                                     <i class="fas fa-eye"></i>
                                 </a>
                                 <a href="{% url 'accidents:incident_update' incident.pk %}"
-                                   class="btn btn-sm btn-warning" title="Edit">
+                                class="btn btn-sm btn-warning" title="Edit">
                                     <i class="fas fa-edit"></i>
                                 </a>
                                 <a href="{% url 'accidents:incident_pdf' incident.pk %}"
-                                   class="btn btn-sm btn-danger" title="Download PDF">
+                                class="btn btn-sm btn-danger" title="Download PDF">
                                     <i class="fas fa-file-pdf"></i>
                                 </a>
+
+                                {% if can_delete_incident %}
+                                <form method="post" action="{% url 'accidents:incident_delete' incident.pk %}"
+                                    style="display:inline;"
+                                    onsubmit="return confirm('Are you sure you want to delete incident {{ incident.report_number }}? This cannot be undone.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-dark" title="Delete">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
@@ -263,31 +385,24 @@
         </div>
 
         {% if is_paginated %}
-        <nav class="mt-3">
-            <ul class="pagination justify-content-center">
-                {% if page_obj.has_previous %}
-                <li class="page-item">
-                    <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
-                        <i class="fas fa-chevron-left"></i>
-                    </a>
-                </li>
-                {% endif %}
-
-                {% for num in page_obj.paginator.page_range %}
-                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                    <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
-                </li>
-                {% endfor %}
-
-                {% if page_obj.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
-                        <i class="fas fa-chevron-right"></i>
-                    </a>
-                </li>
-                {% endif %}
+        <div class="page-wrap">
+            <ul class="page" id="incidentPagination"
+                data-current="{{ page_obj.number }}"
+                data-total="{{ page_obj.paginator.num_pages }}">
+                <!-- Rendered by JS below -->
             </ul>
-        </nav>
+
+            <div class="page-search">
+                <label for="gotoPage" class="page-search__label">Go to</label>
+                <input id="gotoPage"
+                       type="number"
+                       class="page-search__input"
+                       min="1"
+                       max="{{ page_obj.paginator.num_pages }}"
+                       placeholder="#">
+                <button type="button" id="gotoBtn" class="page-search__btn">Go</button>
+            </div>
+        </div>
         {% endif %}
 
         {% else %}
@@ -307,6 +422,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
+    /* ---------- multi-select filters (unchanged) ---------- */
     function initMultiSelect(root) {
         const toggle = root.querySelector('.ms-toggle');
         const menu = root.querySelector('.ms-menu');
@@ -321,16 +437,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const noun = root.dataset.noun;
         const nounPl = root.dataset.nounPlural || (noun + 's');
 
-        function items() { return Array.from(root.querySelectorAll('.ms-item')); }
-        function checks() { return Array.from(root.querySelectorAll('.ms-cb')); }
+        const items = () => Array.from(root.querySelectorAll('.ms-item'));
+        const checks = () => Array.from(root.querySelectorAll('.ms-cb'));
 
         function updateLabel() {
             const n = checks().filter(c => c.checked).length;
             allCb.checked = (n === 0);
-            label.textContent = n === 0 ? allLabel
-                : `${n} ${n > 1 ? nounPl : noun} Selected`;
+            label.textContent = n === 0 ? allLabel : `${n} ${n > 1 ? nounPl : noun} Selected`;
         }
-
         function applySearch() {
             const q = search.value.trim().toLowerCase();
             let visible = 0;
@@ -343,26 +457,18 @@ document.addEventListener('DOMContentLoaded', function () {
             divider.style.display = q ? 'none' : '';
             emptyMsg.style.display = visible === 0 ? '' : 'none';
         }
-
         function closeMenu() {
-            if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) {
-                jQuery(toggle).dropdown('hide');
-            } else {
-                toggle.click();
-            }
+            if (typeof jQuery !== 'undefined' && jQuery.fn.dropdown) jQuery(toggle).dropdown('hide');
+            else toggle.click();
         }
-
         menu.addEventListener('click', e => e.stopPropagation());
-
         allCb.addEventListener('change', () => {
             if (allCb.checked) checks().forEach(c => c.checked = false);
             updateLabel();
         });
-
         root.addEventListener('change', e => {
             if (e.target.classList && e.target.classList.contains('ms-cb')) updateLabel();
         });
-
         search.addEventListener('input', applySearch);
         doneBtn.addEventListener('click', e => { e.preventDefault(); closeMenu(); });
 
@@ -370,12 +476,104 @@ document.addEventListener('DOMContentLoaded', function () {
             jQuery(root).on('shown.bs.dropdown', () => search.focus());
             jQuery(root).on('hidden.bs.dropdown', () => { search.value = ''; applySearch(); });
         }
-
         root.refresh = () => { updateLabel(); applySearch(); };
         root.refresh();
     }
-
     document.querySelectorAll('.ms-filter').forEach(initMultiSelect);
+
+    /* ---------- compact pagination + go-to-page ---------- */
+    const pagUl = document.getElementById('incidentPagination');
+    if (!pagUl) return;
+
+    const current = parseInt(pagUl.dataset.current, 10) || 1;
+    const total   = parseInt(pagUl.dataset.total, 10) || 1;
+
+    function urlForPage(page) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', page);
+        return url.pathname + '?' + url.searchParams.toString();
+    }
+
+/* Show: 1, 2, …, [current], …, (total-1), total
+   - If current is already in {1,2,total-1,total}, don't duplicate it
+   - Only ever shows at most 5 numbers (+ 2 dots) */
+    function buildPageItems(c) {
+    // Small total: just show all
+    if (total <= 4) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const edge = new Set([1, 2, total - 1, total]);
+    const items = [1, 2];
+
+    // Is current in the middle (not one of the edges)?
+    if (!edge.has(c)) {
+        items.push('…');
+        items.push(c);
+        items.push('…');
+    } else if (total - 1 > 3) {
+        // current is an edge page; just one dots gap
+        items.push('…');
+    }
+
+    items.push(total - 1, total);
+    return items;
+    }
+
+    function goTo(page) {
+        const p = parseInt(page, 10);
+        if (!Number.isInteger(p) || p < 1 || p > total) return;
+        window.location.href = urlForPage(p);
+    }
+
+    function renderPagination() {
+        const items = buildPageItems(current);
+        const li = [];
+
+        li.push(`<li class="page__btn ${current !== 1 ? 'active' : ''}" data-page="${current - 1}" title="Previous">
+                    <i class="fas fa-chevron-left"></i></li>`);
+
+        items.forEach(it => {
+            if (it === '…') li.push(`<li class="page__dots">…</li>`);
+            else li.push(`<li class="page__numbers ${it === current ? 'active' : ''}" data-page="${it}">${it}</li>`);
+        });
+
+        li.push(`<li class="page__btn ${current < total ? 'active' : ''}" data-page="${current + 1}" title="Next">
+                    <i class="fas fa-chevron-right"></i></li>`);
+
+        pagUl.innerHTML = li.join('');
+
+        pagUl.querySelectorAll('[data-page]').forEach(el => {
+            el.addEventListener('click', () => {
+                const cls = el.classList;
+                if (cls.contains('page__btn') && !cls.contains('active')) return;
+                if (cls.contains('page__dots')) return;
+                goTo(el.dataset.page);
+            });
+        });
+    }
+
+    renderPagination();
+
+    /* ---------- go-to-page search box ---------- */
+    const gotoInput = document.getElementById('gotoPage');
+    const gotoBtn   = document.getElementById('gotoBtn');
+
+    function goToFromInput() {
+        const raw = (gotoInput.value || '').trim();
+        if (raw === '') return;
+        const p = parseInt(raw, 10);
+        if (!Number.isInteger(p)) return;
+        if (p < 1) return goTo(1);
+        if (p > total) return goTo(total);
+        goTo(p);
+    }
+    if (gotoInput) {
+        gotoInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); goToFromInput(); }
+        });
+    }
+    if (gotoBtn) gotoBtn.addEventListener('click', goToFromInput);
 });
 </script>
 {% endblock %}

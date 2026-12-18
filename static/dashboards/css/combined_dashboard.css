@@ -149,7 +149,7 @@
 @media(max-width:560px){.ehs-dash .ehs-donut{width:180px;height:180px}.ehs-dash .ehs-donut:after{inset:31px}.ehs-dash .ehs-barrow{grid-template-columns:90px 1fr 34px}}
 
 /* ---------- one font size, chart heights, motion ---------- */
-.ehs-dash,.ehs-dash :is(h3,p,label,span,small,td,th,div,button,select,input,a,.btn,.badge,.form-control,.card-title,.nav-link){font-size:13px!important}
+.ehs-dash,.ehs-dash :is(h3,p,label,span,small,td,th,div,button,select,input,a,.btn,.badge,.form-control,.card-title,.nav-link){font-size:16px!important}
 .ehs-dash :is(.ehs-kpi strong,.ehsr-big){font-size:26px!important}
 .ehs-dash :is(.ehs-tools,.ehsr-tools) button{font-size:0!important}
 .ehs-dash #donut,.ehs-dash #barsOpenClosed,.ehs-dash #trend,.ehs-dash #riskDist,.ehs-dash #plantLoad,.ehs-dash #aging{width:100%;height:300px}
@@ -157,5 +157,10 @@
 .ehs-dash .card.ehs-chart:not(.ehs-full),.ehs-dash .ehsr-card:not(.ehsr-full),.ehs-dash .ehs-kpi{border-radius:12px;box-shadow:0 4px 16px rgba(27,49,74,.08);transition:transform .2s,box-shadow .2s;animation:ehs-in .4s ease}
 .ehs-dash .card.ehs-chart:not(.ehs-full):hover,.ehs-dash .ehsr-card:not(.ehsr-full):hover,.ehs-dash .ehs-kpi:hover{box-shadow:0 10px 26px rgba(27,49,74,.16)}
 .ehs-dash .ehs-kpi:hover{transform:translateY(-3px)}
+ /* Override the global 16px !important rule in combined_dashboard.css */
+.ehs-dash .ehsx-kpi .ehsx-label{font-size:15px!important;font-weight:700!important;color:#111827}
+.ehs-dash .ehsx-kpi .ehsx-ico{font-size:15px!important;color:#6b7280}
+.ehs-dash .ehsx-kpi .ehsx-value{font-size:31px!important;font-weight:800!important;line-height:1.25;margin-top:6px}
+.ehs-dash .ehsx-kpi .ehsx-sub{font-size:13px!important;color:#6b7280;margin-top:2px}
 @keyframes ehs-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ehs-dash *{animation:none!important;transition:none!important}}

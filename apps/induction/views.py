@@ -47,7 +47,7 @@ from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 from django.core.mail import EmailMultiAlternatives
 from apps.organizations.models import Plant
-
+from django.core.paginator import Paginator
 from .forms import (
     PARTICIPANT_FIELDS,
     InductionStartForm,
@@ -1793,28 +1793,38 @@ class ScorecardRowsMixin:
 class ScorecardListView(InductionLoginMixin, ScorecardRowsMixin, TemplateView):
     permission_code = "ACCESS_INDUCTION"
     template_name = "induction/scorecard_list.html"
+    PER_PAGE = 20                      # 20 rows per page
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         rows = self.get_rows()
+
+        # Stats should reflect ALL filtered rows, not just the current page
         total = len(rows)
         passed = sum(1 for row in rows if row["result"] == "PASS")
+
+        # -------- paginate: 20 per page --------
+        paginator = Paginator(rows, self.PER_PAGE)
+        page_number = self.request.GET.get("page") or 1
+        page_obj = paginator.get_page(page_number)     # handles invalid/out-of-range safely
+
         g = self.request.GET
         selected_plant_ids = [int(i) for i in g.getlist("plant") if i.isdigit()]
         selected_category_ids = [int(i) for i in g.getlist("category") if i.isdigit()]
         accessible_plants = get_induction_accessible_plants(self.request.user)
+
         ctx.update(
             {
-                "rows": rows,
+                # rows shown on this page (1..20, then 21..40, ...)
+                "rows": page_obj.object_list,
+                "page_obj": page_obj,
+
                 "categories": UserCategory.objects.filter(is_active=True),
                 "plants": accessible_plants,
                 "selected_plants": selected_plant_ids,
                 "selected_categories": selected_category_ids,
-                "selected_plant_objs": accessible_plants.filter(
-                    id__in=selected_plant_ids
-                ),
-                "selected_category_objs": UserCategory.objects.filter(
-                    id__in=selected_category_ids
-                ),
+                "selected_plant_objs": accessible_plants.filter(id__in=selected_plant_ids),
+                "selected_category_objs": UserCategory.objects.filter(id__in=selected_category_ids),
                 "filters": g,
                 "stats": {
                     "total": total,

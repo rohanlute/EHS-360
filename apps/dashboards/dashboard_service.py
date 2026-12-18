@@ -1,23 +1,27 @@
 # apps/dashboards/dashboard_service.py
 """
 Combined EHS dashboard: every number comes from these filtered querysets.
-All-activity buckets
+Activity is always one of Hazard / Injury / Inspection (default Hazard).
+
+Buckets (used for the "Observation status" matrix)
   Open        = Hazard REPORTED, Injury REPORTED, Inspection SCHEDULED
   In Progress = Hazard ACTION_ASSIGNED, Injury INVESTIGATION_IN_PROGRESS, Inspection IN_PROGRESS
   Closed      = Hazard CLOSED_LATE, Injury CLOSED, Inspection CLOSED
   Overdue     = Hazard OVERDUE, Injury pending statuses, Inspection OVERDUE / past due date
   Others      = everything else.  Cancelled inspection schedules are excluded.
 
-Date filter (?date_from / ?date_to, inclusive)
+Date filter (?date_from / ?date_to, inclusive; else the current financial year, 1 Apr - 31 Mar)
   Hazard = incident date, Injury = incident date, Inspection = scheduled date.
-  Trend and heatmap show the selected months (max 24), else the last 12 months.
 """
+import calendar
 from collections import defaultdict
-from datetime import timedelta
+from datetime import timedelta, date
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.db.models import (Q, F, Count, Case, When, Value, CharField, DateField, OuterRef, Subquery)
-from django.db.models.functions import Coalesce, TruncDate, TruncMonth
+from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncYear
+from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -27,16 +31,18 @@ from apps.organizations.models import Plant, Zone, Location, SubLocation, Depart
 from apps.hazards.models import Hazard, HazardActionItem
 from apps.accidents.models import Incident, IncidentType
 from apps.inspections.models import (InspectionSchedule, InspectionSubmission, InspectionFinding,
-                                     InspectionTemplate, InspectionCategory)
+                                     InspectionTemplate, InspectionCategory, InspectionResponse)
 
 User = get_user_model()
 
 BUCKETS = ['Open', 'In Progress', 'Closed', 'Overdue', 'Others']
 PENDING = ('Open', 'In Progress', 'Overdue')
-ACTIVITIES = ('All', 'Hazard', 'Injury', 'Inspection')
+ACTIVITIES = ('Hazard', 'Injury', 'Inspection')
 MODULES = ('Hazard', 'Injury', 'Inspection')
 INJURY_PENDING = ('ACTION_PLAN_PENDING', 'PENDING_APPROVAL', 'PENDING_CLOSE')
 OPEN_FINDING = ('OPEN', 'IN_PROGRESS')
+
+FY_START_MONTH = 4              # financial year runs April to March
 
 
 def _hazard_statuses():
@@ -56,18 +62,28 @@ FINDING_RISK = next((x.name for x in InspectionFinding._meta.fields
 
 
 # ============================================================ filters / permissions
+def _fy_start(d):
+    """Start year of the financial year (Apr-Mar) that contains date d."""
+    return d.year if d.month >= FY_START_MONTH else d.year - 1
+
+
 def parse_filters(g):
     ints = lambda n: [int(v) for v in g.getlist(n) if str(v).isdigit()]
     strs = lambda n: [v for v in g.getlist(n) if v]
-    act = g.get('activity', 'All')
+    act = g.get('activity', 'Hazard')
+    y = g.get('year') or ''
+    year = int(y) if y.isdigit() else _fy_start(timezone.localdate())   # year = financial-year START year
+    df, dt = parse_date(g.get('date_from') or ''), parse_date(g.get('date_to') or '')
+    if not (df or dt):                      # the financial year applies unless explicit dates are given
+        df, dt = date(year, FY_START_MONTH, 1), date(year + 1, FY_START_MONTH, 1) - timedelta(days=1)
     return dict(
         plants=ints('plants'), zones=ints('zones'), locations=ints('locations'),
         sublocations=ints('sublocations'), departments=ints('departments'),
         roles=ints('roles'), users=ints('users'),
-        activity=act if act in ACTIVITIES else 'All', status=strs('status'),
+        activity=act if act in ACTIVITIES else 'Hazard', status=strs('status'),
         hazard_types=strs('hazard_types'), risks=strs('risks'),
         templates=ints('templates'), categories=ints('categories'), incident_types=ints('incident_types'),
-        date_from=parse_date(g.get('date_from') or ''), date_to=parse_date(g.get('date_to') or ''),
+        date_from=df, date_to=dt, year=year,
     )
 
 
@@ -220,6 +236,130 @@ def _apply_status(H, I, S, f):
     return H, I, S.filter(eff_status__in=st)
 
 
+# ============================================================ inspection "No" answers -> hazards
+def _no_answer_conversion(f, pids):
+    """
+    Inspection 'No' answers (total) and how many were converted into hazards.
+
+    f    : parsed filters (date_from / date_to always set; zone / location /
+           sublocation / department are applied through the inspection schedule)
+    pids : access-scoped plant ids from _plant_scope(). An empty list means the
+           user can see no plants, so the result is empty (never "all plants").
+    """
+    qs = InspectionResponse.objects.filter(answer='No')
+
+    if f['date_from']:
+        qs = qs.filter(answered_at__date__gte=f['date_from'])
+    if f['date_to']:
+        qs = qs.filter(answered_at__date__lte=f['date_to'])
+
+    sched = 'submission__schedule__'
+    qs = qs.filter(**{sched + 'plants__id__in': pids})
+    if f['zones']:
+        qs = qs.filter(**{sched + 'zones__id__in': f['zones']})
+    if f['locations']:
+        qs = qs.filter(**{sched + 'locations__id__in': f['locations']})
+    if f['sublocations']:
+        qs = qs.filter(**{sched + 'sublocations__id__in': f['sublocations']})
+    if f['departments']:
+        qs = qs.filter(**{sched + 'department_id__in': f['departments']})
+
+    converted_q = Q(converted_to_hazard__isnull=False)
+    agg = qs.aggregate(total=Count('id', distinct=True),
+                       converted=Count('id', filter=converted_q, distinct=True))
+    total, converted = agg['total'] or 0, agg['converted'] or 0
+
+    rows = (qs.order_by()
+            .values(name=Coalesce(sched + 'plants__name', Value('Unassigned', output_field=CharField())))
+            .annotate(total=Count('id', distinct=True),
+                      converted=Count('id', filter=converted_q, distinct=True))
+            .order_by('-total', 'name')[:15])
+
+    q = [('plants', i) for i in f['plants']]
+    if f['date_from']: q.append(('date_from', f['date_from'].isoformat()))
+    if f['date_to']: q.append(('date_to', f['date_to'].isoformat()))
+    if f['activity'] == 'Inspection':
+        q += [('templates', i) for i in f['templates']] + [('category', i) for i in f['categories']]
+    url = reverse('inspections:no_answers_list') + ('?' + urlencode(q) if q else '')
+
+    return dict(
+        url=url,
+        total=total, converted=converted, pending=total - converted,
+        rate=round(converted * 100 / total, 1) if total else 0,
+        by_plant=[dict(name=r['name'], total=r['total'], converted=r['converted'],
+                       pending=r['total'] - r['converted']) for r in rows])
+
+
+# ============================================================ list-page links
+LIST_URLS = {'Hazard': 'hazards:hazard_list',
+             'Injury': 'accidents:incident_list',
+             'Inspection': 'inspections:schedule_list'}
+
+# Dashboard bucket -> real statuses of each module
+BUCKET_MAP = {
+    'Hazard': {'Open': ['REPORTED'], 'In Progress': ['ACTION_ASSIGNED'],
+               'Closed': ['CLOSED_LATE'], 'Overdue': ['OVERDUE']},
+    'Injury': {'Open': ['REPORTED'], 'In Progress': ['INVESTIGATION_IN_PROGRESS'],
+               'Closed': ['CLOSED'], 'Overdue': list(INJURY_PENDING)},
+    'Inspection': {'Open': ['SCHEDULED'], 'In Progress': ['IN_PROGRESS'],
+                   'Closed': ['CLOSED'], 'Overdue': ['OVERDUE']},
+}
+
+
+def _bucket_statuses(module, bucket, all_keys):
+    mapped = BUCKET_MAP[module]
+    if bucket != 'Others':
+        return mapped[bucket]
+    used = {s for v in mapped.values() for s in v}
+    return [k for k in all_keys if k not in used]
+
+
+def _list_url(module, f, statuses=None, extra=None):
+    """Link to the module's list page carrying the dashboard filters the list understands."""
+    q = [('plants', i) for i in f['plants']]
+    mine = f['activity'] == module
+    if module == 'Hazard':
+        if mine:
+            q += [('hazard_types', v) for v in f['hazard_types']]
+            q += [('risk_levels', v) for v in f['risks']]
+        dfrom, dto = 'date_from', 'date_to'
+    elif module == 'Injury':
+        for k in ('zones', 'locations', 'sublocations'):
+            q += [(k, i) for i in f[k]]
+        if mine:
+            q += [('incident_types', i) for i in f['incident_types']]
+        dfrom, dto = 'date_from', 'date_to'
+    else:
+        if mine:
+            q += [('templates', i) for i in f['templates']]
+        dfrom, dto = 'from_date', 'to_date'
+    if f['date_from']: q.append((dfrom, f['date_from'].isoformat()))
+    if f['date_to']: q.append((dto, f['date_to'].isoformat()))
+    q += [('statuses', s) for s in (statuses or [])]
+    q += list(extra or [])
+    return reverse(LIST_URLS[module]) + ('?' + urlencode(q) if q else '')
+
+
+def _pending_statuses(module):
+    m = BUCKET_MAP[module]
+    return m['Open'] + m['In Progress'] + m['Overdue']
+
+
+def _active_statuses(module):
+    m = BUCKET_MAP[module]
+    return m['Open'] + m['In Progress']
+
+
+def _month_bounds(key):
+    """'2026-04' -> (date(2026,4,1), date(2026,4,30))"""
+    y, m = map(int, key.split('-'))
+    return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+
+
+def _bucket_url(module, f, statuses):
+    return _list_url(module, f, statuses) if statuses else None
+
+
 # ============================================================ aggregation helpers
 def _counts(qs, field):
     return {r[field]: r['n'] for r in qs.order_by().values(field).annotate(n=Count('id', distinct=True))}
@@ -245,7 +385,7 @@ def _range_months(f, today, default=12, cap=24):
     """Months to chart: the selected date range (max `cap` months), else the last `default`."""
     if not (f['date_from'] or f['date_to']):
         return _month_keys(default, today)
-    end = f['date_to'] or today
+    end = min(f['date_to'] or today, today)
     end_i = end.year * 12 + end.month - 1
     start_i = (f['date_from'].year * 12 + f['date_from'].month - 1) if f['date_from'] else end_i - (default - 1)
     start_i = max(start_i, end_i - (cap - 1))
@@ -259,6 +399,33 @@ def _monthly(qs, field):
     for r in qs.order_by().annotate(m=TruncMonth(field)).values('m').annotate(n=Count('id', distinct=True)):
         if r['m']: out[r['m'].strftime('%Y-%m')] += r['n']
     return out
+
+
+def _heat_months(f, today):
+    """Financial year Apr..Mar. Current FY: April up to the current month (a new April
+    starts a fresh FY and drops all earlier months). Past FY: the full 12 months."""
+    y = f.get('year') or _fy_start(today)
+    cur = _fy_start(today)
+    first = y * 12 + FY_START_MONTH - 1
+    if y < cur:
+        last = first + 11
+    elif y == cur:
+        last = today.year * 12 + today.month - 1
+    else:
+        last = first
+    return [f'{i // 12}-{i % 12 + 1:02d}' for i in range(first, last + 1)]
+
+
+def _years(user):
+    """Years that have data (plus the current year), ascending."""
+    f0 = dict(parse_filters(QueryDict('')), activity='All', date_from=None, date_to=None, status=[])
+    H, I, S, _ = _base(user, f0)
+    ys = {timezone.localdate().year}
+    for qs, fld in ((H, 'incident_datetime'), (I, 'incident_date'), (S, 'scheduled_date')):
+        for r in qs.order_by().annotate(y=TruncYear(fld)).values('y').distinct():
+            if r['y']:
+                ys.add(r['y'].year)
+    return sorted(ys)
 
 
 # ============================================================ table / drill-down rows
@@ -364,26 +531,29 @@ def build_dashboard(user, g):
               'Inspection': (S0, S, 'eff_status', insp_statuses)}
 
     # status dropdown (counted before the status filter) and status chart (after it)
-    if act == 'All':
-        before = defaultdict(int)
-        for qs in (H0, I0, S0):
-            for k, n in _counts(qs, 'bucket').items(): before[k] += n
-        status_options = [dict(value=b, label=b, count=before.get(b, 0)) for b in BUCKETS]
-        cnt = {m: _counts(q, 'bucket') for m, q in zip(MODULES, (H, I, S))}
-        rows = [dict(key=b, label=b, counts={m: cnt[m].get(b, 0) for m in MODULES}) for b in BUCKETS]
-    else:
-        qs0, qs, field, opts = module[act]
-        before, after = _counts(qs0, field), _counts(qs, field)
-        status_options = [dict(value=k, label=l, count=before.get(k, 0)) for k, l in opts]
-        rows = [dict(key=k, label=l, counts={act: after.get(k, 0)}) for k, l in opts]
+    qs0, qs, field, opts = module[act]
+    before, after = _counts(qs0, field), _counts(qs, field)
+    status_options = [dict(value=k, label=l, count=before.get(k, 0)) for k, l in opts]
+    rows = [dict(key=k, label=l, counts={act: after.get(k, 0)},
+                 urls={act: _list_url(act, f, [k])}) for k, l in opts]
+    status_cards = ([dict(key='TOTAL', label='Total', count=sum(before.values()), url=_list_url(act, f))]
+                    + [dict(key=k, label=l, count=before.get(k, 0), url=_list_url(act, f, [k]))
+                       for k, l in opts])
     for r in rows: r['total'] = sum(r['counts'].values())
-    matrix = dict(mode=act, modules=list(MODULES) if act == 'All' else [act], rows=rows)
+    matrix = dict(mode=act, modules=[act], rows=rows)
+
+    # Hazard / Injury / Inspection total cards (sum of all their statuses)
+    Ht, It, St, _p = _base(user, dict(f, activity='All', status=[]))
+    tot = {'Hazard': Ht.count(), 'Injury': It.count(), 'Inspection': St.count()}
+    tot[act] = sum(o['count'] for o in status_options)  # active card equals the sum of the status cards
+    totals = [dict(module=m, label='Total ' + lbl, count=tot[m], url=_list_url(m, f))
+              for m, lbl in (('Hazard', 'Hazards'), ('Injury', 'Injuries'), ('Inspection', 'Inspections'))]
 
     # KPIs
     nH, nI, nS = H.count(), I.count(), S.count()
     bt = defaultdict(int)
-    for qs in (H, I, S):
-        for k, n in _counts(qs, 'bucket').items(): bt[k] += n
+    for q_ in (H, I, S):
+        for k, n in _counts(q_, 'bucket').items(): bt[k] += n
     done = S.filter(submission__isnull=False).distinct().count()
     kpis = dict(total=nH + nI + nS, open=bt['Open'], in_progress=bt['In Progress'], closed=bt['Closed'],
                 overdue=bt['Overdue'], others=bt['Others'],
@@ -394,38 +564,51 @@ def build_dashboard(user, g):
                     status__in=OPEN_FINDING, submission__schedule_id__in=S.values('pk')).count())
 
     sev = _counts(H, 'severity')
-    risk = [dict(key=k, label=l, count=sev.get(k, 0)) for k, l in reversed(Hazard.SEVERITY_CHOICES)]
+    risk = [dict(key=k, label=l, count=sev.get(k, 0),
+                 url=_list_url('Hazard', dict(f, risks=[k]), f['status'] or None))
+            for k, l in reversed(Hazard.SEVERITY_CHOICES)]
 
-    # monthly trend: the selected date range, else the last 12 months
+    # monthly trend: the selected date range / year
     months = _range_months(f, today)
     th, ti = _monthly(H, 'incident_datetime'), _monthly(I, 'incident_date')
     tsub = _monthly(InspectionSubmission.objects.filter(schedule_id__in=S.values('pk')), 'submitted_at')
     trend = dict(labels=months, hazards=[th.get(k, 0) for k in months],
                  injuries=[ti.get(k, 0) for k in months], inspections=[tsub.get(k, 0) for k in months])
+    trend['urls'] = [_list_url(act, dict(f, date_from=a, date_to=b), f['status'] or None)
+                     for a, b in map(_month_bounds, months)]
 
     # open workload (Open + In Progress + Overdue)
-    def workload(key_h, key_i, key_s, names, limit=12):
-        tot = defaultdict(lambda: defaultdict(int))
-        for qs, k in ((H, key_h), (I, key_i), (S, key_s)):
-            for key, bs in _bucket_by(qs, k).items():
-                for b, n in bs.items(): tot[key][b] += n
-        out = [dict(name=names.get(k, 'Unassigned'), open=sum(v.get(b, 0) for b in PENDING),
-                    overdue=v.get('Overdue', 0)) for k, v in tot.items()]
+    def workload(key_h, key_i, key_s, names, limit=12, url_fn=None):
+        tot_ = defaultdict(lambda: defaultdict(int))
+        for q_, k in ((H, key_h), (I, key_i), (S, key_s)):
+            for key, bs in _bucket_by(q_, k).items():
+                for b, n in bs.items(): tot_[key][b] += n
+        out = [dict(id=k, name=names.get(k, 'Unassigned'), open=sum(v.get(b, 0) for b in PENDING),
+                    overdue=v.get('Overdue', 0), **(url_fn(k) if url_fn and k is not None else {}))
+               for k, v in tot_.items()]
         return sorted([r for r in out if r['open']], key=lambda r: -r['open'])[:limit]
 
     plant_names = {p.id: p.name for p in plants}
     people = {u.id: u.get_full_name() for u in User.objects.filter(
         id__in=set(H.values_list('assigned_to_id', flat=True)) | set(I.values_list('assigned_to_id', flat=True))
         | set(S.values_list('assigned_to_id', flat=True)))}
-    plant_load = workload('plant_id', 'plant_id', 'plants__id', plant_names)
-    dept_load = workload('dept_id', 'dept_id', 'dept_id', dept_names)
+    pend, active, over = _pending_statuses(act), _active_statuses(act), BUCKET_MAP[act]['Overdue']
+
+    def links(fx, extra=None):
+        return dict(url=_list_url(act, fx, pend, extra), url_active=_list_url(act, fx, active, extra),
+                    url_overdue=_list_url(act, fx, over, extra))
+
+    plant_load = workload('plant_id', 'plant_id', 'plants__id', plant_names,
+                          url_fn=lambda k: links(dict(f, plants=[k])))
+    dept_load = workload('dept_id', 'dept_id', 'dept_id', dept_names,
+                         url_fn=lambda k: links(f, [('departments', k)]))
     person_load = workload('assigned_to_id', 'assigned_to_id', 'assigned_to_id', people, 10)
 
     # aging of pending items (always measured from today)
     d = lambda n: today - timedelta(days=n)
 
-    def aging(qs, lookup):
-        p = qs.filter(bucket__in=PENDING)
+    def aging(q_, lookup):
+        p = q_.filter(bucket__in=PENDING)
         q = lambda **kw: Q(**{lookup + k: v for k, v in kw.items()})
         return [p.filter(q(__gte=d(7))).count(), p.filter(q(__lt=d(7)), q(__gte=d(15))).count(),
                 p.filter(q(__lt=d(15)), q(__gte=d(30))).count(), p.filter(q(__lt=d(30))).count()]
@@ -433,24 +616,36 @@ def build_dashboard(user, g):
     ag = [sum(x) for x in zip(aging(H, 'incident_datetime__date'), aging(I, 'incident_date'),
                               aging(S, 'scheduled_date'))]
     aging_rows = [dict(label=l, count=n) for l, n in zip(['0–7 days', '8–15 days', '16–30 days', '>30 days'], ag)]
+    one = timedelta(days=1)
+    windows = [(d(7), today), (d(15), d(7) - one), (d(30), d(15) - one), (None, d(30) - one)]
+    for row, (a, b) in zip(aging_rows, windows):
+        if f['date_from'] and (a is None or a < f['date_from']): a = f['date_from']
+        if f['date_to'] and (b is None or b > f['date_to']): b = f['date_to']
+        row['url'] = _list_url(act, dict(f, date_from=a, date_to=b), pend)
 
-    # plant x month closure heatmap (same months as the trend)
-    hm_months = months
-    cell = defaultdict(lambda: [0, 0])
+    # plant x month performance (closed / overdue / total per plant and month)
+    hm_months = _heat_months(f, today)
+    cell = defaultdict(lambda: [0, 0, 0])      # total, closed, overdue
 
-    def heat(qs, key, field, closed_q):
-        for r in qs.order_by().annotate(m=TruncMonth(field)).values(key, 'm').annotate(
-                t=Count('id', distinct=True), c=Count('id', filter=closed_q, distinct=True)):
+    def heat(q_, key, fld, closed_q):
+        for r in q_.order_by().annotate(m=TruncMonth(fld)).values(key, 'm').annotate(
+                t=Count('id', distinct=True), c=Count('id', filter=closed_q, distinct=True),
+                o=Count('id', filter=Q(bucket='Overdue'), distinct=True)):
             if r['m'] and r['m'].strftime('%Y-%m') in hm_months and r[key] in plant_names:
                 x = cell[(r[key], r['m'].strftime('%Y-%m'))]
-                x[0] += r['t']
-                x[1] += r['c']
+                x[0] += r['t']; x[1] += r['c']; x[2] += r['o']
 
     heat(H, 'plant_id', 'incident_datetime', Q(eff__in=('CLOSED', 'CLOSED_LATE')))
     heat(I, 'plant_id', 'incident_date', Q(status='CLOSED'))
     heat(S, 'plants__id', 'scheduled_date', Q(eff_status__in=('CLOSED', 'CLOSED_LATE')))
-    heatmap = dict(months=hm_months, rows=[dict(name=p.name, values=[
-        round(cell[(p.id, m)][1] * 100 / cell[(p.id, m)][0]) if cell[(p.id, m)][0] else None
+    mb, st = [_month_bounds(m) for m in hm_months], (f['status'] or None)
+    heatmap = dict(months=hm_months, rows=[dict(
+        id=p.id, name=p.name, url=_list_url(act, dict(f, plants=[p.id]), st),
+        urls=[_list_url(act, dict(f, plants=[p.id], date_from=a, date_to=b), st) for a, b in mb],
+        values=[round(cell[(p.id, m)][1] * 100 / cell[(p.id, m)][0]) if cell[(p.id, m)][0] else None
+                for m in hm_months]) for p in plants])
+    plant_month = dict(months=hm_months, rows=[dict(name=p.name, cells=[
+        dict(total=cell[(p.id, m)][0], closed=cell[(p.id, m)][1], overdue=cell[(p.id, m)][2])
         for m in hm_months]) for p in plants])
 
     tables = dict(
@@ -460,10 +655,13 @@ def build_dashboard(user, g):
         recent=_rows(H, I, S, 6, oldest_first=False))
 
     echo = {k: (v.isoformat() if hasattr(v, 'isoformat') else v) for k, v in f.items()}
-    out = dict(filters=echo, kpis=kpis, status_options=status_options, matrix=matrix,
+    out = dict(filters=echo, kpis=kpis, status_cards=status_cards, totals=totals,
+               status_options=status_options, matrix=matrix,
                activity_mix=dict(Hazard=nH, Injury=nI, Inspection=nS), risk=risk,
                trend=trend, plant_load=plant_load, dept_load=dept_load, person_load=person_load,
-               aging=aging_rows, heatmap=heatmap, tables=tables,
+               aging=aging_rows, heatmap=heatmap, plant_month=plant_month, tables=tables,
+               years=_years(user), year=f['year'],
+               no_answer_conv=_no_answer_conversion(f, pids),
                generated_at=timezone.now().isoformat(timespec='seconds'))
     out.update(_report(H, I, S, plants, dept_names))
     return out
