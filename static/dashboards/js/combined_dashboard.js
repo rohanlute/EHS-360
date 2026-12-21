@@ -2,15 +2,18 @@
 'use strict';
 
 const DATA_URL = window.DASHBOARD_DATA_URL;
+const ACTIVITIES = ['Hazard', 'Injury', 'Inspection'];
 const state = {
   filters: {
     plants: [], zones: [], locations: [], sublocations: [],
     departments: [], roles: [], users: [],
-    activity: 'All', status: [],
+    activity: 'Hazard', status: [],
     hazard_types: [], risks: [],
     templates: [], categories: [], incident_types: [],
     date_from: '', date_to: '',
   },
+  filtersOn: false,   // filters are sent to the server only while the toggle is ON
+  year: null,
   options: null,
   data: null,
 };
@@ -19,14 +22,18 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const fmt = n => (n == null ? '—' : Number(n).toLocaleString());
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const go = u => { if (u) window.location.href = u; };   // redirect to a list page
 
 async function getJSON(mode) {
   const q = new URLSearchParams({ mode });
+  const gated = mode !== 'options' && !state.filtersOn;      // toggle OFF: only activity (+ year)
   for (const k in state.filters) {
+    if (gated && k !== 'activity') continue;
     const v = state.filters[k];
     if (Array.isArray(v)) v.forEach(x => x !== '' && x != null && q.append(k, x));
     else if (v !== '' && v != null) q.set(k, v);
   }
+  if (state.year) q.set('year', state.year);
   const r = await fetch(DATA_URL + '?' + q, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
@@ -66,8 +73,6 @@ function msc(key, label, list, parentEl) {
   const q = s => field.querySelector(s);
   const pop = q('.mspop'), search = q('.search'), opts = q('.opts');
   const selected = () => state.filters[key].map(String);
-  const snapshot = () => selected().sort().join();
-  let before = snapshot();
   const visible = () => list.filter(o => String(o.name).toLowerCase().includes(search.value.trim().toLowerCase()));
 
   function render() {
@@ -84,14 +89,14 @@ function msc(key, label, list, parentEl) {
     q('.cnt').textContent = sel.length;
     q('.cnt').hidden = !sel.length;
   }
-  function open() { msOpen = key; render(); pop.classList.add('show'); }
 
-  // Closing/Apply only saves the selection into state.filters.
-  // Actual filtering/reloading happens when the Filter button is clicked.
+  let snap = [];
+  function open() { snap = state.filters[key].slice(); msOpen = key; render(); pop.classList.add('show'); }
+
+  // Closing without Apply (outside click, Esc, another dropdown) discards the pending selection.
   pop.closeMs = () => {
-    pop.classList.remove('show');
-    msOpen = null;
-    before = snapshot();
+    if (pop.classList.contains('show')) { state.filters[key] = snap; sync(); }
+    pop.classList.remove('show'); msOpen = null;
   };
 
   q('.msbtn').addEventListener('click', () => {
@@ -114,7 +119,12 @@ function msc(key, label, list, parentEl) {
     state.filters[key] = [...new Set([...selected(), ...visible().map(o => String(o.id))])];
     render(); sync();
   });
-  q('[data-act=done]').addEventListener('click', () => pop.closeMs());
+  // Apply: save the selection and reload the data right away.
+  q('[data-act=done]').addEventListener('click', () => {
+    const changed = JSON.stringify([...selected()].sort()) !== JSON.stringify([...snap].map(String).sort());
+    pop.classList.remove('show'); msOpen = null;
+    if (changed) onFilterChange(key);   // reloads options + data, and resets dependent dropdowns
+  });
 
   sync();
   if (msOpen === key) open();
@@ -127,17 +137,26 @@ function rebuildGlobalGrid() {
   grid.innerHTML = '';
   const o = state.options;
 
+  // ---- Activity dropdown (first field, default: Hazard) ----
+  const actField = document.createElement('div');
+  actField.className = 'ehs-field';
+  actField.innerHTML = `
+    <label for="activitySelect">Activity</label>
+    <select id="activitySelect" class="form-control">
+      ${ACTIVITIES.map(a =>
+        `<option value="${a}" ${state.filters.activity === a ? 'selected' : ''}>${a}</option>`
+      ).join('')}
+    </select>`;
+  grid.appendChild(actField);
+  actField.querySelector('#activitySelect').addEventListener('change', e => {
+    setActivity(e.target.value);
+  });
+
   [['plants', 'Plant'], ['zones', 'Zone'], ['locations', 'Location'], ['sublocations', 'Sublocation'],
    ['departments', 'Department'], ['roles', 'Role'], ['users', 'Users']]
     .forEach(([key, label]) => msc(key, label, o[key] || [], grid));
 
-  const act = document.createElement('div');
-  act.className = 'ehs-field';
-  act.innerHTML = `<label>Activity</label>
-    <select class="form-control" id="fActivity"><option value="All">All Activities</option><option>Hazard</option><option>Injury</option><option>Inspection</option></select>`;
-  grid.appendChild(act);
-
-  // date range: From date / To date
+  // date range: From date / To date (applies as soon as it changes)
   [['date_from', 'From date'], ['date_to', 'To date']].forEach(([key, label]) => {
     const f = document.createElement('div');
     f.className = 'ehs-field';
@@ -146,40 +165,28 @@ function rebuildGlobalGrid() {
     f.querySelector('input').addEventListener('change', e => {
       state.filters[key] = e.target.value;
       const { date_from: a, date_to: b } = state.filters;
-      if (a && b && a > b) { // keep the range valid
+      if (a && b && a > b) {
         const other = key === 'date_from' ? 'date_to' : 'date_from';
         state.filters[other] = e.target.value;
         const el = $('#f_' + other);
         if (el) el.value = e.target.value;
       }
-      // applied when the Filter button is pressed
+      refresh();
     });
   });
 
-  // module filters (Status, Hazard type, ...) continue in this same row, right after To date
   const holder = document.createElement('div');
   holder.id = 'activityFilters';
   holder.style.display = 'contents';
   grid.appendChild(holder);
 
-  // Filter + Reset buttons: last items in the row, right of the last dropdown
   const btns = document.createElement('div');
   btns.className = 'ehs-field ehs-btnfield';
   btns.innerHTML = `
-    <button type="button" class="btn btn-primary" id="btnFilter"><i class="fas fa-filter mr-1"></i>Filter</button>
     <button type="button" class="btn btn-secondary" id="btnReset"><i class="fas fa-redo mr-1"></i>Reset</button>`;
   grid.appendChild(btns);
 
-  const sel = act.querySelector('select');
-  sel.value = state.filters.activity;
-  sel.addEventListener('change', e => {
-    state.filters.activity = e.target.value;
-    ['status', 'hazard_types', 'risks', 'templates', 'categories', 'incident_types']
-      .forEach(k => { state.filters[k] = []; });
-    refresh();
-  });
-
-  renderActivityFilters(); // the grid was just rebuilt, so refill the module filters
+  renderActivityFilters();
 }
 
 function renderActivityFilters() {
@@ -187,7 +194,6 @@ function renderActivityFilters() {
   if (!box) return;
   box.innerHTML = '';
 
-  // module dropdowns: [filter key, label, option list]; none when Activity is All
   const extra = {
     Hazard: [['hazard_types', 'Hazard type'], ['risks', 'Risk']],
     Injury: [['incident_types', 'Injury type']],
@@ -230,35 +236,105 @@ function onFilterChange(changedKey) {
   if (changedKey === 'zones') { state.filters.locations = []; state.filters.sublocations = []; }
   if (changedKey === 'locations') { state.filters.sublocations = []; }
   if (['departments', 'roles', 'plants'].includes(changedKey)) state.filters.users = [];
+  setFiltersOn(true);          // applying a filter means filters must be on
   reloadOptions().then(refresh);
 }
 
-/* ---------- RENDER DATA ---------- */
-function renderKPIs(d) {
-  const k = d.kpis || {};
-  const cells = [
-    ['Total EHS', k.total, 'Activities', 'blue', 'fa-layer-group'],
-    ['Open', k.open, 'Reported / Scheduled', 'blue', 'fa-folder-open'],
-    ['In Progress', k.in_progress, 'Action assigned', 'teal', 'fa-spinner'],
-    ['Closed', k.closed, 'Closed Late / Closed', 'green', 'fa-check-circle'],
-    ['Overdue', k.overdue, 'Past deadline', 'red', 'fa-exclamation-circle'],
-    ['Others', k.others, 'Remaining statuses', 'gray', 'fa-ellipsis-h'],
-  ];
-  $('#kpis').innerHTML = cells.map(([t, v, s, tone, icon]) => `
-    <div class="ehs-kpi tone-${tone}">
-      <div class="ehs-kpi-top"><span>${t}</span><i class="fas ${icon} text-muted"></i></div>
-      <strong>${fmt(v || 0)}</strong><small>${s}</small>
-    </div>`).join('');
+/* ---------- FILTER TOGGLE / YEAR / ACTIVITY ---------- */
+function setFiltersOn(on, reload) {
+  if (state.filtersOn === on) return;
+  state.filtersOn = on;
+  const box = $('#filterToggle');
+  if (box) { box.checked = on; box.setAttribute('aria-checked', on); }
+  const grid = $('#globalFilters');
+  if (grid) grid.style.display = on ? '' : 'none';
+  $('#filterCard')?.classList.toggle('ehsx-off', !on);
+  if ($('#filterToggleText')) $('#filterToggleText').textContent = on ? 'Filters: On' : 'Filters: Off';
+  if (reload) refresh();
+}
+
+function setActivity(name) {
+  if (!ACTIVITIES.includes(name) || state.filters.activity === name) return;
+  state.filters.activity = name;
+  ['status', 'hazard_types', 'risks', 'templates', 'categories', 'incident_types'].forEach(k => { state.filters[k] = []; });
+  const sel = $('#activitySelect');
+  if (sel) sel.value = name;
+  refresh();
+}
+
+function setYear(y) {
+  if (String(state.year) === String(y)) return;
+  state.year = String(y);
+  refresh();
+}
+
+// The year dropdown was removed from the page; this is a no-op when #yearSelect is missing.
+function renderYears(d) {
+  const s = $('#yearSelect');
+  if (!s || !d.years) return;
+  const sig = d.years.join(',');
+  if (s.dataset.sig !== sig) {
+    s.innerHTML = d.years.map(y => `<option value="${y}">${y}</option>`).join('');
+    s.dataset.sig = sig;
+  }
+  s.value = String(d.year);
+  state.year = String(d.year);
+}
+
+/* ---------- STAT CARDS ---------- */
+const norm = k => String(k).toUpperCase().replace(/\s+/g, '_');
+function colorFor(key) {
+  const k = norm(key);
+  if (k === 'TOTAL') return '#1e88e5';
+  if (k.includes('OVERDUE')) return '#dc2626';
+  if (k.includes('CLOSED')) return '#16a34a';
+  if (k.includes('PROGRESS') || k.includes('ASSIGNED') || k.includes('INVESTIGATION')) return '#14b8a6';
+  if (['OPEN', 'REPORTED', 'SCHEDULED'].includes(k)) return '#1e88e5';
+  return '#6b7280';
+}
+function iconFor(key) {
+  const k = norm(key);
+  if (k === 'TOTAL') return 'fa-layer-group';
+  if (k.includes('OVERDUE')) return 'fa-exclamation-circle';
+  if (k.includes('CLOSED')) return 'fa-check-circle';
+  if (k.includes('PROGRESS') || k.includes('ASSIGNED') || k.includes('INVESTIGATION')) return 'fa-spinner';
+  if (['OPEN', 'REPORTED', 'SCHEDULED'].includes(k)) return 'fa-folder-open';
+  return 'fa-ellipsis-h';
+}
+const MOD_META = {
+  Hazard: { icon: 'fa-exclamation-triangle', color: '#ff9800' },
+  Injury: { icon: 'fa-file-medical', color: '#dc3545' },
+  Inspection: { icon: 'fa-clipboard-check', color: '#1e90ff' },
+};
+
+function cardHtml(o) {
+  const inner = `<div class="ehsx-head"><span class="ehsx-label">${esc(o.label)}</span><i class="fas ${o.icon} ehsx-ico"></i></div>
+    <div class="ehsx-value">${fmt(o.count)}</div><div class="ehsx-sub">${esc(o.sub)}</div>`;
+  const style = ` style="border-top-color:${o.color}"`, cls = 'ehsx-kpi' + (o.active ? ' is-active' : '');
+  return o.url ? `<a class="${cls}" href="${esc(o.url)}"${style}>${inner}</a>` : `<div class="${cls}"${style}>${inner}</div>`;
+}
+
+function renderStatCards(d) {
+  const act = state.filters.activity;
+  $('#totalCards').innerHTML = (d.totals || []).map(t => {
+    const m = MOD_META[t.module] || { icon: 'fa-layer-group', color: '#6b7280' };
+    return cardHtml({ label: t.label, count: t.count, sub: 'Sum of all statuses', icon: m.icon, color: m.color, url: t.url, active: t.module === act });
+  }).join('');
+  $('#kpis').innerHTML = (d.status_cards || []).map(c => cardHtml({
+    label: c.label, count: c.count, icon: iconFor(c.key), color: colorFor(c.key), url: c.url,
+    sub: norm(c.key) === 'TOTAL' ? act + ' records' : 'Status',
+  })).join('');
   $('#genAt').textContent = 'Updated ' + new Date(d.generated_at || Date.now()).toLocaleTimeString();
 }
 
 /* ---------- CHARTS (ECharts) ---------- */
-const FONT = 13; // one text size for every chart
+const FONT = 13;
 const RED = '#dc3545', AMBER = '#f0ad4e', BLUE = '#007bff', GREEN = '#28a745', TEAL = '#17a2b8';
+const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monLabel = m => { const p = m.split('-'); return MN[+p[1] - 1] + ' ' + p[0]; };
 
-// chart sizes live here too, so a stale CSS file can never leave the boxes 0px high
 const CHART_IDS = ':is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging)';
-document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:720px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:420px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
 
 function draw(id, option, values) {
   const el = $('#' + id);
@@ -267,7 +343,7 @@ function draw(id, option, values) {
   if (!chart) {
     el.innerHTML = '';
     chart = echarts.init(el);
-    new ResizeObserver(() => chart.resize()).observe(el); // also handles full screen
+    new ResizeObserver(() => chart.resize()).observe(el);
   }
   const empty = !values.some(v => v > 0);
   chart.setOption({
@@ -291,111 +367,131 @@ function donutOption(data, colors, unit) {
   return {
     color: colors,
     tooltip: tip({ trigger: 'item', formatter: '{b}: {c} ({d}%)' }),
-    title: {
-      text: String(total), subtext: unit, left: '31%', top: '41%', textAlign: 'center', itemGap: 2,
-      textStyle: { fontSize: 24 }, subtextStyle: { fontSize: FONT },
-    },
-    legend: {
-      orient: 'vertical', right: 8, top: 'middle', itemGap: 16, textStyle: { fontSize: FONT, rich: { l: { fontSize: FONT, width: 76 }, n: { fontWeight: 'bold', width: 40, align: 'right' } } },
-      formatter: name => `{l|${name}}{n|${value(name)}}`,
-    },
+    title: { text: String(total), subtext: unit, left: '31%', top: '41%', textAlign: 'center', itemGap: 2,
+      textStyle: { fontSize: 24 }, subtextStyle: { fontSize: FONT } },
+    legend: { orient: 'vertical', right: 8, top: 'middle', itemGap: 16,
+      textStyle: { fontSize: FONT, rich: { l: { fontSize: FONT, width: 76 }, n: { fontWeight: 'bold', width: 40, align: 'right' } } },
+      formatter: name => `{l|${name}}{n|${value(name)}}` },
     series: [{
       type: 'pie', radius: ['48%', '74%'], center: ['32%', '50%'], avoidLabelOverlap: true,
       itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
       label: { show: true, position: 'inside', formatter: p => p.value ? p.value : '', color: '#fff', fontSize: FONT, fontWeight: 'bold' },
-      emphasis: { scaleSize: 8 },
-      data,
+      emphasis: { scaleSize: 8 }, data,
     }],
   };
 }
 
-function setActivity(name) {
-  state.filters.activity = state.filters.activity === name ? 'All' : name;
-  ['status', 'hazard_types', 'risks', 'templates', 'categories', 'incident_types'].forEach(k => { state.filters[k] = []; });
-  rebuildGlobalGrid();
-  refresh();
-}
-
-/* ---------- EHS activity mix: Donut (default) or Treemap ---------- */
-let donutView = 'donut';
-
-function donutTreemapOption(data, colors) {
-  return {
-    tooltip: tip({ trigger: 'item', formatter: '{b}: {c}' }),
-    series: [{
-      name: 'Activities', type: 'treemap', roam: false, nodeClick: false,
-      breadcrumb: { show: false }, width: '100%', height: '100%',
-      itemStyle: { gapWidth: 3, borderRadius: 6 },
-      label: { show: true, fontSize: FONT, color: '#fff', formatter: '{b}\n{c}' },
-      data: data.filter(x => x.value > 0).map((x, i) => ({ ...x, itemStyle: { color: colors[i % colors.length] } })),
-    }],
-  };
-}
-
+/* ---------- Inspection "No" answers -> converted to hazard (overall donut, click opens the No-answers page) ---------- */
 function renderDonut(d) {
-  const data = Object.entries(d.activity_mix || {}).map(([name, value]) => ({ name, value }));
-  const colors = ['#2875d0', '#0d9488', '#e59a28'];
-  const el = $('#donut');
-  let bar = $('#donutViews');
-  if (!bar) {
-    el.insertAdjacentHTML('beforebegin', '<div id="donutViews" class="btn-group btn-group-sm mb-2">' +
-      [['donut', 'Donut'], ['treemap', 'Treemap']]
-        .map(([k, l]) => `<button type="button" class="btn btn-outline-primary" data-view="${k}">${l}</button>`).join('') + '</div>');
-    bar = $('#donutViews');
-    bar.addEventListener('click', e => {
-      const b = e.target.closest('[data-view]');
-      if (b) { donutView = b.dataset.view; renderDonut(state.data); }
-    });
-  }
-  $$('[data-view]', bar).forEach(b => b.classList.toggle('active', b.dataset.view === donutView));
+  const card = $('#naCard'), act = state.filters.activity;
+  const show = act === 'Hazard' || act === 'Inspection';
+  card.style.display = show ? '' : 'none';
+  if (!show) return;
 
-  const option = donutView === 'treemap'
-    ? donutTreemapOption(data, colors)
-    : donutOption(data, colors, 'activities');
-  const c = draw('donut', option, data.map(x => x.value));
-  c?.on('click', p => setActivity(p.name));
+  const el = $('#donut'), n = d.no_answer_conv;
+  if (!n) {
+    echarts.getInstanceByDom(el)?.dispose();
+    el.innerHTML = '<div class="text-danger p-3">Server did not send no_answer_conv. Check dashboard_service.py and restart Django.</div>';
+    return;
+  }
+
+  const grad = (a, b) => ({ type: 'linear', x: 0, y: 0, x2: 1, y2: 1, colorStops: [{ offset: 0, color: a }, { offset: 1, color: b }] });
+  const parts = [
+    { name: 'Converted to hazard', value: n.converted, c1: '#34d399', c2: '#16a34a' },
+    { name: 'Remaining', value: n.pending, c1: '#fbbf24', c2: '#f59e0b' },
+  ];
+  const pct = v => (n.total ? Math.round(v * 100 / n.total) : 0);
+
+  $('#naLegend').innerHTML = parts.map(p => `
+    <div class="ehsna-item">
+      <span class="ehsna-dot" style="background:${p.c2}"></span>
+      <div class="ehsna-meta">
+        <div class="ehsna-nm">${p.name}</div>
+        <div class="ehsna-bar"><i style="width:${pct(p.value)}%;background:${p.c2}"></i></div>
+      </div>
+      <div class="ehsna-val"><b>${fmt(p.value)}</b><small>${pct(p.value)}%</small></div>
+    </div>`).join('') + `
+    <div class="ehsna-item" style="background:#fff">
+      <div class="ehsna-meta"><div class="ehsna-nm">Total “No” items</div></div>
+      <div class="ehsna-val"><b>${fmt(n.total)}</b></div>
+    </div>`;
+
+  const c = draw('donut', {
+    tooltip: tip({ trigger: 'item', formatter: '{b}: {c} ({d}%)' }),
+    title: { text: String(n.total), subtext: 'Total “No” items', left: '50%', top: '41%', textAlign: 'center', itemGap: 4,
+      textStyle: { fontSize: 32, fontWeight: 800, color: '#111827' }, subtextStyle: { fontSize: 12, color: '#6b7280' } },
+    series: [{
+      type: 'pie', radius: ['58%', '80%'], center: ['50%', '50%'], startAngle: 90, avoidLabelOverlap: false,
+      itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 3 },
+      label: { show: true, position: 'inside', color: '#fff', fontSize: 16, fontWeight: 800,
+        formatter: p => (p.value ? p.value : '') },
+      labelLine: { show: false },
+      emphasis: { scaleSize: 6 },
+      data: parts.map(p => ({ name: p.name, value: p.value, itemStyle: { color: grad(p.c1, p.c2) } })),
+    }],
+  }, [n.total]);
+  c?.on('click', () => go(n.url));
+  $('#donut').style.cursor = 'pointer';
+  $('#naLegend').onclick = () => go(n.url);
+  $('#naLegend').style.cursor = 'pointer';
 }
 
 function renderAging(d) {
   const data = (d.aging || []).map(a => ({ name: a.label, value: a.count }));
-  draw('aging', donutOption(data, [GREEN, BLUE, AMBER, RED], 'pending'), data.map(x => x.value));
+  const c = draw('aging', donutOption(data, [GREEN, BLUE, AMBER, RED], 'pending'), data.map(x => x.value));
+  c?.on('click', p => go((d.aging || [])[p.dataIndex]?.url));
+  $('#aging').style.cursor = 'pointer';
 }
 
+/* ---------- Observation status: click a bar -> that activity's list page, filtered by status ---------- */
 function renderOpenClosed(d) {
-  const colors = { Open: BLUE, REPORTED: BLUE, 'In Progress': TEAL, Closed: GREEN, CLOSED: GREEN, Overdue: RED, OVERDUE: RED };
-  const rows = d.matrix?.rows || [];
+  const rows = d.matrix?.rows || [], act = state.filters.activity;
+  const goRow = i => { const u = rows[i]?.urls?.[act]; if (u) window.location.href = u; };
   const c = draw('barsOpenClosed', {
     tooltip: axisTip(), grid,
     xAxis: { type: 'value', minInterval: 1, axisLabel: text },
-    yAxis: { type: 'category', inverse: true, data: rows.map(r => r.label), axisLabel: text },
+    yAxis: { type: 'category', inverse: true, triggerEvent: true, data: rows.map(r => r.label), axisLabel: text },
     series: [{
       name: 'Records', type: 'bar', barWidth: '60%', label: { show: true, position: 'right', fontSize: FONT },
-      data: rows.map(r => ({ value: r.total, itemStyle: { color: colors[r.key] || '#6c757d', borderRadius: [0, 4, 4, 0] } })),
+      data: rows.map(r => ({ value: r.total, itemStyle: { color: colorFor(r.key), borderRadius: [0, 4, 4, 0] } })),
     }],
   }, rows.map(r => r.total));
-  c?.on('click', p => { // click a bar to filter, click again to clear
-    const key = rows[p.dataIndex].key;
-    state.filters.status = state.filters.status[0] === key ? [] : [key];
-    refresh();
+  c?.on('click', p => {
+    if (p.componentType === 'yAxis') goRow(rows.findIndex(r => r.label === p.value));
+    else goRow(p.dataIndex);
   });
+  $('#barsOpenClosed').style.cursor = 'pointer';
 }
 
 function barOption(name, labels, values, color) {
   return {
     tooltip: axisTip(), grid,
-    xAxis: [{ type: 'category', data: labels, axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, rotate: labels.length > 6 ? 35 : 0, fontSize: FONT } }],
+    xAxis: [{ type: 'category', triggerEvent: true, data: labels, axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, rotate: labels.length > 6 ? 35 : 0, fontSize: FONT } }],
     yAxis: [{ type: 'value', minInterval: 1, axisLabel: text }],
     series: [{ name, type: 'bar', barWidth: '60%', data: values, label: { show: true, position: 'top', fontSize: FONT },
       itemStyle: { color, borderRadius: [4, 4, 0, 0] }, emphasis: { focus: 'series', itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,.25)' } } }],
   };
 }
 
+/* ---------- Risk distribution: Hazard only. Click a bar -> hazard list for that risk ---------- */
 function renderRisk(d) {
+  const act = state.filters.activity, show = act === 'Hazard';
+  // the whole second row (No-answers + Risk) is hidden for Injury
+  const row = $('#riskCard')?.parentElement;
+  if (row) row.style.display = (act === 'Hazard' || act === 'Inspection') ? '' : 'none';
+  $('#riskCard').style.display = show ? '' : 'none';
+  $('#naCard').style.gridColumn = show ? '' : '1 / -1';   // Inspection: No-answers card takes the full row
+  if (!show) return;
   const r = d.risk || [], values = r.map(x => x.count);
-  draw('riskDist', barOption('Hazards', r.map(x => x.label), values, RED), values);
+  const c = draw('riskDist', barOption('Hazards', r.map(x => x.label), values, RED), values);
+  c?.on('click', p => {
+    const i = p.componentType === 'xAxis' ? r.findIndex(x => x.label === p.value) : p.dataIndex;
+    go(r[i]?.url);
+  });
+  $('#riskDist').style.cursor = 'pointer';
 }
 
-/* ---------- Plant-wise open actions: Stacked bar or Rose (no treemap) ---------- */
+/* ---------- Plant-wise open actions: Stacked bar or Rose. Click -> list for that plant ---------- */
 let plantView = 'stacked';
 
 function plantOption(rows, view = plantView) {
@@ -406,26 +502,21 @@ function plantOption(rows, view = plantView) {
     return {
       tooltip: axisTip(), legend: { top: 0, data: ['Overdue', 'Open / in progress'], textStyle: text }, grid: { ...grid, top: 34, right: '9%' },
       xAxis: { type: 'value', minInterval: 1, axisLabel: text },
-      yAxis: { type: 'category', inverse: true, data: names, axisLabel: text },
+      yAxis: { type: 'category', inverse: true, triggerEvent: true, data: names, axisLabel: text },
       dataZoom: rows.length > 8 ? [{ type: 'slider', yAxisIndex: 0, startValue: 0, endValue: 7, width: 14 }] : [],
       series: [
         part('Overdue', RED, rows.map(r => r.overdue)),
         part('Open / in progress', BLUE, rows.map(r => r.open - r.overdue)),
-        // invisible layer that prints each plant's total after its bar
         { name: 'Total', type: 'bar', stack: 'open', data: rows.map(() => 0), tooltip: { show: false },
           label: { show: true, position: 'right', fontSize: FONT, fontWeight: 'bold', formatter: p => totals[p.dataIndex] } },
       ],
     };
   }
-  const data = rows.map(r => ({ name: r.name, value: r.open }));
   return {
     color: ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4'],
     tooltip: tip({ trigger: 'item', formatter: '{b}: {c} open actions' }),
-    series: [{
-      name: 'Open actions', type: 'pie', roseType: 'area', radius: [25, '72%'],
-      itemStyle: { borderRadius: 6 }, data,
-      label: { show: true, fontSize: FONT, formatter: '{b}\n{c}' },
-    }],
+    series: [{ name: 'Open actions', type: 'pie', roseType: 'area', radius: [25, '72%'], itemStyle: { borderRadius: 6 },
+      data: rows.map(r => ({ name: r.name, value: r.open })), label: { show: true, fontSize: FONT, formatter: '{b}\n{c}' } }],
   };
 }
 
@@ -444,97 +535,96 @@ function renderPlantLoad(d) {
   }
   $$('[data-view]', bar).forEach(b => b.classList.toggle('active', b.dataset.view === plantView));
   const c = draw('plantLoad', plantOption(rows), rows.map(r => r.open));
-  c?.on('click', p => { // click a plant to filter, click again to clear
-    const plant = state.options?.plants.find(o => o.name === p.name);
-    if (!plant) return;
-    state.filters.plants = String(state.filters.plants[0]) === String(plant.id) ? [] : [String(plant.id)];
-    onFilterChange('plants');
+  c?.on('click', p => {
+    const i = p.componentType === 'yAxis' ? rows.findIndex(r => r.name === p.value) : p.dataIndex;
+    const r = rows[i]; if (!r) return;
+    go(p.seriesName === 'Overdue' ? r.url_overdue
+      : p.seriesName === 'Open / in progress' ? r.url_active : r.url);
   });
+  el.style.cursor = 'pointer';
 }
+
+/* ---------- Department-wise pending: Rose (default) or Stacked bar. Click -> list for that department ---------- */
+let deptView = 'rose';
 
 function renderDeptLoad(d) {
   const rows = d.dept_load || [];
   const colors = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#3ba2b8', '#c47fd5', '#7a8b99', '#e07b91'];
-  const totalOpen = rows.reduce((s, r) => s + r.open, 0);
-  const totalOverdue = rows.reduce((s, r) => s + r.overdue, 0);
-  const picked = state.filters.departments.map(String);
-  const deptId = name => state.options?.departments.find(o => o.name === name)?.id;
-  const center = ['50%', '42%']; // moved up so the bottom legend does not touch the labels
+  let option;
+  if (deptView === 'stack') {
+    option = {
+      tooltip: axisTip(), legend: { bottom: 0, textStyle: text },
+      grid: { left: 10, right: 24, top: 16, bottom: 38, containLabel: true },
+      xAxis: { type: 'value', minInterval: 1, axisLabel: text },
+      yAxis: { type: 'category', inverse: true, triggerEvent: true, data: rows.map(r => r.name), axisLabel: text },
+      series: [
+        { name: 'Open / In progress', type: 'bar', stack: 't', itemStyle: { color: TEAL }, data: rows.map(r => r.open - r.overdue),
+          label: { show: true, fontSize: FONT, formatter: p => p.value || '' } },
+        { name: 'Overdue', type: 'bar', stack: 't', itemStyle: { color: RED }, data: rows.map(r => r.overdue),
+          label: { show: true, fontSize: FONT, color: '#fff', formatter: p => p.value || '' } },
+      ],
+    };
+  } else {
+    option = {
+      color: colors,
+      tooltip: tip({ trigger: 'item', formatter: p => `${echarts.format.encodeHTML(p.name)}<br>Pending: ${p.value} (${p.data.overdue} overdue)` }),
+      legend: { type: 'scroll', bottom: 0, textStyle: text },
+      series: [{ type: 'pie', roseType: 'area', radius: ['14%', '66%'], center: ['50%', '45%'],
+        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+        label: { fontSize: FONT, formatter: '{b}\n{c}' },
+        data: rows.map(r => ({ name: r.name, value: r.open, overdue: r.overdue })) }],
+    };
+  }
 
-  const c = draw('deptLoad', {
-    tooltip: tip({
-      trigger: 'item',
-      formatter: p => p.seriesIndex === 1
-        ? `${echarts.format.encodeHTML(p.name)}<br>Pending: ${p.value} (${p.percent}%)<br>Overdue: ${rows[p.dataIndex].overdue}`
-        : `All departments<br>${echarts.format.encodeHTML(p.name)}: ${p.value} (${p.percent}%)`,
-    }),
-    legend: { type: 'scroll', bottom: 0, data: rows.map(r => r.name), textStyle: text },
-    series: [
-      { // inner pie: pending split into overdue and on track, all departments together
-        name: 'Status', type: 'pie', radius: [0, '30%'], center,
-        label: { position: 'inner', fontSize: FONT, color: '#fff', formatter: p => p.value ? `${p.name}\n${p.value}` : '' },
-        labelLine: { show: false },
-        data: [
-          { value: totalOpen - totalOverdue, name: 'On track', itemStyle: { color: BLUE } },
-          { value: totalOverdue, name: 'Overdue', itemStyle: { color: RED } },
-        ],
-      },
-      { // outer ring: pending actions per department (click to filter)
-        name: 'Pending actions', type: 'pie', selectedMode: 'single', radius: ['45%', '60%'], center,
-        labelLine: { length: 30 },
-        label: {
-          formatter: '{a|{a}}{abg|}\n{hr|}\n  {b|{b}：}{c}  {per|{d}%}  ',
-          backgroundColor: '#F6F8FC', borderColor: '#8C8D8E', borderWidth: 1, borderRadius: 4,
-          rich: {
-            a: { color: '#6E7079', lineHeight: 22, align: 'center', fontSize: FONT },
-            hr: { borderColor: '#8C8D8E', width: '100%', borderWidth: 1, height: 0 },
-            b: { color: '#4C5058', fontSize: FONT, fontWeight: 'bold', lineHeight: 30 },
-            per: { color: '#fff', backgroundColor: '#4C5058', padding: [3, 4], borderRadius: 4, fontSize: FONT },
-          },
-        },
-        data: rows.map((r, i) => ({
-          value: r.open, name: r.name,
-          itemStyle: { color: colors[i % colors.length] },
-          selected: picked.includes(String(deptId(r.name))), // highlights the active department filter
-        })),
-      },
-    ],
-  }, rows.map(r => r.open));
-
-  c?.on('click', p => { // click a department to filter, click again to clear
-    if (p.seriesIndex !== 1) return;
-    const dept = state.options?.departments.find(o => o.name === p.name);
-    if (!dept) return;
-    state.filters.departments = String(state.filters.departments[0]) === String(dept.id) ? [] : [String(dept.id)];
-    onFilterChange('departments');
-  });
+  // Draw only — no click handler, no pointer cursor
+  draw('deptLoad', option, rows.map(r => r.open));
+  $('#deptLoad').style.cursor = 'default';
 }
 
+/* ---------- Monthly trend: only the selected activity. Click a month -> list for 1st..last day of that month ---------- */
 function renderTrend(d) {
-  const t = d.trend || {};
-  const series = [['Hazards', t.hazards || []], ['Injuries', t.injuries || []], ['Inspections', t.inspections || []]];
-  draw('trend', {
-    color: ['#2875d0', '#0d9488', '#e59a28'],
+  const t = d.trend || {}, act = state.filters.activity;
+  const m = { Hazard: ['hazards', '#ff9800'], Injury: ['injuries', '#dc3545'], Inspection: ['inspections', '#1e90ff'] }[act];
+  $('#trendTitle').textContent = 'Monthly ' + act + ' trend';
+  const data = t[m[0]] || [];
+  const lbl = (t.labels || []).map(x => MN[+x.split('-')[1] - 1] + ' ' + x.slice(2, 4));
+  const c = draw('trend', {
+    color: [m[1]],
     tooltip: tip({ trigger: 'axis', axisPointer: { type: 'cross' } }),
-    legend: { data: series.map(s => s[0]), left: 0, textStyle: text },
-    grid: { ...grid, top: 45 },
-    xAxis: { type: 'category', boundaryGap: false, axisLabel: text,
-      data: (t.labels || []).map(m => new Date(m + '-01T00:00:00').toLocaleString('en', { month: 'short' }) + ' ' + m.slice(2, 4)) },
+    grid: { ...grid, top: 40 },
+    xAxis: { type: 'category', boundaryGap: false, triggerEvent: true, axisLabel: text, data: lbl },
     yAxis: { type: 'value', minInterval: 1, axisLabel: text },
-    series: series.map(([name, data]) => ({ name, type: 'line', stack: 'Total', smooth: true, areaStyle: { opacity: 0.35 }, emphasis: { focus: 'series' }, data })),
-  }, series.flatMap(s => s[1]));
+    series: [{ name: act, type: 'line', smooth: true, symbol: 'circle', symbolSize: 8, data,
+      lineStyle: { width: 3 }, areaStyle: { opacity: 0.15 }, emphasis: { focus: 'series' },
+      label: { show: true, position: 'top', fontSize: FONT, fontWeight: 600 } }],
+  }, data);
+  c?.on('click', p => {
+    const i = p.componentType === 'xAxis' ? lbl.indexOf(p.value) : p.dataIndex;
+    go(t.urls?.[i]);
+  });
+  $('#trend').style.cursor = 'pointer';
 }
 
+/* ---------- Plant performance: closure % grid (plants x months). Click a cell -> that plant + month ---------- */
 function renderHeatmap(d) {
+  const el = $('#heatmap');
+  if (!el) return;
+  const old = window.echarts && echarts.getInstanceByDom(el);
+  if (old) old.dispose();
+  el.style.height = 'auto';
+
   const hm = d.heatmap || { months: [], rows: [] };
-  if (!hm.months.length || !hm.rows.length) { $('#heatmap').innerHTML = '<div class="ehs-muted">No data</div>'; return; }
+  if (!hm.months.length || !hm.rows.length) { el.innerHTML = '<div class="ehs-muted p-3">No data</div>'; return; }
   const tone = v => v == null ? 'h0' : v >= 90 ? 'h1' : v >= 85 ? 'h2' : v >= 80 ? 'h3' : 'h4';
-  const month = m => new Date(m + '-01T00:00:00').toLocaleString('en', { month: 'short' }) + ' ' + m.slice(2, 4);
-  $('#heatmap').innerHTML = `
+  const month = m => MN[+m.split('-')[1] - 1] + ' ' + m.slice(2, 4);
+  const cur = 'style="cursor:pointer"';
+  el.innerHTML = `
     <div class="ehs-heat" style="grid-template-columns:90px repeat(${hm.months.length},minmax(46px,1fr))">
       <div></div>${hm.months.map(m => `<div class="head">${month(m)}</div>`).join('')}
-      ${hm.rows.map(r => `<div class="rowname">${esc(r.name)}</div>${r.values.map(v => `<div class="${tone(v)}">${v == null ? '—' : v + '%'}</div>`).join('')}`).join('')}
+      ${hm.rows.map(r => `<div class="rowname" ${cur} data-href="${esc(r.url || '')}">${esc(r.name)}</div>${
+        r.values.map((v, i) => `<div class="${tone(v)}" ${cur} data-href="${esc((r.urls || [])[i] || '')}">${v == null ? '—' : v + '%'}</div>`).join('')}`).join('')}
     </div>`;
+  el.onclick = e => { const c = e.target.closest('[data-href]'); if (c) go(c.dataset.href); };
 }
 
 let currentTab = 'pending';
@@ -556,26 +646,30 @@ async function refresh() {
   try {
     const d = state.data = await getJSON('data');
     if (!$('#kpis')) return;
+    state.filters.activity = (d.filters && d.filters.activity) || state.filters.activity;
 
-    // one failing widget must not blank the others
-    [renderKPIs, renderDonut, renderOpenClosed, renderTrend, renderRisk, renderPlantLoad, renderDeptLoad, renderAging,
-     renderHeatmap, renderTables, renderActivityFilters].forEach(fn => { try { fn(d); } catch (e) { console.error(fn.name, e); } });
+    [renderYears, renderStatCards, renderDonut, renderOpenClosed, renderTrend, renderRisk, renderPlantLoad,
+     renderDeptLoad, renderAging, renderHeatmap, renderTables, renderActivityFilters].forEach(fn => { try { fn(d); } catch (e) { console.error(fn.name, e); } });
+
+    // keep the Activity dropdown in sync with the server's activity
+    const sel = $('#activitySelect');
+    if (sel) sel.value = state.filters.activity;
 
     if ($('#appliedSummary')) {
       const { date_from: a, date_to: b } = state.filters;
       $('#appliedSummary').textContent = `${state.filters.activity} · ${state.filters.plants.length || 'all'} plant(s)` +
         (a || b ? ` · ${a || '…'} → ${b || '…'}` : '');
     }
-    left = 60; // restart the live countdown after every load
+    left = 60;
     paintLive();
-    if (window.EHSR && window.EHSR.load) { window.EHSDEMO = d; window.EHSR.load(); } // report cards follow every filter
+    if (window.EHSR && window.EHSR.load) { window.EHSDEMO = d; window.EHSR.load(); }
   } catch (err) {
     console.error('Failed to load dashboard data', err);
     if ($('#kpis')) $('#kpis').innerHTML = '<div class="text-danger p-3">Could not load dashboard data. Reload the page to try again.</div>';
   }
 }
 
-/* ---------- LIVE REFRESH: every card, 60 second countdown ---------- */
+/* ---------- LIVE REFRESH ---------- */
 let live = true, left = 60;
 try { live = localStorage.getItem('ehsLive') !== '0'; } catch (e) {}
 function paintLive() {
@@ -587,7 +681,7 @@ function paintLive() {
 setInterval(() => {
   if (!live || document.hidden) return;
   if (left > 0) left -= 1;
-  if (left === 0 && !$('.mspop.show')) { left = 60; refresh(); } // waits while a dropdown is open
+  if (left === 0 && !$('.mspop.show')) { left = 60; refresh(); }
   paintLive();
 }, 1000);
 document.addEventListener('click', e => {
@@ -598,21 +692,26 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('DOMContentLoaded', paintLive);
 
-// no icon buttons on the Hazard / Injury / Inspection cards; summary line under each chart
 document.head.insertAdjacentHTML('beforeend', '<style>.ehs-dash .ehsr-tools{display:none!important}.ehs-dash .ehs-insight{margin:0 16px 14px;padding:10px 12px;border-left:3px solid #007bff;background:#f4f8fc;border-radius:6px;font-weight:600}.ehs-dash .ehs-insight:empty{display:none}</style>');
 
 /* ---------- WIRING ---------- */
 document.addEventListener('DOMContentLoaded', () => {
   $$('.ehs-tab').forEach(t => t.addEventListener('click', () => { currentTab = t.dataset.tab; renderTables(state.data || {}); }));
 
-  // the buttons are rebuilt with the filter grid, so listen on the document
+  $('#filterToggle')?.addEventListener('change', e => setFiltersOn(e.target.checked, true));
+  $('#yearSelect')?.addEventListener('change', e => setYear(e.target.value));
+  $$('#deptToggle button').forEach(b => b.addEventListener('click', () => {
+    deptView = b.dataset.v;
+    $$('#deptToggle button').forEach(x => {
+      x.classList.toggle('btn-primary', x === b);
+      x.classList.toggle('btn-outline-primary', x !== b);
+    });
+    renderDeptLoad(state.data || {});
+  }));
+
   document.addEventListener('click', e => {
-    if (e.target.closest('#btnFilter')) {
-      reloadOptions().then(refresh);
-      return;
-    }
     if (e.target.closest('#btnReset')) {
-      for (const k in state.filters) state.filters[k] = k === 'activity' ? 'All' : k.startsWith('date_') ? '' : [];
+      for (const k in state.filters) state.filters[k] = k === 'activity' ? state.filters.activity : k.startsWith('date_') ? '' : [];
       msOpen = null;
       reloadOptions().then(refresh);
     }

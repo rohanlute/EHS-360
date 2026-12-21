@@ -6,6 +6,253 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'dashboards/css/combined_dashboard.css' %}?v=15">
+<style>
+  /* =========================================================
+     COMBINED EHS DASHBOARD — LIGHT THEME
+     ========================================================= */
+  :root{
+    --ehs-bg:#f7f9fc;
+    --ehs-card:#ffffff;
+    --ehs-border:#e9edf4;
+    --ehs-border-soft:#f0f3f8;
+    --ehs-text:#111827;
+    --ehs-muted:#6b7280;
+    --ehs-muted-2:#9ca3af;
+    --ehs-primary:#2563eb;
+    --ehs-primary-soft:#eef4ff;
+    --ehs-shadow:0 1px 2px rgba(17,24,39,.04), 0 3px 10px rgba(17,24,39,.045);
+    --ehs-shadow-hover:0 8px 22px rgba(17,24,39,.10);
+    --ehs-radius:14px;
+  }
+
+  /* Page background */
+  .ehs-dash{
+    background:var(--ehs-bg);
+    padding:6px 4px 18px;
+    border-radius:16px;
+    color:var(--ehs-text);
+  }
+
+  /* ---------- Welcome card ---------- */
+  .ehsx-welcome{
+    background:var(--ehs-card);
+    border:1px solid var(--ehs-border);
+    border-top:3px solid var(--ehs-primary);
+    border-radius:var(--ehs-radius);
+    padding:16px 20px;
+    box-shadow:var(--ehs-shadow);
+  }
+  .ehsx-w-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .ehsx-w-id{display:flex;align-items:center;gap:14px;min-width:0}
+  .ehsx-avatar{
+    width:46px;height:46px;border-radius:50%;flex:0 0 46px;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:16px;color:#fff;letter-spacing:.5px;
+    background:linear-gradient(135deg,#7af5b5 0%,#5b8fe0 100%);
+    box-shadow:0 2px 6px rgba(91,143,224,.35);
+  }
+  .ehsx-w-title{font-size:18px;font-weight:800;color:var(--ehs-text);margin:0;line-height:1.25}
+  .ehsx-w-sub{font-size:12px;color:var(--ehs-muted);margin:2px 0 0}
+  .ehsx-w-info{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:10px;margin-top:14px;
+  }
+  .ehsx-w-item{
+    display:flex;align-items:center;gap:10px;background:#fafbfd;
+    border:1px solid var(--ehs-border-soft);border-radius:12px;
+    padding:9px 12px;min-width:0;
+  }
+  .ehsx-w-ico{
+    width:30px;height:30px;flex:0 0 30px;border-radius:8px;
+    display:flex;align-items:center;justify-content:center;font-size:13px;
+  }
+  .ehsx-w-lbl{
+    font-size:10.5px;font-weight:700;color:var(--ehs-muted);
+    text-transform:uppercase;letter-spacing:.05em;line-height:1.2;
+  }
+  .ehsx-w-val{
+    font-size:13px;font-weight:700;color:var(--ehs-text);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+
+  /* ---------- Filter card ---------- */
+  .ehs-dash .filter-card{
+    background:var(--ehs-card);
+    border:1px solid var(--ehs-border);
+    border-radius:var(--ehs-radius);
+    box-shadow:var(--ehs-shadow);
+    padding:14px 16px;
+  }
+  .ehs-dash .filter-card strong{ color:var(--ehs-text); font-size:14px; }
+  .ehs-dash .filter-card .badge-light{
+    background:var(--ehs-primary-soft)!important;
+    color:var(--ehs-primary)!important;
+    font-weight:600;
+    border:1px solid #dbe6ff;
+  }
+
+  /* let the multi-select dropdowns overflow the filter card instead of being clipped */
+  .ehs-dash .card.ehs-card.filter-card{overflow:visible;position:relative;z-index:20}
+
+  /* ---------- Toggle switch ---------- */
+  .ehsx-switch{position:relative;display:inline-block;width:44px;height:22px;margin:0 6px 0 0;vertical-align:middle}
+  .ehsx-switch input{position:absolute;opacity:0;width:0;height:0}
+  .ehsx-track{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:22px;cursor:pointer;
+    background:linear-gradient(135deg,#7af5b5 0%,#5b8fe0 100%);box-shadow:0 2px 6px rgba(91,143,224,.35);
+    filter:grayscale(.85) opacity(.7);transition:filter .25s}
+  .ehsx-track:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;
+    background:#fff;box-shadow:1px 2px 4px rgba(0,0,0,.30);transition:transform .25s}
+  .ehsx-switch input:checked + .ehsx-track{filter:none}
+  .ehsx-switch input:checked + .ehsx-track:before{transform:translateX(22px)}
+  .ehsx-switch input:focus-visible + .ehsx-track{outline:2px solid #5b8fe0;outline-offset:2px}
+  #filterToggleText{font-size:13px;font-weight:600;margin-right:12px;vertical-align:middle;color:var(--ehs-muted)}
+  .ehsx-off #appliedSummary{display:none}
+  #liveBtn{ border-radius:10px; font-weight:600; font-size:12px; }
+
+  /* ---------- Filter grid (rendered by JS) ---------- */
+  .ehs-dash .ehs-filtergrid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:12px;
+    margin-top:8px;
+  }
+  .ehs-dash .ehs-field{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .ehs-dash .ehs-field > label{
+    font-size:11.5px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.05em; color:var(--ehs-muted); margin:0;
+  }
+  .ehs-dash .ehs-field .form-control,
+  .ehs-dash .ehs-field select.form-control{
+    height:38px; border-radius:10px; border:1px solid var(--ehs-border);
+    font-size:13.5px; color:var(--ehs-text); background:#fff; box-shadow:none;
+  }
+  .ehs-dash .ehs-field .form-control:focus,
+  .ehs-dash .ehs-field select.form-control:focus{
+    border-color:#93c5fd; box-shadow:0 0 0 .2rem rgba(37,99,235,.15);
+  }
+  .ehs-dash .ehs-field .msbtn{
+    height:38px; border-radius:10px; border:1px solid var(--ehs-border);
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:13.5px; color:var(--ehs-text); background:#fff; gap:8px;
+  }
+  .ehs-dash .ehs-field .msbtn:hover{ border-color:#93c5fd; }
+  .ehs-dash .ehs-field .msbtn .cnt{ font-size:11px; }
+  .ehs-dash .ehs-btnfield{ flex-direction:row; align-items:flex-end; gap:8px; }
+  .ehs-dash .ehs-btnfield .btn{ height:38px; border-radius:10px; font-weight:600; font-size:13px; }
+
+  /* ---------- KPI cards ---------- */
+  #kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .ehsx-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:768px){.ehsx-grid3{grid-template-columns:1fr}}
+
+  .ehsx-kpi{
+    display:block; background:var(--ehs-card);
+    border:1px solid var(--ehs-border); border-top:3px solid #9ca3af;
+    border-radius:var(--ehs-radius); padding:14px 16px; color:var(--ehs-text);
+    cursor:pointer; box-shadow:var(--ehs-shadow);
+    transition:box-shadow .18s, transform .18s, border-color .18s;
+  }
+  a.ehsx-kpi{text-decoration:none!important;color:var(--ehs-text)}
+  .ehsx-kpi:hover{box-shadow:var(--ehs-shadow-hover);transform:translateY(-2px);border-color:#dbe6ff}
+  .ehsx-kpi.is-active{box-shadow:0 0 0 2px rgba(37,99,235,.22)}
+  .ehsx-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ehsx-label{font-size:12.5px;font-weight:700;color:var(--ehs-text);letter-spacing:.01em}
+  .ehsx-ico{font-size:13px;color:var(--ehs-muted-2)}
+  .ehsx-value{font-size:26px;font-weight:800;line-height:1.2;margin-top:6px;letter-spacing:-.01em}
+  .ehsx-sub{font-size:11.5px;color:var(--ehs-muted);margin-top:2px}
+
+  /* ---------- Chart cards ---------- */
+  .ehs-dash .ehs-card,
+  .ehs-dash .card.ehs-card{
+    background:var(--ehs-card);
+    border:1px solid var(--ehs-border);
+    border-radius:var(--ehs-radius);
+    box-shadow:var(--ehs-shadow);
+    overflow:hidden;
+  }
+  .ehs-dash .ehs-charthead{
+    display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+    padding:14px 16px 0;
+  }
+  .ehs-dash .ehs-charthead h3{ font-size:14.5px; font-weight:700; color:var(--ehs-text); margin:0; }
+  .ehs-dash .ehs-charthead p{ font-size:12px; color:var(--ehs-muted); margin:2px 0 0; }
+  .ehs-dash .ehs-badge{
+    background:var(--ehs-primary-soft); color:var(--ehs-primary);
+    border:1px solid #dbe6ff; border-radius:8px;
+    padding:3px 9px; font-size:11px; font-weight:600; white-space:nowrap;
+  }
+  .ehs-dash .ehs-note{
+    font-size:11.5px; color:var(--ehs-muted); padding:8px 16px 12px;
+    border-top:1px dashed var(--ehs-border);
+  }
+  .ehs-dash .ehs-grid2{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;
+  }
+  @media(max-width:992px){.ehs-dash .ehs-grid2{grid-template-columns:1fr}}
+
+  /* ---------- No-answer -> hazard conversion card ---------- */
+  .ehs-dash .ehsna-wrap{display:flex;align-items:center;gap:18px}
+  .ehs-dash .ehsna-wrap #donut{flex:1 1 55%;min-width:0;width:auto!important;height:280px}
+  .ehs-dash .ehsna-legend{flex:0 0 210px;display:grid;gap:10px}
+  .ehs-dash .ehsna-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ehs-border-soft);background:#fafbfd;border-radius:12px}
+  .ehs-dash .ehsna-dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%}
+  .ehs-dash .ehsna-meta{flex:1;min-width:0}
+  .ehs-dash .ehsna-nm{font-size:12.5px!important;font-weight:700;color:var(--ehs-text);line-height:1.25}
+  .ehs-dash .ehsna-bar{height:5px;border-radius:5px;background:#e9edf4;margin-top:6px;overflow:hidden}
+  .ehs-dash .ehsna-bar i{display:block;height:100%;border-radius:5px}
+  .ehs-dash .ehsna-val{text-align:right;line-height:1.15}
+  .ehs-dash .ehsna-val b{display:block;font-size:22px!important;font-weight:800}
+  .ehs-dash .ehsna-val small{font-size:11.5px!important;color:var(--ehs-muted);font-weight:700}
+  @media(max-width:700px){.ehs-dash .ehsna-wrap{flex-direction:column;align-items:stretch}.ehs-dash .ehsna-wrap #donut{flex:none;width:100%!important}.ehs-dash .ehsna-legend{flex:none}}
+
+  /* ---------- Heatmap ---------- */
+  .ehs-dash .ehs-heat{ display:grid; gap:4px; font-size:12px; }
+  .ehs-dash .ehs-heat .head{
+    font-weight:700; color:var(--ehs-muted); text-align:center; padding:4px 0; font-size:11px;
+  }
+  .ehs-dash .ehs-heat .rowname{
+    font-weight:600; color:var(--ehs-text); padding:6px 8px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  .ehs-dash .ehs-heat > div{
+    border-radius:8px; text-align:center; padding:8px 4px; font-weight:700; color:#0f172a;
+  }
+  .ehs-dash .ehs-heat .h0{ background:#f1f5f9; color:#94a3b8; }
+  .ehs-dash .ehs-heat .h1{ background:#dcfce7; color:#166534; }
+  .ehs-dash .ehs-heat .h2{ background:#d1fae5; color:#065f46; }
+  .ehs-dash .ehs-heat .h3{ background:#fef3c7; color:#92400e; }
+  .ehs-dash .ehs-heat .h4{ background:#fee2e2; color:#991b1b; }
+
+  /* ---------- Actions tabs & table ---------- */
+  .ehs-dash .nav-tabs{ border-bottom:1px solid var(--ehs-border); }
+  .ehs-dash .nav-tabs .nav-link{
+    border:none; border-bottom:2px solid transparent; border-radius:0;
+    font-size:13px; font-weight:600; color:var(--ehs-muted); padding:8px 14px;
+  }
+  .ehs-dash .nav-tabs .nav-link.active{
+    color:var(--ehs-primary); border-bottom-color:var(--ehs-primary); background:transparent;
+  }
+  .ehs-dash .ehs-data thead th{
+    font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--ehs-muted); background:#fafbfd; border-bottom:1px solid var(--ehs-border);
+    padding:10px 12px; font-weight:700; white-space:nowrap;
+  }
+  .ehs-dash .ehs-data tbody td{
+    padding:10px 12px; font-size:13px; vertical-align:middle; border-color:var(--ehs-border-soft);
+  }
+  .ehs-dash .ehs-data tbody tr:hover{ background:#fafbfd; }
+  .ehs-dash .ehs-status{
+    background:var(--ehs-primary-soft); color:var(--ehs-primary);
+    border:1px solid #dbe6ff; border-radius:8px; padding:2px 8px;
+    font-size:11px; font-weight:600;
+  }
+
+  /* ---------- Misc ---------- */
+  .ehs-dash .btn-group-sm > .btn{ border-radius:9px; font-size:12px; }
+  .ehs-dash .btn-primary{ background:var(--ehs-primary); border-color:var(--ehs-primary); }
+  .ehs-dash .btn-outline-primary{ color:var(--ehs-primary); border-color:#c7d7fe; }
+  .ehs-dash .btn-outline-primary:hover{ background:var(--ehs-primary-soft); color:var(--ehs-primary); }
+</style>
 {% endblock %}
 
 {% block breadcrumb %}
@@ -15,35 +262,93 @@
 
 {% block content %}
 <div class="ehs-dash">
-  <div class="card ehs-card filter-card">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-      <div><strong><i class="fas fa-filter mr-2 text-primary"></i>Filters</strong>
-        <span class="badge badge-light ml-2" id="appliedSummary"></span></div>
-      <div><small class="text-muted mr-2" id="genAt"></small>
-        <button type="button" class="btn btn-sm btn-outline-secondary text-dark" id="liveBtn" title="Turn auto refresh on or off"><i class="fas fa-circle text-success mr-1"></i><span id="liveAt">Live · refresh in 60s</span></button></div>
+
+  <!-- Welcome Card -->
+  <div class="ehsx-welcome mb-3">
+    <div class="ehsx-w-top">
+      <div class="ehsx-w-id">
+        <div class="ehsx-avatar">{% if user.first_name %}{{ user.first_name|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}{% else %}{{ user.username|slice:":1"|upper }}{% endif %}</div>
+        <div>
+          <h4 class="ehsx-w-title">Welcome to I-Care, {{ user.get_full_name|default:user.username }}!</h4>
+          <p class="ehsx-w-sub">Health, Safety &amp; Environment Management System</p>
+        </div>
+      </div>
     </div>
-    <div class="ehs-filtergrid" id="globalFilters"></div>
+    <div class="ehsx-w-info">
+      <div class="ehsx-w-item">
+        <span class="ehsx-w-ico" style="background:#e3f2fd;color:#1e88e5"><i class="fas fa-user-shield"></i></span>
+        <div style="min-width:0"><div class="ehsx-w-lbl">Role</div><div class="ehsx-w-val">{{ user.role.name|default:"N/A" }}</div></div>
+      </div>
+      <div class="ehsx-w-item">
+        <span class="ehsx-w-ico" style="background:#e0f7f4;color:#14b8a6"><i class="fas fa-user"></i></span>
+        <div style="min-width:0"><div class="ehsx-w-lbl">Username</div><div class="ehsx-w-val">{{ user.username }}</div></div>
+      </div>
+      <div class="ehsx-w-item">
+        <span class="ehsx-w-ico" style="background:#fff3e0;color:#ff9800"><i class="fas fa-envelope"></i></span>
+        <div style="min-width:0"><div class="ehsx-w-lbl">Email</div><div class="ehsx-w-val" title="{{ user.email }}">{{ user.email|default:"—" }}</div></div>
+      </div>
+      <div class="ehsx-w-item">
+        <span class="ehsx-w-ico" style="background:#e8f5e9;color:#16a34a"><i class="fas fa-clock"></i></span>
+        <div style="min-width:0"><div class="ehsx-w-lbl">Last login</div><div class="ehsx-w-val">{{ user.last_login|date:"M d, Y H:i"|default:"—" }}</div></div>
+      </div>
+    </div>
   </div>
 
+  <!-- Filters -->
+  <div class="card ehs-card filter-card ehsx-off mb-3" id="filterCard">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+      <div class="d-flex align-items-center flex-wrap">
+        <strong class="mr-3"><i class="fas fa-sliders-h mr-2 text-primary"></i>Filters</strong>
+        <span class="badge badge-light ml-2" id="appliedSummary"></span>
+      </div>
+      <div class="d-flex align-items-center">
+        <small class="d-none" id="genAt"></small>
+        <label class="ehsx-switch" title="Turn filters on or off">
+          <input type="checkbox" id="filterToggle" role="switch" aria-checked="false">
+          <span class="ehsx-track"></span>
+        </label>
+        <span id="filterToggleText">Filters: Off</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary text-dark ml-2" id="liveBtn" title="Turn auto refresh on or off"><i class="fas fa-circle text-success mr-1"></i><span id="liveAt">Live · refresh in 60s</span></button>
+      </div>
+    </div>
+
+    <div class="ehs-filtergrid" id="globalFilters" style="display:none;">
+      <!-- Activity dropdown rendered here by JS like the other filters -->
+    </div>
+  </div>
+
+  <div class="ehsx-grid3 mb-3" id="totalCards"></div>
   <div class="ehs-kpis mb-3" id="kpis"></div>
 
   <div class="ehs-grid2">
-    <div class="card ehs-card ehs-chart">
-      <div class="ehs-charthead"><div><h3>EHS activity mix</h3><p>Hazard, injury and inspection</p></div><span class="ehs-badge">Click a slice to filter</span></div>
-      <div class="card-body pt-2"><div id="donut"></div></div>
+    <div class="card ehs-card ehs-chart" id="trendCard">
+      <div class="ehs-charthead"><div><h3 id="trendTitle">Monthly Hazard trend</h3><p>Selected year, or selected dates</p></div><span class="ehs-badge">Monthly</span></div>
+      <div class="card-body pt-2"><div id="trend"></div></div>
     </div>
     <div class="card ehs-card ehs-chart">
-      <div class="ehs-charthead"><div><h3>Observation status</h3><p>Records by current status</p></div><span class="ehs-badge">Click a bar to filter</span></div>
-      <div class="card-body pt-2"><div id="barsOpenClosed"></div><div class="ehs-note">Note: To specify more in detail, select a specific module from Activity.</div></div>
+      <div class="ehs-charthead"><div><h3>Observation status</h3><p>Records by current status</p></div><span class="ehs-badge">Click a bar to open list</span></div>
+      <div class="card-body pt-2"><div id="barsOpenClosed"></div></div>
     </div>
   </div>
 
   <div class="ehs-grid2">
-    <div class="card ehs-card ehs-chart">
-      <div class="ehs-charthead"><div><h3>Monthly EHS trend</h3><p>Selected dates, or last 12 months</p></div><span class="ehs-badge">Monthly</span></div>
-      <div class="card-body pt-2"><div id="trend"></div></div>
+    <!-- Inspection "No" answers -> converted into hazards (Hazard + Inspection only) -->
+    <div class="card ehs-card ehs-chart" id="naCard">
+      <div class="ehs-charthead">
+        <div>
+          <h3 id="donutTitle">“No” answers → Hazards</h3>
+          <p>Converted vs remaining</p>
+        </div>
+        <span class="ehs-badge">Conversion</span>
+      </div>
+      <div class="card-body pt-2">
+        <div class="ehsna-wrap">
+          <div id="donut"></div>
+          <div id="naLegend" class="ehsna-legend"></div>
+        </div>
+      </div>
     </div>
-    <div class="card ehs-card ehs-chart">
+    <div class="card ehs-card ehs-chart" id="riskCard">
       <div class="ehs-charthead"><div><h3>Risk distribution</h3><p>Hazards by severity</p></div><span class="ehs-badge">Severity</span></div>
       <div class="card-body pt-2"><div id="riskDist"></div></div>
     </div>
@@ -61,20 +366,25 @@
   </div>
 
   <div class="card ehs-card ehs-chart mb-3">
-    <div class="ehs-charthead"><div><h3>Department-wise pending actions</h3><p>Overdue and open items by department</p></div><span class="ehs-badge">Click a department to filter</span></div>
+    <div class="ehs-charthead"><div><h3>Department-wise pending actions</h3><p>Overdue and open items by department</p></div>
+      <div class="btn-group btn-group-sm" id="deptToggle">
+        <button type="button" class="btn btn-primary" data-v="rose">Rose</button>
+        <button type="button" class="btn btn-outline-primary" data-v="stack">Stacked</button>
+      </div>
+    </div>
     <div class="card-body pt-2"><div id="deptLoad"></div></div>
   </div>
 
-    <div class="card ehs-card ehs-chart mb-3">
-      <div class="ehs-charthead"><div><h3>Plant performance heatmap</h3><p>Closure rate by plant, selected dates or last 12 months</p></div><span class="ehs-badge">Closure %</span></div>
-      <div class="card-body pt-2"><div class="table-responsive" id="heatmap"></div></div>
-    </div>
+  <div class="card ehs-card ehs-chart mb-3">
+    <div class="ehs-charthead"><div><h3>Plant performance heatmap</h3><p>Closure rate by plant, by month (current financial year, April to March)</p></div><span class="ehs-badge">Closure %</span></div>
+    <div class="card-body pt-2"><div class="table-responsive" id="heatmap"></div></div>
+  </div>
 
   <div class="ehsr-mount mb-3" id="reportCards"></div>
 
   <div class="card ehs-card">
-    <div class="card-header bg-white d-flex align-items-center">
-      <h3 class="card-title mb-0 text-dark"><i class="fas fa-list mr-2 text-dark"></i>Actions</h3>
+    <div class="card-header bg-white d-flex align-items-center" style="border-bottom:1px solid var(--ehs-border);">
+      <h3 class="card-title mb-0 text-dark" style="font-size:15px;font-weight:700;"><i class="fas fa-list mr-2 text-dark"></i>Actions</h3>
     </div>
     <ul class="nav nav-tabs px-3 pt-2">
       <li class="nav-item"><button type="button" class="nav-link ehs-tab active" data-tab="pending">Pending</button></li>
@@ -95,7 +405,7 @@
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=16"></script>
+<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=22"></script>
 <script src="{% static 'dashboards/js/ehs-reports-engine.js' %}?v=15"></script>
 <script src="{% static 'dashboards/js/ehs-reports-view.js' %}?v=15"></script>
 <script src="{% static 'dashboards/js/ehs-interactive.js' %}?v=16"></script>

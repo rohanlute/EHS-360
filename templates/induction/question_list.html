@@ -16,10 +16,8 @@
   /* ============================================================
      THEME: Bootstrap Blue -> Green
      ============================================================ */
-  
-  /* ---- Page-scoped styles ---- */
   a.ind-stat, a.ind-stat:hover { text-decoration: none; color: inherit; }
-  
+
   .ind-stat {
     border-radius: 8px; padding: 16px 20px; background: #fff; border: 1px solid #dee2e6;
     display: flex; align-items: center; gap: 14px; height: 100%;
@@ -27,21 +25,19 @@
   }
   .ind-stat:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.08); border-color: #c8d3df; }
   .ind-stat.on { border-color: #1E90FF; box-shadow: 0 0 0 3px rgba(30,144,255,.15); }
-  
+
   .ind-stat-icon {
     width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
     font-size: 18px; color: #fff; flex-shrink: 0;
   }
   .ind-stat-body b { display: block; font-size: 22px; line-height: 1.1; color: #212529; font-weight: 700; }
   .ind-stat-body span { font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-  
-  /* Bootstrap Solid Colors */
+
   .ind-stat-icon.bg-primary  { background: #1E90FF; }
   .ind-stat-icon.bg-success  { background: #28a745; }
   .ind-stat-icon.bg-warning  { background: #ffc107; }
   .ind-stat-icon.bg-info     { background: #17a2b8; }
 
-  /* Toolbar */
   .ind-toolbar {
     display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
     padding: 14px 16px; background: #f8f9fa; border-radius: 8px; margin-bottom: 16px; border: 1px solid #dee2e6;
@@ -50,26 +46,24 @@
   .ind-toolbar .search-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #adb5bd; pointer-events: none; }
   .ind-toolbar .search-wrap input { padding-left: 36px; border-radius: 6px; border: 1px solid #ced4da; height: 40px; }
   .ind-toolbar .search-wrap input:focus { border-color: #1E90FF; box-shadow: 0 0 0 .15rem rgba(30,144,255,.2); }
-  
+
   .ind-pills { display: flex; gap: 4px; background: #fff; padding: 4px; border-radius: 6px; border: 1px solid #ced4da; }
   .ind-pills a { padding: 6px 14px; border-radius: 4px; font-size: 13px; font-weight: 600; color: #6c757d; text-decoration: none; transition: all .15s; }
   .ind-pills a:hover { color: #1E90FF; background: #f1f8ff; }
   .ind-pills a.active { background: #1E90FF; color: #fff; }
 
-  /* Table */
   .ind-table thead th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: #6c757d; background: #f8f9fa; border-top: none; padding: 12px 16px; font-weight: 700; }
   .ind-table tbody td { padding: 14px 16px; vertical-align: middle; border-color: #dee2e6; }
   .ind-table tbody tr { transition: background .1s; }
   .ind-table tbody tr:hover { background: #f8f9fa; }
-  
+
   .ind-question-text { font-weight: 600; color: #212529; }
   .ind-answer { color: #28a745; font-weight: 600; }
-  
+
   .ind-status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
   .ind-status-dot.on  { background: #28a745; box-shadow: 0 0 0 3px rgba(40,167,69,.2); }
   .ind-status-dot.off { background: #dc3545; box-shadow: 0 0 0 3px rgba(220,53,69,.2); }
-  
-  /* Action Buttons */
+
   .ind-actions .btn { width: 32px; height: 32px; padding: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; transition: all .15s; }
   .ind-actions .btn-view { color: #17a2b8; }
   .ind-actions .btn-view:hover { background: rgba(23,162,184,.1); border-color: rgba(23,162,184,.3); }
@@ -78,31 +72,76 @@
   .ind-actions .btn-del { color: #dc3545; }
   .ind-actions .btn-del:hover { background: rgba(220,53,69,.1); border-color: rgba(220,53,69,.3); }
 
-  /* Empty state */
   .ind-empty { padding: 60px 20px; text-align: center; }
   .ind-empty i { font-size: 54px; color: #ced4da; margin-bottom: 16px; display: block; }
   .ind-empty h5 { color: #212529; margin-bottom: 8px; font-weight: 700; }
   .ind-empty p { color: #6c757d; margin-bottom: 20px; }
 
-  /* Modal question blocks */
   .qb { border: 1px solid #dee2e6; border-radius: 8px; padding: 18px 20px; background: #fff; margin-bottom: 14px; transition: border-color .15s; }
   .qb:focus-within { border-color: #1E90FF; box-shadow: 0 0 0 3px rgba(30,144,255,.1); }
-  
+
   .qb .option-row { display: flex; align-items: stretch; margin-bottom: 8px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; transition: all .15s; overflow: hidden; }
   .qb .option-row:has(input.cc:checked) { border-color: #28a745; background: #f0fdf7; box-shadow: 0 0 0 3px rgba(40,167,69,.1); }
-  
+
   .qb .option-row .option-letter { width: 42px; display: flex; align-items: center; justify-content: center; background: #f8f9fa; color: #6c757d; font-weight: 700; font-size: 14px; cursor: pointer; border-right: 1px solid #dee2e6; user-select: none; }
   .qb .option-row:has(input.cc:checked) .option-letter { background: #28a745; color: #fff; border-right-color: #28a745; }
   .qb .option-row .option-letter .cc { position: absolute; opacity: 0; pointer-events: none; }
-  
+
   .qb .option-row input.oo { border: none; border-radius: 0; background: transparent; flex: 1; padding: 10px 14px; font-size: 14px; }
   .qb .option-row input.oo:focus { box-shadow: none; outline: none; }
-  
+
   .custom-switch .custom-control-label::before { cursor: pointer; }
   .custom-switch .custom-control-label { cursor: pointer; font-size: 14px; font-weight: 600; }
+
+  /* ---------- compact pagination (centered) ---------- */
+  .page-wrap {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin: 1rem 0 0.25rem; flex-wrap: wrap;
+  }
+  .page {
+    display: flex; align-items: center; height: 36px; padding: 0 6px; margin: 0;
+    border-radius: 8px; background: #fff; border: 1px solid #e6e9f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04); list-style: none;
+  }
+  .page__numbers, .page__btn, .page__dots {
+    display: flex; align-items: center; justify-content: center;
+    min-width: 28px; height: 28px; margin: 0 2px; font-size: 13px; line-height: 1;
+    border-radius: 6px; cursor: pointer; user-select: none;
+  }
+  .page__numbers { color: #495057; }
+  .page__numbers:hover { color: #1E90FF; background: #f1f8ff; }
+  .page__numbers.active {
+    color: #fff; background: #1E90FF; border: 1px solid #1E90FF;
+    font-weight: 600; box-shadow: 0 1px 3px rgba(30,144,255,.35);
+  }
+  .page__dots { color: #adb5bd; cursor: default; min-width: 20px; }
+  .page__btn { color: #adb5bd; pointer-events: none; }
+  .page__btn.active { color: #495057; pointer-events: auto; }
+  .page__btn.active:hover { color: #1E90FF; background: #f1f8ff; }
+  .page__btn i { font-size: 11px; }
+
+  .page-search {
+    display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px;
+    background: #fff; border: 1px solid #e6e9f0; border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .page-search__label { font-size: 12px; font-weight: 600; color: #6c757d; margin: 0; white-space: nowrap; }
+  .page-search__input {
+    width: 52px; height: 28px; padding: 0 6px; font-size: 13px; color: #495057;
+    background: #fff; border: 1px solid #ced4da; border-radius: 6px; outline: none; text-align: center;
+  }
+  .page-search__input::-webkit-outer-spin-button,
+  .page-search__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .page-search__input[type=number] { -moz-appearance: textfield; }
+  .page-search__input:focus { border-color: #80bdff; box-shadow: 0 0 0 .15rem rgba(30,144,255,.15); }
+  .page-search__btn {
+    height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; border-radius: 6px;
+    background: #1E90FF; border: 1px solid #1E90FF; color: #fff;
+  }
+  .page-search__btn:hover { background: #1a7fe0; border-color: #1a7fe0; color: #fff; }
 </style>
 
-<!-- ===================== STATS (click a tile to filter) ===================== -->
+<!-- ===================== STATS ===================== -->
 <div class="row mb-3">
   <div class="col-6 col-md-3 mb-2">
     <a class="ind-stat {% if not status %}on{% endif %}" href="?{{ base_qs }}">
@@ -216,19 +255,26 @@
       </table>
     </div>
 
-    <!-- Pagination (keeps search + status) -->
+    <!-- ============ COMPACT PAGINATION ============ -->
     {% if page.has_other_pages %}
-    <nav class="mt-3">
-      <ul class="pagination pagination-sm justify-content-center mb-0">
-        {% if page.has_previous %}
-        <li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}{% if base_qs %}&{{ base_qs }}{% endif %}{% if status %}&status={{ status }}{% endif %}"><i class="fas fa-chevron-left"></i></a></li>
-        {% endif %}
-        <li class="page-item disabled"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
-        {% if page.has_next %}
-        <li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}{% if base_qs %}&{{ base_qs }}{% endif %}{% if status %}&status={{ status }}{% endif %}"><i class="fas fa-chevron-right"></i></a></li>
-        {% endif %}
+    <div class="page-wrap">
+      <ul class="page"
+          id="questionsPagination"
+          data-current="{{ page.number }}"
+          data-total="{{ page.paginator.num_pages }}">
+        <!-- rendered by JS -->
       </ul>
-    </nav>
+      <div class="page-search">
+        <label for="questionsGotoPage" class="page-search__label">{% translate "Go to" %}</label>
+        <input id="questionsGotoPage"
+               type="number"
+               class="page-search__input"
+               min="1"
+               max="{{ page.paginator.num_pages }}"
+               placeholder="#">
+        <button type="button" id="questionsGotoBtn" class="page-search__btn">{% translate "Go" %}</button>
+      </div>
+    </div>
     {% endif %}
 
     {% else %}
@@ -285,7 +331,6 @@ let Q_EDIT_ID = 0;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-/* Prefill map from server */
 const Q_EXISTING = {};
 {% for qobj in page %}
 Q_EXISTING[{{ qobj.id }}] = {
@@ -464,5 +509,94 @@ function postBulk(data) {
 function qView(id) {
   window.location.href = Q_URLS.view.replace('/0/', '/' + id + '/');
 }
+
+/* =====================================================================
+   COMPACT PAGINATION + GO-TO-PAGE
+   ===================================================================== */
+(function () {
+  var pagUl = document.getElementById('questionsPagination');
+  if (!pagUl) return;
+
+  var current = parseInt(pagUl.dataset.current, 10) || 1;
+  var total   = parseInt(pagUl.dataset.total, 10) || 1;
+
+  function urlForPage(page) {
+    var url = new URL(window.location.href);
+    url.searchParams.set('page', page);
+    return url.pathname + '?' + url.searchParams.toString();
+  }
+
+  /* 1, 2, … [current] … (total-1), total  — max 5 numbers + 2 dots */
+  function buildPageItems(c) {
+    if (total <= 4) {
+      return Array.from({ length: total }, function (_, i) { return i + 1; });
+    }
+    var edge = { 1: true, 2: true };
+    edge[total - 1] = true;
+    edge[total] = true;
+    var items = [1, 2];
+    if (!edge[c]) {
+      items.push('…', c, '…');
+    } else if (total - 1 > 3) {
+      items.push('…');
+    }
+    items.push(total - 1, total);
+    return items;
+  }
+
+  function goTo(page) {
+    var p = parseInt(page, 10);
+    if (!Number.isInteger(p) || p < 1 || p > total) return;
+    window.location.href = urlForPage(p);
+  }
+
+  function renderPagination() {
+    var items = buildPageItems(current);
+    var li = [];
+
+    li.push('<li class="page__btn ' + (current !== 1 ? 'active' : '') + '" data-page="' + (current - 1) + '" title="Previous"><i class="fas fa-chevron-left"></i></li>');
+
+    items.forEach(function (it) {
+      if (it === '…') li.push('<li class="page__dots">…</li>');
+      else li.push('<li class="page__numbers ' + (it === current ? 'active' : '') + '" data-page="' + it + '">' + it + '</li>');
+    });
+
+    li.push('<li class="page__btn ' + (current < total ? 'active' : '') + '" data-page="' + (current + 1) + '" title="Next"><i class="fas fa-chevron-right"></i></li>');
+
+    pagUl.innerHTML = li.join('');
+
+    pagUl.querySelectorAll('[data-page]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var cls = el.classList;
+        if (cls.contains('page__btn') && !cls.contains('active')) return;
+        if (cls.contains('page__dots')) return;
+        goTo(el.dataset.page);
+      });
+    });
+  }
+
+  renderPagination();
+
+  var gotoInput = document.getElementById('questionsGotoPage');
+  var gotoBtn   = document.getElementById('questionsGotoBtn');
+
+  function goToFromInput() {
+    if (!gotoInput) return;
+    var raw = (gotoInput.value || '').trim();
+    if (raw === '') return;
+    var p = parseInt(raw, 10);
+    if (!Number.isInteger(p)) return;
+    if (p < 1) return goTo(1);
+    if (p > total) return goTo(total);
+    goTo(p);
+  }
+
+  if (gotoInput) {
+    gotoInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); goToFromInput(); }
+    });
+  }
+  if (gotoBtn) gotoBtn.addEventListener('click', goToFromInput);
+})();
 </script>
 {% endblock %}
