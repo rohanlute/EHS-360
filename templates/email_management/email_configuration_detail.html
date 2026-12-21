@@ -1,0 +1,862 @@
+
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Configuration Details{% endblock %}
+{% block page_title %}Configuration Details{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item">Email Management</li>
+<li class="breadcrumb-item">
+    <a href="{% url 'email_management:email_configuration_list' %}">
+        Email Configuration
+    </a>
+</li>
+<li class="breadcrumb-item active">Configuration Details</li>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.ec {
+    --ink: #1b2433;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --blue: #1f5fbf;
+    --blue-dark: #174a96;
+    --head: #dce8fb;
+    --head-ink: #12356b;
+    color: var(--ink);
+    font-size: 13px;
+}
+
+.ec-main {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.ec-page-header {
+    padding: 20px 22px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.ec-page-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.ec-page-description {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 5px 0 0;
+}
+
+.ec-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--line);
+    color: #475569;
+    background: #fff;
+    padding: 8px 13px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.ec-back-btn:hover {
+    color: var(--blue);
+    border-color: var(--blue);
+    text-decoration: none;
+}
+
+.ec-content {
+    padding: 20px;
+}
+
+.ec-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 17px;
+    margin-bottom: 17px;
+}
+
+.ec-card:last-child {
+    margin-bottom: 0;
+}
+
+.ec-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 17px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.ec-heading-icon {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--head);
+    color: var(--head-ink);
+    border-radius: 9px;
+    flex-shrink: 0;
+}
+
+.ec-heading-description {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 400;
+    margin-top: 3px;
+}
+
+.ec-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.ec-item {
+    min-width: 0;
+}
+
+.ec-label {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .35px;
+    margin-bottom: 6px;
+}
+
+.ec-value {
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.ec-muted {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.ec-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    margin: 2px 4px 3px 0;
+    background: #eef3fb;
+    color: #174a96;
+    border: 1px solid #dce8fb;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.ec-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ec-status.active {
+    background: #e8f5e9;
+    color: #1b6e2d;
+}
+
+.ec-status.inactive {
+    background: #fee2e2;
+    color: #b42318;
+}
+
+/* Recipients */
+
+.ec-recipient-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.ec-recipient {
+    min-width: 0;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.ec-recipient-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.ec-recipient-email {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+
+.ec-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 23px;
+    height: 23px;
+    padding: 0 7px;
+    background: #eef3fb;
+    color: var(--blue-dark);
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* Criteria section */
+
+.ec-criteria-intro {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+    margin: -5px 0 16px;
+}
+
+.ec-criteria-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+
+.ec-criteria-card {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.ec-criteria-header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 13px;
+    background: #f3f7fd;
+    border-bottom: 1px solid #dce8fb;
+}
+
+.ec-criteria-icon {
+    width: 37px;
+    height: 37px;
+    min-width: 37px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #dce8fb;
+    color: var(--blue-dark);
+    border-radius: 9px;
+    font-size: 15px;
+}
+
+.ec-criteria-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--head-ink);
+}
+
+.ec-criteria-subtitle {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+}
+
+.ec-criteria-body {
+    padding: 3px 13px;
+}
+
+.ec-criteria-row {
+    padding: 13px 0;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.ec-criteria-row:last-child {
+    border-bottom: 0;
+}
+
+.ec-criteria-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+    margin-bottom: 8px;
+}
+
+.ec-criteria-label i {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.ec-criteria-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ec-criteria-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    background: #eef3fb;
+    border: 1px solid #dce8fb;
+    color: #174a96;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.ec-criteria-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.ec-criteria-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 15px;
+    padding: 11px 13px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.ec-criteria-note i {
+    color: var(--blue);
+    margin-top: 2px;
+}
+
+.ec-empty {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+@media(max-width: 1050px) {
+    .ec-criteria-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ec-recipient-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media(max-width: 850px) {
+    .ec-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media(max-width: 600px) {
+    .ec-content {
+        padding: 12px;
+    }
+
+    .ec-page-header {
+        padding: 15px;
+    }
+
+    .ec-grid,
+    .ec-criteria-grid,
+    .ec-recipient-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ec-card {
+        padding: 13px;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="ec">
+    <div class="ec-main">
+
+        <!-- PAGE HEADER -->
+        <div class="ec-page-header">
+            <div>
+                <h5 class="ec-page-title">
+                    <i class="fas fa-envelope text-primary mr-2"></i>
+                    {{ config.configuration_name }}
+                </h5>
+
+                <p class="ec-page-description">
+                    View complete email notification configuration,
+                    recipients and notification criteria.
+                </p>
+            </div>
+
+            <a href="{% url 'email_management:email_configuration_list' %}"
+               class="ec-back-btn">
+                <i class="fas fa-arrow-left"></i>
+                Back to List
+            </a>
+        </div>
+
+        <div class="ec-content">
+
+            <!-- BASIC CONFIGURATION -->
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <div class="ec-heading-icon">
+                        <i class="fas fa-cog"></i>
+                    </div>
+                    <div>
+                        Basic Configuration
+                        <div class="ec-heading-description">
+                            Configuration details and email schedule
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ec-grid">
+
+                    <div class="ec-item">
+                        <span class="ec-label">Configuration Name</span>
+                        <div class="ec-value">
+                            {{ config.configuration_name }}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Frequency</span>
+                        <div class="ec-value">
+                            {{ config.get_frequency_display }}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Configuration Status</span>
+                        <div class="ec-value">
+                            {% if config.is_active %}
+                                <span class="ec-status active">
+                                    <i class="fas fa-check-circle"></i> Active
+                                </span>
+                            {% else %}
+                                <span class="ec-status inactive">
+                                    <i class="fas fa-times-circle"></i> Inactive
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Start Date</span>
+                        <div class="ec-value">
+                            {{ config.start_date|date:"d M Y"|default:"-" }}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">End Date</span>
+                        <div class="ec-value">
+                            {% if config.end_date %}
+                                {{ config.end_date|date:"d M Y" }}
+                            {% else %}
+                                <span class="ec-muted">No end date</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Email Send Time</span>
+                        <div class="ec-value">
+                            {{ config.send_time|time:"h:i A"|default:"-" }}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Weekly Day</span>
+                        <div class="ec-value">
+                            {% if config.frequency == "WEEKLY" %}
+                                {{ config.get_weekly_day_display|default:config.weekly_day }}
+                            {% else %}
+                                <span class="ec-muted">Not applicable</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Customized Days</span>
+                        <div class="ec-value">
+                            {% if config.frequency == "CUSTOM" %}
+                                Every {{ config.custom_days }} day(s)
+                            {% else %}
+                                <span class="ec-muted">Not applicable</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Exclude Sunday</span>
+                        <div class="ec-value">
+                            {% if config.frequency == "DAILY" %}
+                                {% if config.exclude_sunday %}Yes{% else %}No{% endif %}
+                            {% else %}
+                                <span class="ec-muted">Not applicable</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Next Execution</span>
+                        <div class="ec-value">
+                            {% if config.next_execution %}
+                                {{ config.next_execution|date:"d M Y, h:i A" }}
+                            {% else %}
+                                <span class="ec-muted">Not scheduled</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Last Execution</span>
+                        <div class="ec-value">
+                            {% if config.last_execution %}
+                                {{ config.last_execution|date:"d M Y, h:i A" }}
+                            {% else %}
+                                <span class="ec-muted">Not executed yet</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Last Email Sent</span>
+                        <div class="ec-value">
+                            {% if config.last_sent_at %}
+                                {{ config.last_sent_at|date:"d M Y, h:i A" }}
+                            {% else %}
+                                <span class="ec-muted">No email sent yet</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Created By</span>
+                        <div class="ec-value">
+                            {% if config.created_by %}
+                                {{ config.created_by.get_full_name|default:config.created_by.username }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Created On</span>
+                        <div class="ec-value">
+                            {{ config.created_at|date:"d M Y, h:i A" }}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">Last Updated</span>
+                        <div class="ec-value">
+                            {{ config.updated_at|date:"d M Y, h:i A" }}
+                        </div>
+                    </div>
+
+                </div>
+
+                {% if config.last_error %}
+                    <div class="mt-3 p-3"
+                         style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;">
+                        <div class="font-weight-bold text-danger mb-1">
+                            <i class="fas fa-exclamation-circle mr-1"></i>
+                            Last Execution Error
+                        </div>
+                        <div style="font-size:12px;color:#9a3412;">
+                            {{ config.last_error }}
+                        </div>
+                    </div>
+                {% endif %}
+
+            </div>
+
+            <!-- ORGANIZATION SELECTION -->
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <div class="ec-heading-icon">
+                        <i class="fas fa-sitemap"></i>
+                    </div>
+                    <div>
+                        Organization Selection
+                        <div class="ec-heading-description">
+                            Plants, departments and roles selected for recipients
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ec-grid">
+
+                    <div class="ec-item">
+                        <span class="ec-label">
+                            <i class="fas fa-industry mr-1"></i>
+                            Selected Plants
+                        </span>
+
+                        <div class="ec-value">
+                            {% for plant in config.plants.all %}
+                                <span class="ec-tag">{{ plant.name }}</span>
+                            {% empty %}
+                                <span class="ec-empty">
+                                    All permitted plants
+                                </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">
+                            <i class="fas fa-building mr-1"></i>
+                            Selected Departments
+                        </span>
+
+                        <div class="ec-value">
+                            {% for department in config.departments.all %}
+                                <span class="ec-tag">{{ department.name }}</span>
+                            {% empty %}
+                                <span class="ec-empty">All departments</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="ec-item">
+                        <span class="ec-label">
+                            <i class="fas fa-user-tag mr-1"></i>
+                            Selected Roles
+                        </span>
+
+                        <div class="ec-value">
+                            {% for role in config.roles.all %}
+                                <span class="ec-tag">{{ role.name }}</span>
+                            {% empty %}
+                                <span class="ec-empty">All roles</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- SELECTED RECIPIENTS -->
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <div class="ec-heading-icon">
+                        <i class="fas fa-users"></i>
+                    </div>
+
+                    <div class="flex-grow-1">
+                        Selected Email Recipients
+                        <div class="ec-heading-description">
+                            Users configured to receive notification emails
+                        </div>
+                    </div>
+
+                    <span class="ec-count">
+                        {{ selected_recipients|length }}
+                    </span>
+                </div>
+
+                <div class="ec-recipient-grid">
+
+                    {% for recipient in selected_recipients %}
+
+                        <div class="ec-recipient">
+                            <div class="ec-recipient-name">
+                                <i class="fas fa-user-circle text-primary mr-1"></i>
+                                {{ recipient.get_full_name|default:recipient.username }}
+                            </div>
+
+                            <div class="ec-recipient-email">
+                                <i class="fas fa-envelope mr-1"></i>
+                                {{ recipient.email|default:"No email address" }}
+                            </div>
+                        </div>
+
+                    {% empty %}
+
+                        <div class="ec-empty">
+                            No recipients configured.
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+            </div>
+
+            <!-- EHS NOTIFICATION CRITERIA -->
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <div class="ec-heading-icon">
+                        <i class="fas fa-filter"></i>
+                    </div>
+
+                    <div>
+                        EHS Notification Criteria
+                        <div class="ec-heading-description">
+                            Selected filters for Hazard, Injury and Inspection notifications
+                        </div>
+                    </div>
+                </div>
+
+                <p class="ec-criteria-intro">
+                    These criteria determine which records are eligible for inclusion
+                    in the consolidated notification email.
+                </p>
+
+                <div class="ec-criteria-grid">
+
+                    {% for section in criteria_display %}
+
+                        <div class="ec-criteria-card">
+
+                            <!-- CARD HEADER -->
+                            <div class="ec-criteria-header">
+
+                                <div class="ec-criteria-icon">
+                                    <i class="{{ section.icon }}"></i>
+                                </div>
+
+                                <div>
+                                    <div class="ec-criteria-title">
+                                        {{ section.title }}
+                                    </div>
+
+                                    <div class="ec-criteria-subtitle">
+                                        {{ section.subtitle }}
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- CARD BODY -->
+                            <div class="ec-criteria-body">
+
+                                {% for item in section.items %}
+
+                                    <div class="ec-criteria-row">
+
+                                        <div class="ec-criteria-label">
+                                            <i class="{{ item.icon }}"></i>
+                                            {{ item.label }}
+                                        </div>
+
+                                        <div class="ec-criteria-values">
+
+                                            {% for value in item.values %}
+
+                                                {% if value == "All" %}
+
+                                                    <span class="ec-criteria-all">
+                                                        <i class="fas fa-check-circle"></i>
+                                                        All
+                                                    </span>
+
+                                                {% else %}
+
+                                                    <span class="ec-criteria-badge">
+                                                        {{ value }}
+                                                    </span>
+
+                                                {% endif %}
+
+                                            {% empty %}
+
+                                                <span class="ec-criteria-all">
+                                                    All
+                                                </span>
+
+                                            {% endfor %}
+
+                                        </div>
+
+                                    </div>
+
+                                {% endfor %}
+
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+                <div class="ec-criteria-note">
+                    <i class="fas fa-info-circle"></i>
+
+                    <span>
+                        <strong>Important:</strong>
+                        "All" indicates that no specific filter is selected
+                        for that criterion. The actual records included in
+                        each recipient's email must still respect that
+                        recipient's data access permissions.
+                    </span>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}

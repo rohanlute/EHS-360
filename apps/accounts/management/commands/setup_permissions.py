@@ -63,6 +63,10 @@ class Command(BaseCommand):
             
             # Other Permissions
             ('APPROVE_PERMIT', 'Approve Permit', 'Can approve work permit requests'),
+
+            # EMAIL CONFIGURATION MASTER
+            ('ACCESS_EMAIL_CONFIGURATION', 'Email Configuration Master',
+                'Can create, view, edit and manage email configurations'),
         ]
         
         for code, name, description in permissions_data:

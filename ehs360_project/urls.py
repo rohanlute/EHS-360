@@ -35,6 +35,7 @@ urlpatterns = [
     path('notifications/', include('apps.notifications.urls')),
     path('induction/', include('apps.induction.urls')),
     path('summary/', include('apps.summary.urls')),
+    path('email-management/',include('apps.email_management.urls')),
 
      # ---- i18n: language switching + JS translation catalog ----
     path('i18n/', include('django.conf.urls.i18n')),                 # set_language view

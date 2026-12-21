@@ -643,15 +643,12 @@
                 </li>
                 {% endif %}
 
-                {% if request.user|has_perm:'VIEW_SCORECARD' %}
                 <li class="nav-item">
                     <a href="{% url 'induction:scorecard_list' %}" class="nav-link">
                         <i class="nav-icon fas fa-trophy"></i>
                         <p>Scorecard</p>
                     </a>
                 </li>
-                {% endif %}
-
             </ul>
         </li>
 
@@ -711,6 +708,16 @@
         </li>
         {% endif %}
 
+        <!-- Email Configuration - Admin Only -->
+        {% if request.user.is_superuser or request.user.is_admin_user %}
+        <li class="nav-item {% if request.resolver_match.namespace == 'email_management' %}menu-open{% endif %}">
+            <a href="{% url 'email_management:email_configuration_list' %}"
+            class="nav-link {% if request.resolver_match.namespace == 'email_management' %}active{% endif %}">
+                <i class="nav-icon fas fa-envelope"></i>
+                <p>Email Configuration</p>
+            </a>
+        </li>
+        {% endif %}
       </ul>
     </nav>
   </div>

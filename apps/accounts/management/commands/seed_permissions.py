@@ -169,6 +169,14 @@ class Command(BaseCommand):
             ('VIEW_SUMMARY', 'View Summary',
             'Can view summary information',
             'SUMMARY', 'VIEW', 1),
+
+            # EMAIL CONFIGURATION MASTER
+            ('ACCESS_EMAIL_CONFIGURATION',
+            'Email Configuration Master',
+            'Can create, view, edit and manage email configurations',
+            'MANAGE',
+            'MANAGE',
+            10),
             
         ]
 

@@ -1,0 +1,677 @@
+
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Email Configuration{% endblock %}
+{% block page_title %}Email Configuration{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item">Email Management</li>
+<li class="breadcrumb-item active">Email Configuration</li>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.ec {
+    --ink: #1b2433;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --blue: #1f5fbf;
+    --blue-dark: #174a96;
+    --head: #dce8fb;
+    --head-ink: #12356b;
+    color: var(--ink);
+}
+
+.ec-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+.ec-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.ec-heading i {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--head);
+    color: var(--head-ink);
+    border-radius: 9px;
+}
+
+.ec-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.ec-summary-item {
+    min-width: 150px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 12px 16px;
+}
+
+.ec-summary-item small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.ec-summary-item strong {
+    display: block;
+    color: var(--ink);
+    font-size: 21px;
+    margin-top: 4px;
+}
+
+.ec-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+}
+
+.ec-search {
+    width: 100%;
+    max-width: 350px;
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.ec-search:focus {
+    outline: none;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px rgba(31,95,191,.10);
+}
+
+.ec-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.ec-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+}
+
+.ec-table thead th {
+    background: var(--head);
+    color: var(--head-ink);
+    padding: 12px 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+}
+
+.ec-table tbody td {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+}
+
+.ec-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.ec-name {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.ec-muted {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.ec-badge {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ec-badge.active {
+    background: #e8f5e9;
+    color: #1b6e2d;
+}
+
+.ec-badge.inactive {
+    background: #fee2e2;
+    color: #b42318;
+}
+
+.ec-badge.frequency {
+    background: #eef3fb;
+    color: #174a96;
+}
+
+.ec-count {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 25px;
+    height: 25px;
+    padding: 0 7px;
+    background: #eef3fb;
+    color: #174a96;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ec-btn-view {
+    display: inline-block;
+    padding: 7px 12px;
+    border: 1px solid var(--blue);
+    border-radius: 7px;
+    color: var(--blue);
+    background: #fff;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ec-btn-view:hover {
+    background: var(--blue);
+    color: #fff;
+}
+
+.ec-empty {
+    text-align: center;
+    padding: 45px 15px;
+    color: var(--muted);
+}
+
+.ec-empty i {
+    font-size: 32px;
+    margin-bottom: 12px;
+    color: #94a3b8;
+}
+
+.ec-empty h6 {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+@media(max-width: 600px) {
+    .ec-card {
+        padding: 13px;
+    }
+
+    .ec-toolbar {
+        align-items: stretch;
+    }
+
+    .ec-search {
+        max-width: 100%;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm">
+    <div class="card-body ec">
+
+        <!-- PAGE HEADER -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+            <div>
+                <h5 class="mb-1" style="font-weight:700;color:#1b2433;">
+                    <i class="fas fa-envelope text-primary me-2"></i>
+                    Email Configuration
+                </h5>
+                <p class="text-muted mb-0" style="font-size:13px;">
+                    View and manage saved EHS email notification configurations.
+                </p>
+            </div>
+
+            <a href="{% url 'email_management:email_configuration_create' %}"
+               class="btn btn-primary btn-sm mt-2 mt-md-0">
+                <i class="fas fa-plus me-1"></i>
+                Add Configuration
+            </a>
+        </div>
+
+        <!-- DJANGO MESSAGES -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- SUMMARY CARDS -->
+        <div class="ec-summary">
+            <div class="ec-summary-item">
+                <small>Total Configurations</small>
+                <strong>{{ configurations|length }}</strong>
+            </div>
+
+            <div class="ec-summary-item">
+                <small>Active Configurations</small>
+                <strong>{{ active_count }}</strong>
+            </div>
+
+            <div class="ec-summary-item">
+                <small>Inactive Configurations</small>
+                <strong>{{ inactive_count }}</strong>
+            </div>
+        </div>
+
+        <!-- LIST TABLE -->
+        <div class="ec-card">
+
+            <div class="ec-heading">
+                <i class="fas fa-list"></i>
+                Saved Configurations
+            </div>
+
+            <div class="ec-toolbar">
+                <input type="text"
+                       id="configurationSearch"
+                       class="ec-search"
+                       placeholder="Search configuration, frequency, status...">
+
+                <span class="ec-muted">
+                    Total:
+                    <strong id="visibleCount">
+                        {{ configurations|length }}
+                    </strong>
+                    configuration(s)
+                </span>
+            </div>
+
+            {% if configurations %}
+                <div class="ec-table-wrap">
+                    <table class="ec-table" id="configurationTable">
+                        <thead>
+                            <th>Sr. No.</th>
+                            <th>Configuration Name</th>
+                            <th>Frequency</th>
+                            <th>Recipients</th>
+                            <th>Plants</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                            <th>Next Execution</th>
+                            <th>Status</th>
+                            <th class="text-center">Action</th>
+                        </thead>
+
+                        <tbody>
+                            {% for config in configurations %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+
+                                    <td>
+                                        <div class="ec-name">
+                                            {{ config.configuration_name }}
+                                        </div>
+                                        <div class="ec-muted">
+                                            Created:
+                                            {{ config.created_at|date:"d M Y" }}
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        <span class="ec-badge frequency">
+                                            {{ config.get_frequency_display|default:config.frequency }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <span class="ec-count">
+                                            {{ config.selected_recipients|length }}
+                                        </span>
+                                        <span class="ec-muted">users</span>
+                                    </td>
+
+                                    <td>
+                                        <span class="ec-count">
+                                            {{ config.plants.count }}
+                                        </span>
+                                        <span class="ec-muted">plants</span>
+                                    </td>
+
+                                    <!-- START DATE -->
+                                    <td>
+                                        {% if config.start_date %}
+                                            {{ config.start_date|date:"d/m/Y" }}
+                                        {% else %}
+                                            <span class="ec-muted">Not set</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <!-- END DATE -->
+                                    <td>
+                                        {% if config.end_date %}
+                                            {{ config.end_date|date:"d/m/Y" }}
+                                        {% else %}
+                                            <span class="ec-muted">No end date</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <!-- NEXT EXECUTION -->
+                                    <td>
+                                        {% if config.is_active and config.next_execution %}
+                                            <strong style="color:#0d9488;">
+                                                {{ config.next_execution|date:"d/m/Y h:i A" }}
+                                            </strong>
+                                        {% elif not config.is_active %}
+                                            <span class="ec-muted">Paused</span>
+                                        {% else %}
+                                            <span class="ec-muted">Not scheduled</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {% if config.is_active %}
+                                            <span class="ec-badge active">
+                                                Active
+                                            </span>
+                                        {% else %}
+                                            <span class="ec-badge inactive">
+                                                Inactive
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="text-center">
+                                        <a href="{% url 'email_management:email_configuration_detail' config.pk %}"
+                                           class="ec-btn-view">
+                                            <i class="fas fa-eye me-1"></i>
+                                        </a>
+
+                                        <a href="{% url 'email_management:email_configuration_edit' config.id %}"
+                                            class="btn btn-sm btn-primary"
+                                            title="Edit Configuration">
+                                                <i class="fas fa-edit"></i>
+                                        </a>
+
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm {% if config.is_active %}btn-warning{% else %}btn-success{% endif %} toggle-email-btn"
+                                            data-url="{% url 'email_management:toggle_email_configuration' config.pk %}"
+                                            data-active="{{ config.is_active|yesno:'true,false' }}"
+                                            onclick="toggleEmailConfiguration(this)"
+                                        >
+                                            {% if config.is_active %}
+                                                <i class="fas fa-pause me-1"></i> Pause
+                                            {% else %}
+                                                <i class="fas fa-play me-1"></i> Play
+                                            {% endif %}
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="ec-empty"
+                     id="noSearchResults"
+                     style="display:none;">
+                    <i class="fas fa-search d-block"></i>
+                    <h6>No matching configurations found</h6>
+                    <p class="mb-0">Try another search term.</p>
+                </div>
+
+            {% else %}
+                <div class="ec-empty">
+                    <i class="fas fa-envelope-open-text d-block"></i>
+                    <h6>No Email Configurations Found</h6>
+                    <p class="mb-3">
+                        You have not created any email configurations yet.
+                    </p>
+
+                    <a href="{% url 'email_management:email_configuration_create' %}"
+                       class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus me-1"></i>
+                        Create Configuration
+                    </a>
+                </div>
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+
+<!-- Pause / Resume Confirmation Modal -->
+<div class="modal fade" id="toggleEmailModal" tabindex="-1"
+     aria-labelledby="toggleEmailModalLabel" aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="toggleEmailModalLabel">
+                    Confirm Action
+                </h5>
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body" id="toggleEmailModalBody">
+                Are you sure you want to continue?
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary"
+                        id="toggleCancelBtn" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="button" class="btn btn-primary"
+                        id="toggleConfirmBtn">
+                    Confirm
+                </button>
+
+                <button type="button" class="btn btn-success"
+                        id="toggleCloseBtn" style="display:none;">
+                    Close
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const searchInput = document.getElementById('configurationSearch');
+    const table = document.getElementById('configurationTable');
+
+    if (!searchInput || !table) {
+        return;
+    }
+
+    const rows = table.querySelectorAll('tbody tr');
+    const visibleCount = document.getElementById('visibleCount');
+    const noResults = document.getElementById('noSearchResults');
+
+    searchInput.addEventListener('input', function () {
+
+        const searchValue = this.value.trim().toLowerCase();
+        let count = 0;
+
+        rows.forEach(function (row) {
+
+            const rowText = row.textContent.toLowerCase();
+            const matched = rowText.includes(searchValue);
+
+            row.style.display = matched ? '' : 'none';
+
+            if (matched) {
+                count++;
+            }
+        });
+
+        visibleCount.textContent = count;
+
+        if (noResults) {
+            noResults.style.display = count === 0 ? 'block' : 'none';
+        }
+    });
+
+});
+</script>
+
+<script>
+let selectedToggleButton = null;
+let toggleModalInstance = null;
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const modalElement = document.getElementById('toggleEmailModal');
+
+    toggleModalInstance = new bootstrap.Modal(modalElement);
+
+    const confirmBtn = document.getElementById('toggleConfirmBtn');
+    const cancelBtn = document.getElementById('toggleCancelBtn');
+    const closeBtn = document.getElementById('toggleCloseBtn');
+
+    // Confirm Pause / Resume
+    confirmBtn.addEventListener('click', function () {
+
+        if (!selectedToggleButton) return;
+
+        updateEmailConfiguration(selectedToggleButton);
+    });
+
+    // Reload page after successful update
+    closeBtn.addEventListener('click', function () {
+        window.location.reload();
+    });
+
+});
+
+function toggleEmailConfiguration(button) {
+
+    selectedToggleButton = button;
+
+    const currentStatus = button.dataset.active === 'true';
+
+    const modalTitle = document.getElementById('toggleEmailModalLabel');
+    const modalBody = document.getElementById('toggleEmailModalBody');
+
+    const confirmBtn = document.getElementById('toggleConfirmBtn');
+    const cancelBtn = document.getElementById('toggleCancelBtn');
+    const closeBtn = document.getElementById('toggleCloseBtn');
+
+    modalTitle.textContent = currentStatus
+        ? 'Pause Email Configuration'
+        : 'Resume Email Configuration';
+
+    modalBody.textContent = currentStatus
+        ? 'Are you sure you want to pause email sending for this configuration?'
+        : 'Are you sure you want to resume email sending for this configuration?';
+
+    confirmBtn.style.display = 'inline-block';
+    cancelBtn.style.display = 'inline-block';
+    closeBtn.style.display = 'none';
+
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = currentStatus ? 'Yes, Pause' : 'Yes, Resume';
+
+    toggleModalInstance.show();
+}
+
+function updateEmailConfiguration(button) {
+
+    const url = button.dataset.url;
+    const confirmBtn = document.getElementById('toggleConfirmBtn');
+
+    const modalTitle = document.getElementById('toggleEmailModalLabel');
+    const modalBody = document.getElementById('toggleEmailModalBody');
+
+    const cancelBtn = document.getElementById('toggleCancelBtn');
+    const closeBtn = document.getElementById('toggleCloseBtn');
+
+    const csrfToken = document.querySelector(
+        '[name=csrfmiddlewaretoken]'
+    )?.value || '{{ csrf_token }}';
+
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Please wait...';
+
+    fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(async response => {
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Unable to update configuration.');
+        }
+
+        return data;
+    })
+    .then(data => {
+
+        modalTitle.textContent = 'Success';
+
+        modalBody.textContent = data.message;
+
+        confirmBtn.style.display = 'none';
+        cancelBtn.style.display = 'none';
+        closeBtn.style.display = 'inline-block';
+
+    })
+    .catch(error => {
+
+        modalTitle.textContent = 'Error';
+        modalBody.textContent = error.message;
+
+        confirmBtn.style.display = 'none';
+        cancelBtn.style.display = 'none';
+        closeBtn.style.display = 'inline-block';
+
+        closeBtn.className = 'btn btn-danger';
+        closeBtn.textContent = 'Close';
+
+    })
+    .finally(() => {
+        confirmBtn.disabled = false;
+    });
+}
+</script>
+{% endblock %}

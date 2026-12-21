@@ -1,0 +1,2669 @@
+
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Email Configuration Master{% endblock %}
+{% block page_title %}Email Configuration Master{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item">
+    <a href="{% url 'dashboards:home' %}">Home</a>
+</li>
+<li class="breadcrumb-item active">Email Management</li>
+<li class="breadcrumb-item active">Email Configuration</li>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.ec {
+    --ink: #1b2433;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --bg: #f8fafc;
+    --blue: #1f5fbf;
+    --blue-dark: #174a96;
+    --head: #dce8fb;
+    --head-ink: #12356b;
+    --sub: #eef3fb;
+    color: var(--ink);
+}
+
+.ec * { box-sizing: border-box; }
+
+.ec-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 15px;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+
+.ec-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 17px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.ec-heading i {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--head);
+    color: var(--head-ink);
+}
+
+.ec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.ec-field { min-width: 0; }
+
+.ec-label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.ec-input {
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    background: #fff;
+}
+
+.ec-input:focus {
+    outline: none;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px rgba(31,95,191,.10);
+}
+
+.ec-required { color: #dc2626; }
+
+/* Recipient dropdown */
+
+.f {
+    position: relative;
+    min-width: 0;
+}
+
+.f-btn {
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 34px 10px 12px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    position: relative;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.f-btn::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: translateY(-70%) rotate(45deg);
+}
+
+.f-btn:hover { border-color: #b6c4dd; }
+
+.f-btn.has-value {
+    border-color: var(--blue);
+    background: #f4f8ff;
+}
+
+.f-panel {
+    position: absolute;
+    z-index: 30;
+    left: 0;
+    right: 0;
+    top: 100%;
+    margin-top: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 12px 30px rgba(15,23,42,.16);
+    display: none;
+    min-width: 220px;
+}
+
+.f-panel.open { display: block; }
+
+.f-search { padding: 9px 9px 0; }
+
+.f-search input {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 13px;
+}
+
+.f-tools {
+    display: flex;
+    gap: 15px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.f-link {
+    color: var(--blue);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 12px;
+    padding: 0;
+}
+
+.f-link:hover { text-decoration: underline; }
+
+.f-list {
+    list-style: none;
+    margin: 0;
+    padding: 5px 0;
+    max-height: 220px;
+    overflow: auto;
+}
+
+.f-list li label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    margin: 0;
+}
+
+.f-list li label:hover { background: var(--sub); }
+.f-list li.hide { display: none; }
+.f-list input { accent-color: var(--blue); }
+
+.f-empty {
+    padding: 15px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.f-done {
+    margin: 8px;
+    width: calc(100% - 16px);
+    background: var(--blue);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.f-done:hover { background: var(--blue-dark); }
+
+/* Selected chips */
+
+.ec-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 13px;
+}
+
+.ec-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--head);
+    color: var(--head-ink);
+    border-radius: 20px;
+    padding: 4px 7px 4px 11px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ec-chip button {
+    background: rgba(18,53,107,.12);
+    border: 0;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+
+.ec-note {
+    padding: 10px 13px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 13px;
+}
+
+.ec-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ec-status {
+    display: none;
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-size: 13px;
+}
+
+.ec-status.error {
+    display: block;
+    background: #fef2f2;
+    color: #b42318;
+}
+
+.ec-status.success {
+    display: block;
+    background: #ecfdf3;
+    color: #027a48;
+}
+
+.ec-loading {
+    color: var(--muted);
+    font-size: 12px;
+    padding: 7px 0;
+}
+
+/* Criteria accordion */
+
+.criteria-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    overflow: visible;
+    position: relative;
+}
+
+.criteria-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 0;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.criteria-header:hover { background: var(--bg); }
+
+.criteria-arrow {
+    margin-left: auto;
+    color: var(--muted);
+    transition: transform .2s;
+}
+
+.criteria-header.open .criteria-arrow {
+    transform: rotate(180deg);
+}
+
+.criteria-status {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 12px;
+}
+
+.criteria-status.saved {
+    background: #e8f5e9;
+    color: #1b6e2d;
+}
+
+.criteria-status.unsaved {
+    background: #fff3cd;
+    color: #8a6100;
+}
+
+.criteria-body {
+    display: none;
+    padding: 16px;
+    background: #eef6fc;
+    border-top: 1px solid var(--line);
+}
+
+.criteria-body.open { display: block; }
+
+.criteria-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.criteria-grid.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.criteria-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 16px;
+}
+
+/* Criteria multi-select */
+
+.criteria-multi {
+    position: relative;
+    min-width: 0;
+}
+
+.criteria-multi .criteria-trigger {
+    width: 100%;
+    min-height: 40px;
+    text-align: left;
+    position: relative;
+    padding: 9px 34px 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.criteria-multi .criteria-trigger::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 15px;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+}
+
+.criteria-multi .criteria-panel {
+    display: none;
+    position: absolute;
+    z-index: 50;
+    left: 0;
+    right: 0;
+    top: 100%;
+    margin-top: 5px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: 0 12px 28px rgba(15,23,42,.15);
+}
+
+.criteria-multi .criteria-panel.open { display: block; }
+
+.criteria-multi .criteria-search {
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+}
+
+.criteria-multi .criteria-search input {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.criteria-multi .criteria-tools {
+    display: flex;
+    gap: 14px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+}
+
+.criteria-multi .criteria-tools button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--blue);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.criteria-multi .criteria-options {
+    list-style: none;
+    margin: 0;
+    padding: 5px 0;
+    max-height: 190px;
+    overflow: auto;
+}
+
+.criteria-multi .criteria-options label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    margin: 0;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.criteria-multi .criteria-options label:hover {
+    background: var(--sub);
+}
+
+.criteria-multi .criteria-options input {
+    accent-color: var(--blue);
+}
+
+.criteria-multi .criteria-empty {
+    padding: 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.criteria-multi .criteria-apply {
+    width: calc(100% - 16px);
+    margin: 8px;
+    padding: 7px;
+    border: 0;
+    border-radius: 7px;
+    color: #fff;
+    background: var(--blue);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.criteria-field-loading {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+}
+
+@media(max-width:700px) {
+    .ec-grid,
+    .criteria-grid,
+    .criteria-grid.two {
+        grid-template-columns: 1fr;
+    }
+
+    .ec-card { padding: 14px; }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="card shadow-sm">
+    <div class="card-body ec">
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+            <div>
+                <h5 class="mb-1" style="font-weight:700;color:#1b2433;">
+                    <i class="fas fa-envelope text-primary me-2"></i>
+                    Email Configuration
+                </h5>
+                <p class="text-muted mb-0" style="font-size:13px;">
+                    Configure recipients and automated email schedules.
+                </p>
+            </div>
+        </div>
+
+        <div id="ecStatus" class="ec-status"></div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <form id="emailConfigurationForm"
+              method="POST"
+              action="{% url 'email_management:email_configuration_create' %}">
+
+            {% csrf_token %}
+
+            <!-- CONFIGURATION DETAILS -->
+
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <i class="fas fa-cog"></i>
+                    Configuration Details
+                </div>
+
+                <div class="ec-grid">
+
+                    <div class="ec-field">
+                        <label class="ec-label">
+                            Configuration Name <span class="ec-required">*</span>
+                        </label>
+
+                        <input type="text"
+                               class="ec-input"
+                               id="configuration_name"
+                               name="configuration_name"
+                               placeholder="Enter configuration name"
+                               maxlength="150"
+                               required>
+                    </div>
+
+                    <div class="ec-field">
+                        <label class="ec-label">Configuration Status</label>
+
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   name="is_active"
+                                   id="is_active"
+                                   checked>
+
+                            <label class="form-check-label" for="is_active">
+                                Active
+                            </label>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- RECIPIENT SELECTION -->
+
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <i class="fas fa-users"></i>
+                    Recipient Selection
+                </div>
+
+                <div class="ec-grid">
+
+                    <!-- PLANT -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">1. Plant</label>
+
+                        <div class="f" data-filter="plant">
+
+                            <button type="button"
+                                    class="f-btn"
+                                    aria-expanded="false">
+                                All Plants
+                            </button>
+
+                            <div class="f-panel">
+
+                                <div class="f-search">
+                                    <input type="text" placeholder="Search plants...">
+                                </div>
+
+                                <div class="f-tools">
+                                    <button type="button" class="f-link" data-act="all">
+                                        Select All
+                                    </button>
+
+                                    <button type="button" class="f-link" data-act="none">
+                                        Clear
+                                    </button>
+                                </div>
+
+                                <ul class="f-list" id="plantOptions">
+                                    <li class="f-empty">Loading plants...</li>
+                                </ul>
+
+                                <button type="button" class="f-done">Done</button>
+
+                            </div>
+                        </div>
+
+                        <div class="ec-loading" id="plantLoading"></div>
+                    </div>
+
+
+                    <!-- DEPARTMENT -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">2. Department</label>
+
+                        <div class="f" data-filter="department">
+
+                            <button type="button"
+                                    class="f-btn"
+                                    aria-expanded="false">
+                                All Departments
+                            </button>
+
+                            <div class="f-panel">
+
+                                <div class="f-search">
+                                    <input type="text" placeholder="Search departments...">
+                                </div>
+
+                                <div class="f-tools">
+                                    <button type="button" class="f-link" data-act="all">
+                                        Select All
+                                    </button>
+
+                                    <button type="button" class="f-link" data-act="none">
+                                        Clear
+                                    </button>
+                                </div>
+
+                                <ul class="f-list" id="departmentOptions">
+                                    <li class="f-empty">Loading departments...</li>
+                                </ul>
+
+                                <button type="button" class="f-done">Done</button>
+
+                            </div>
+                        </div>
+
+                        <div class="ec-loading" id="departmentLoading"></div>
+                    </div>
+
+
+                    <!-- ROLE -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">3. Role</label>
+
+                        <div class="f" data-filter="role">
+
+                            <button type="button"
+                                    class="f-btn"
+                                    aria-expanded="false">
+                                All Roles
+                            </button>
+
+                            <div class="f-panel">
+
+                                <div class="f-search">
+                                    <input type="text" placeholder="Search roles...">
+                                </div>
+
+                                <div class="f-tools">
+                                    <button type="button" class="f-link" data-act="all">
+                                        Select All
+                                    </button>
+
+                                    <button type="button" class="f-link" data-act="none">
+                                        Clear
+                                    </button>
+                                </div>
+
+                                <ul class="f-list" id="roleOptions">
+                                    <li class="f-empty">Loading roles...</li>
+                                </ul>
+
+                                <button type="button" class="f-done">Done</button>
+
+                            </div>
+                        </div>
+
+                        <div class="ec-loading" id="roleLoading"></div>
+                    </div>
+
+
+                    <!-- USERS -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">4. Users</label>
+
+                        <div class="f" data-filter="user">
+
+                            <button type="button"
+                                    class="f-btn"
+                                    aria-expanded="false">
+                                All Matching Users
+                            </button>
+
+                            <div class="f-panel">
+
+                                <div class="f-search">
+                                    <input type="text" placeholder="Search users...">
+                                </div>
+
+                                <div class="f-tools">
+                                    <button type="button" class="f-link" data-act="all">
+                                        Select All
+                                    </button>
+
+                                    <button type="button" class="f-link" data-act="none">
+                                        Clear
+                                    </button>
+                                </div>
+
+                                <ul class="f-list" id="userOptions">
+                                    <li class="f-empty">Loading users...</li>
+                                </ul>
+
+                                <button type="button" class="f-done">Done</button>
+
+                            </div>
+                        </div>
+
+                        <div class="ec-loading" id="userLoading"></div>
+                    </div>
+
+                </div>
+
+                <div class="ec-note">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Departments and Roles are common masters. Users are filtered
+                    according to selected Plants, Departments and Roles.
+                    Only active employees with an email address are displayed.
+                </div>
+
+                <div class="ec-chips" id="selectedChips"></div>
+
+                <div class="ec-note" id="recipientCount">
+                    0 users selected
+                </div>
+
+            </div>
+
+
+            <!-- EHS NOTIFICATION CRITERIA -->
+
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <i class="fas fa-bell"></i>
+                    EHS Notification Criteria
+                </div>
+
+                <input type="hidden"
+                       name="criteria"
+                       id="criteria"
+                       value="{}">
+
+
+                <!-- HAZARD -->
+
+                <div class="criteria-card" data-module="hazard">
+
+                    <button type="button"
+                            class="criteria-header"
+                            data-target="hazardCriteria"
+                            aria-expanded="false">
+
+                        <span>Hazard</span>
+
+                        <span class="criteria-status saved">Saved</span>
+
+                        <i class="fas fa-chevron-down criteria-arrow"></i>
+                    </button>
+
+                    <div class="criteria-body" id="hazardCriteria">
+
+                        <div class="criteria-grid">
+
+                            <div class="ec-field">
+                                <label class="ec-label">Hazard Type</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="hazard.type"
+                                     data-api-key="type"
+                                     data-all="All Types">
+                                </div>
+                            </div>
+
+                            <div class="ec-field">
+                                <label class="ec-label">Risk Level</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="hazard.risk"
+                                     data-api-key="risk"
+                                     data-all="All Risk Levels">
+                                </div>
+                            </div>
+
+                            <div class="ec-field">
+                                <label class="ec-label">Status</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="hazard.status"
+                                     data-api-key="status"
+                                     data-all="All Status">
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="criteria-actions">
+
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm criteria-reset">
+                                Reset
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-primary btn-sm criteria-save">
+                                Save
+                            </button>
+
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- INJURY -->
+
+                <div class="criteria-card" data-module="injury">
+
+                    <button type="button"
+                            class="criteria-header"
+                            data-target="injuryCriteria"
+                            aria-expanded="false">
+
+                        <span>Injury</span>
+
+                        <span class="criteria-status saved">Saved</span>
+
+                        <i class="fas fa-chevron-down criteria-arrow"></i>
+                    </button>
+
+                    <div class="criteria-body" id="injuryCriteria">
+
+                        <div class="criteria-grid two">
+
+                            <div class="ec-field">
+                                <label class="ec-label">Injury Type</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="injury.type"
+                                     data-api-key="type"
+                                     data-all="All Types">
+                                </div>
+                            </div>
+
+                            <div class="ec-field">
+                                <label class="ec-label">Status</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="injury.status"
+                                     data-api-key="status"
+                                     data-all="All Status">
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="criteria-actions">
+
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm criteria-reset">
+                                Reset
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-primary btn-sm criteria-save">
+                                Save
+                            </button>
+
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- INSPECTION -->
+
+                <div class="criteria-card" data-module="inspection">
+
+                    <button type="button"
+                            class="criteria-header"
+                            data-target="inspectionCriteria"
+                            aria-expanded="false">
+
+                        <span>Inspection</span>
+
+                        <span class="criteria-status saved">Saved</span>
+
+                        <i class="fas fa-chevron-down criteria-arrow"></i>
+                    </button>
+
+                    <div class="criteria-body" id="inspectionCriteria">
+
+                        <div class="criteria-grid">
+
+                            <div class="ec-field">
+                                <label class="ec-label">Category</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="inspection.category"
+                                     data-api-key="category"
+                                     data-all="All Categories">
+                                </div>
+                            </div>
+
+                            <div class="ec-field">
+                                <label class="ec-label">Template Type</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="inspection.template_type"
+                                     data-api-key="template_type"
+                                     data-all="All Template Types">
+                                </div>
+                            </div>
+
+                            <div class="ec-field">
+                                <label class="ec-label">Status</label>
+
+                                <div class="criteria-select"
+                                     data-criteria="inspection.status"
+                                     data-api-key="status"
+                                     data-all="All Status">
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="criteria-actions">
+
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm criteria-reset">
+                                Reset
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-primary btn-sm criteria-save">
+                                Save
+                            </button>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- EMAIL SCHEDULE -->
+
+            <div class="ec-card">
+
+                <div class="ec-heading">
+                    <i class="fas fa-calendar-alt"></i>
+                    Email Schedule
+                </div>
+
+                <div class="ec-grid">
+
+                    <!-- FREQUENCY -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">
+                            Frequency <span class="ec-required">*</span>
+                        </label>
+
+                        <select class="ec-input"
+                                name="frequency"
+                                id="frequency"
+                                required>
+
+                            <option value="">Select Frequency</option>
+                            <option value="DAILY">Daily</option>
+                            <option value="WEEKLY">Weekly</option>
+                            <option value="FIFTEEN_DAYS">15 Days</option>
+                            <option value="MONTHLY">Monthly</option>
+                            <option value="QUARTERLY">Quarterly</option>
+                            <option value="ANNUALLY">Annually</option>
+                            <option value="CUSTOM">Customized Days</option>
+
+                        </select>
+                    </div>
+
+
+                    <!-- WEEKLY DAY -->
+
+                    <div class="ec-field"
+                         id="weeklyDayBox"
+                         style="display:none;">
+
+                        <label class="ec-label">
+                            Select Weekday <span class="ec-required">*</span>
+                        </label>
+
+                        <select class="ec-input"
+                                name="weekly_day"
+                                id="weekly_day">
+
+                            <option value="">Select Day</option>
+                            <option value="MONDAY">Monday</option>
+                            <option value="TUESDAY">Tuesday</option>
+                            <option value="WEDNESDAY">Wednesday</option>
+                            <option value="THURSDAY">Thursday</option>
+                            <option value="FRIDAY">Friday</option>
+                            <option value="SATURDAY">Saturday</option>
+
+                        </select>
+                    </div>
+
+
+                    <!-- CUSTOM DAYS -->
+
+                    <div class="ec-field"
+                         id="customDaysBox"
+                         style="display:none;">
+
+                        <label class="ec-label">
+                            Customized Days <span class="ec-required">*</span>
+                        </label>
+
+                        <input type="number"
+                               class="ec-input"
+                               name="custom_days"
+                               id="custom_days"
+                               min="1"
+                               placeholder="Enter days">
+                    </div>
+
+
+                    <!-- EXCLUDE SUNDAY -->
+
+                    <div class="ec-field"
+                         id="excludeSundayBox"
+                         style="display:none;">
+
+                        <label class="ec-label">Daily Schedule</label>
+
+                        <div class="form-check form-switch mt-2">
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   name="exclude_sunday"
+                                   id="exclude_sunday">
+
+                            <label class="form-check-label"
+                                   for="exclude_sunday">
+                                Exclude Sunday
+                            </label>
+                        </div>
+                    </div>
+
+
+                    <!-- START DATE -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">
+                            Start Date <span class="ec-required">*</span>
+                        </label>
+
+                        <input type="date"
+                               class="ec-input"
+                               name="start_date"
+                               id="start_date"
+                               required>
+                    </div>
+
+
+                    <!-- END DATE -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">End Date</label>
+
+                        <input type="date"
+                               class="ec-input"
+                               name="end_date"
+                               id="end_date">
+                    </div>
+
+
+                    <!-- SEND TIME -->
+
+                    <div class="ec-field">
+                        <label class="ec-label">
+                            Send Time <span class="ec-required">*</span>
+                        </label>
+
+                        <input type="time"
+                               class="ec-input"
+                               name="send_time"
+                               id="send_time"
+                               required>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- FORM ACTIONS -->
+
+            <div class="ec-card">
+
+                <div class="ec-actions">
+
+                    <button type="reset"
+                            class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-redo me-1"></i>
+                        Reset
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-primary btn-sm"
+                            id="saveConfigurationBtn">
+
+                        <i class="fas fa-save me-1"></i>
+                        Save Configuration
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script>
+(function () {
+
+    "use strict";
+
+    // =========================================================
+    // API URLS
+    // =========================================================
+
+    const API = {
+        plants: "{% url 'email_management:email_plants_api' %}",
+        departments: "{% url 'email_management:email_departments_api' %}",
+        roles: "{% url 'email_management:email_roles_api' %}",
+        users: "{% url 'email_management:email_users_api' %}",
+
+        hazardCriteria: "{% url 'email_management:email_hazard_criteria_api' %}",
+        injuryCriteria: "{% url 'email_management:email_injury_criteria_api' %}",
+        inspectionCriteria: "{% url 'email_management:email_inspection_criteria_api' %}"
+    };
+
+
+    // =========================================================
+    // DOM HELPERS
+    // =========================================================
+
+    const form = document.getElementById('emailConfigurationForm');
+
+    const selected = {
+        plant: new Set(),
+        department: new Set(),
+        role: new Set(),
+        user: new Set()
+    };
+
+    let userRequestNumber = 0;
+    let submitting = false;
+
+
+    function getRoot(name) {
+        return document.querySelector(
+            `.f[data-filter="${name}"]`
+        );
+    }
+
+
+    function showStatus(message, type = 'error') {
+        const box = document.getElementById('ecStatus');
+
+        box.textContent = message;
+        box.className = `ec-status ${type}`;
+
+        box.scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest'
+        });
+    }
+
+
+    function clearStatus() {
+        const box = document.getElementById('ecStatus');
+
+        box.textContent = '';
+        box.className = 'ec-status';
+    }
+
+
+    async function fetchJSON(url) {
+
+        const response = await fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message ||
+                result.error ||
+                `Request failed (${response.status})`
+            );
+        }
+
+        return result;
+    }
+
+
+    // =========================================================
+    // RECIPIENT MASTER CONFIGURATION
+    // =========================================================
+
+    const config = {
+
+        plant: {
+            list: 'plantOptions',
+            label: 'All Plants',
+            api: API.plants,
+            text: item => item.code
+                ? `${item.name} (${item.code})`
+                : item.name
+        },
+
+        department: {
+            list: 'departmentOptions',
+            label: 'All Departments',
+            api: API.departments,
+            text: item => item.code
+                ? `${item.name} (${item.code})`
+                : item.name
+        },
+
+        role: {
+            list: 'roleOptions',
+            label: 'All Roles',
+            api: API.roles,
+            text: item => item.name
+        },
+
+        user: {
+            list: 'userOptions',
+            label: 'All Matching Users',
+            api: API.users,
+            text: item => {
+                const name = item.name || item.username;
+                return `${name} | ${item.email}`;
+            }
+        }
+
+    };
+
+
+    // =========================================================
+    // RENDER RECIPIENT OPTIONS
+    // =========================================================
+
+    function renderList(name, items) {
+
+        const cfg = config[name];
+        const list = document.getElementById(cfg.list);
+
+        list.innerHTML = '';
+
+        if (!items.length) {
+
+            list.innerHTML =
+                '<li class="f-empty">No records found</li>';
+
+            syncLabel(name);
+            return;
+        }
+
+        items.forEach(item => {
+
+            const li = document.createElement('li');
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            const span = document.createElement('span');
+
+            checkbox.type = 'checkbox';
+            checkbox.value = String(item.id);
+
+            checkbox.checked = selected[name].has(
+                String(item.id)
+            );
+
+            span.textContent = cfg.text(item);
+
+            checkbox.addEventListener('change', function () {
+
+                if (this.checked) {
+                    selected[name].add(this.value);
+                } else {
+                    selected[name].delete(this.value);
+                }
+
+                syncLabel(name);
+                renderChips();
+                updateCounts();
+
+                if (name !== 'user') {
+                    loadUsers();
+                }
+
+            });
+
+            label.appendChild(checkbox);
+            label.appendChild(span);
+
+            li.appendChild(label);
+            list.appendChild(li);
+
+        });
+
+        syncLabel(name);
+    }
+
+
+    // =========================================================
+    // DROPDOWN LABEL
+    // =========================================================
+
+    function syncLabel(name) {
+
+        const root = getRoot(name);
+
+        const btn = root.querySelector('.f-btn');
+        const cfg = config[name];
+
+        const count = selected[name].size;
+
+        if (!count) {
+
+            btn.textContent = cfg.label;
+
+        } else if (count === 1) {
+
+            const id = [...selected[name]][0];
+
+            const option = Array.from(
+                root.querySelectorAll('.f-list input')
+            ).find(input => input.value === id);
+
+            btn.textContent = option
+                ? option.closest('label').querySelector('span').textContent
+                : '1 selected';
+
+        } else {
+
+            btn.textContent = `${count} selected`;
+
+        }
+
+        btn.classList.toggle('has-value', count > 0);
+    }
+
+
+    // =========================================================
+    // SELECTED COUNT
+    // =========================================================
+
+    function updateCounts() {
+
+        const total = selected.user.size;
+
+        document.getElementById('recipientCount').textContent =
+            `${total} individual user(s) selected`;
+    }
+
+
+    // =========================================================
+    // SELECTED CHIPS
+    // =========================================================
+
+    function renderChips() {
+
+        const box = document.getElementById('selectedChips');
+
+        box.innerHTML = '';
+
+        Object.keys(selected).forEach(name => {
+
+            const root = getRoot(name);
+
+            const group =
+                name.charAt(0).toUpperCase() + name.slice(1);
+
+            selected[name].forEach(id => {
+
+                const checkbox = Array.from(
+                    root.querySelectorAll('.f-list input')
+                ).find(input => input.value === id);
+
+                if (!checkbox) return;
+
+                const chip = document.createElement('span');
+
+                chip.className = 'ec-chip';
+
+                const text = document.createElement('span');
+
+                text.textContent =
+                    `${group}: ${checkbox.closest('label').querySelector('span').textContent}`;
+
+                const remove = document.createElement('button');
+
+                remove.type = 'button';
+                remove.textContent = '×';
+                remove.setAttribute(
+                    'aria-label',
+                    'Remove selection'
+                );
+
+                remove.addEventListener('click', function () {
+
+                    selected[name].delete(id);
+
+                    checkbox.checked = false;
+
+                    syncLabel(name);
+                    renderChips();
+                    updateCounts();
+
+                    if (name !== 'user') {
+                        loadUsers();
+                    }
+
+                });
+
+                chip.appendChild(text);
+                chip.appendChild(remove);
+
+                box.appendChild(chip);
+
+            });
+
+        });
+    }
+
+
+    // =========================================================
+    // LOAD PLANTS / DEPARTMENTS / ROLES
+    // =========================================================
+
+    async function loadMaster(name) {
+
+        const cfg = config[name];
+
+        const loading = document.getElementById(
+            `${name}Loading`
+        );
+
+        loading.textContent = 'Loading...';
+
+        try {
+
+            const result = await fetchJSON(cfg.api);
+
+            renderList(name, result.results || []);
+
+            loading.textContent =
+                `${result.count ?? result.results.length} available`;
+
+        } catch (error) {
+
+            loading.textContent = '';
+
+            showStatus(error.message);
+
+        }
+    }
+
+
+    // =========================================================
+    // LOAD FILTERED USERS
+    // =========================================================
+
+    async function loadUsers() {
+
+        const requestNumber = ++userRequestNumber;
+
+        const params = new URLSearchParams();
+
+        selected.plant.forEach(id => {
+            params.append('plant_ids', id);
+        });
+
+        selected.department.forEach(id => {
+            params.append('department_ids', id);
+        });
+
+        selected.role.forEach(id => {
+            params.append('role_ids', id);
+        });
+
+        const loading = document.getElementById('userLoading');
+
+        loading.textContent = 'Loading users...';
+
+        try {
+
+            const result = await fetchJSON(
+                `${API.users}?${params.toString()}`
+            );
+
+            if (requestNumber !== userRequestNumber) {
+                return;
+            }
+
+            const items = result.results || [];
+
+            const availableIds = new Set(
+                items.map(item => String(item.id))
+            );
+
+            // Remove users who no longer match the filters.
+            selected.user = new Set(
+                [...selected.user].filter(
+                    id => availableIds.has(id)
+                )
+            );
+
+            renderList('user', items);
+
+            loading.textContent =
+                `${result.count ?? items.length} matching users`;
+
+            renderChips();
+            updateCounts();
+
+        } catch (error) {
+
+            if (requestNumber === userRequestNumber) {
+
+                loading.textContent = '';
+
+                showStatus(error.message);
+
+            }
+        }
+    }
+
+
+    // =========================================================
+    // RECIPIENT DROPDOWN EVENTS
+    // =========================================================
+
+    function closeAllRecipientDropdowns() {
+
+        document.querySelectorAll('.f-panel.open').forEach(panel => {
+            panel.classList.remove('open');
+        });
+
+        document.querySelectorAll(
+            '.f-btn[aria-expanded="true"]'
+        ).forEach(btn => {
+            btn.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+
+    document.querySelectorAll('.f').forEach(root => {
+
+        const btn = root.querySelector('.f-btn');
+        const panel = root.querySelector('.f-panel');
+        const search = root.querySelector('.f-search input');
+
+        const name = root.dataset.filter;
+
+        btn.addEventListener('click', function (event) {
+
+            event.stopPropagation();
+
+            const wasOpen = panel.classList.contains('open');
+
+            closeAllRecipientDropdowns();
+
+            if (!wasOpen) {
+
+                panel.classList.add('open');
+
+                btn.setAttribute('aria-expanded', 'true');
+
+                search.focus();
+
+            }
+        });
+
+
+        panel.addEventListener('click', event => {
+            event.stopPropagation();
+        });
+
+
+        search.addEventListener('input', function () {
+
+            const query = this.value.trim().toLowerCase();
+
+            panel.querySelectorAll('.f-list li').forEach(li => {
+
+                li.classList.toggle(
+                    'hide',
+                    !li.textContent.toLowerCase().includes(query)
+                );
+
+            });
+
+        });
+
+
+        // SELECT ALL
+
+        root.querySelector('[data-act="all"]')
+            .addEventListener('click', function () {
+
+                root.querySelectorAll(
+                    '.f-list li:not(.hide) input'
+                ).forEach(cb => {
+
+                    cb.checked = true;
+
+                    selected[name].add(cb.value);
+
+                });
+
+                syncLabel(name);
+
+                renderChips();
+                updateCounts();
+
+                if (name !== 'user') {
+                    loadUsers();
+                }
+
+            });
+
+
+        // CLEAR
+
+        root.querySelector('[data-act="none"]')
+            .addEventListener('click', function () {
+
+                selected[name].clear();
+
+                root.querySelectorAll('.f-list input')
+                    .forEach(cb => {
+                        cb.checked = false;
+                    });
+
+                syncLabel(name);
+
+                renderChips();
+                updateCounts();
+
+                if (name !== 'user') {
+                    loadUsers();
+                }
+
+            });
+
+
+        root.querySelector('.f-done')
+            .addEventListener('click', function () {
+
+                closeAllRecipientDropdowns();
+
+            });
+
+    });
+
+
+    document.addEventListener('click', function () {
+        closeAllRecipientDropdowns();
+    });
+
+
+    document.addEventListener('keydown', function (event) {
+
+        if (event.key === 'Escape') {
+            closeAllRecipientDropdowns();
+        }
+
+    });
+
+
+    // =========================================================
+    // EHS CRITERIA API ENDPOINTS
+    // =========================================================
+
+    const criteriaEndpoints = {
+        hazard: API.hazardCriteria,
+        injury: API.injuryCriteria,
+        inspection: API.inspectionCriteria
+    };
+
+
+    const criteriaValues = {};
+    const criteriaSaved = {};
+    const criteriaLabels = {};
+
+
+    // =========================================================
+    // CRITERIA STATUS
+    // =========================================================
+
+    function setCriteriaStatus(card, state) {
+
+        const badge = card.querySelector('.criteria-status');
+
+        badge.classList.remove('saved', 'unsaved');
+        badge.classList.add(state);
+
+        badge.textContent =
+            state === 'saved'
+                ? 'Saved'
+                : 'Unsaved Changes';
+    }
+
+
+    // =========================================================
+    // CRITERIA JSON PAYLOAD
+    // =========================================================
+
+    function updateCriteriaPayload() {
+
+        const payload = {
+            hazard: {},
+            injury: {},
+            inspection: {}
+        };
+
+        Object.keys(criteriaValues).forEach(key => {
+
+            const parts = key.split('.');
+
+            if (parts.length === 2 && payload[parts[0]]) {
+
+                payload[parts[0]][parts[1]] = [
+                    ...criteriaValues[key]
+                ];
+
+            }
+
+        });
+
+        document.getElementById('criteria').value =
+            JSON.stringify(payload);
+    }
+
+
+    function markCriteriaChanged(moduleName) {
+
+        const card = document.querySelector(
+            `.criteria-card[data-module="${moduleName}"]`
+        );
+
+        if (card) {
+            setCriteriaStatus(card, 'unsaved');
+        }
+
+        updateCriteriaPayload();
+    }
+
+
+    // =========================================================
+    // CRITERIA MULTI-SELECT RENDER
+    // =========================================================
+
+    function renderCriteriaSelect(root, options) {
+
+        const key = root.dataset.criteria;
+
+        const allLabel = root.dataset.all || 'All';
+
+        criteriaValues[key] = criteriaValues[key] || new Set();
+
+        criteriaLabels[key] = new Map(
+            options.map(item => [
+                String(item.value),
+                item.label
+            ])
+        );
+
+        root.innerHTML = `
+            <div class="criteria-multi">
+
+                <button type="button"
+                        class="criteria-trigger"
+                        aria-expanded="false">
+                    ${allLabel}
+                </button>
+
+                <div class="criteria-panel">
+
+                    <div class="criteria-search">
+                        <input type="text" placeholder="Search...">
+                    </div>
+
+                    <div class="criteria-tools">
+
+                        <button type="button"
+                                data-criteria-action="all">
+                            Select All
+                        </button>
+
+                        <button type="button"
+                                data-criteria-action="clear">
+                            Clear Selection
+                        </button>
+
+                    </div>
+
+                    <ul class="criteria-options"></ul>
+
+                    <button type="button"
+                            class="criteria-apply">
+                        Apply
+                    </button>
+
+                </div>
+            </div>
+        `;
+
+
+        const multi = root.querySelector('.criteria-multi');
+
+        const trigger = multi.querySelector('.criteria-trigger');
+
+        const panel = multi.querySelector('.criteria-panel');
+
+        const list = multi.querySelector('.criteria-options');
+
+        const search = multi.querySelector(
+            '.criteria-search input'
+        );
+
+
+        if (!options.length) {
+
+            list.innerHTML =
+                '<li class="criteria-empty">No active options found</li>';
+
+        } else {
+
+            options.forEach(item => {
+
+                const value = String(item.value);
+
+                const li = document.createElement('li');
+
+                const label = document.createElement('label');
+
+                const checkbox = document.createElement('input');
+
+                const span = document.createElement('span');
+
+                checkbox.type = 'checkbox';
+
+                checkbox.value = value;
+
+                checkbox.checked =
+                    criteriaValues[key].has(value);
+
+                span.textContent = item.label;
+
+                checkbox.addEventListener('change', function () {
+
+                    if (this.checked) {
+                        criteriaValues[key].add(value);
+                    } else {
+                        criteriaValues[key].delete(value);
+                    }
+
+                    updateCriteriaTrigger(root);
+
+                    markCriteriaChanged(
+                        key.split('.')[0]
+                    );
+
+                });
+
+                label.append(checkbox, span);
+
+                li.appendChild(label);
+
+                list.appendChild(li);
+
+            });
+
+        }
+
+
+        // OPEN DROPDOWN
+
+        trigger.addEventListener('click', function (event) {
+
+            event.stopPropagation();
+
+            const wasOpen = panel.classList.contains('open');
+
+            document.querySelectorAll(
+                '.criteria-panel.open'
+            ).forEach(p => {
+
+                p.classList.remove('open');
+
+                p.previousElementSibling?.setAttribute(
+                    'aria-expanded',
+                    'false'
+                );
+
+            });
+
+            if (!wasOpen) {
+
+                panel.classList.add('open');
+
+                trigger.setAttribute('aria-expanded', 'true');
+
+                search.focus();
+
+            }
+
+        });
+
+
+        panel.addEventListener('click', event => {
+            event.stopPropagation();
+        });
+
+
+        // SEARCH
+
+        search.addEventListener('input', function () {
+
+            const term = this.value.trim().toLowerCase();
+
+            list.querySelectorAll('li').forEach(li => {
+
+                li.style.display =
+                    li.textContent.toLowerCase().includes(term)
+                        ? ''
+                        : 'none';
+
+            });
+
+        });
+
+
+        // SELECT ALL
+
+        multi.querySelector(
+            '[data-criteria-action="all"]'
+        ).addEventListener('click', function () {
+
+            list.querySelectorAll(
+                'input[type="checkbox"]'
+            ).forEach(cb => {
+
+                cb.checked = true;
+
+                criteriaValues[key].add(cb.value);
+
+            });
+
+            updateCriteriaTrigger(root);
+
+            markCriteriaChanged(
+                key.split('.')[0]
+            );
+
+        });
+
+
+        // CLEAR
+
+        multi.querySelector(
+            '[data-criteria-action="clear"]'
+        ).addEventListener('click', function () {
+
+            criteriaValues[key].clear();
+
+            list.querySelectorAll(
+                'input[type="checkbox"]'
+            ).forEach(cb => {
+                cb.checked = false;
+            });
+
+            updateCriteriaTrigger(root);
+
+            markCriteriaChanged(
+                key.split('.')[0]
+            );
+
+        });
+
+
+        // APPLY
+
+        multi.querySelector('.criteria-apply')
+            .addEventListener('click', function () {
+
+                panel.classList.remove('open');
+
+                trigger.setAttribute('aria-expanded', 'false');
+
+            });
+
+
+        updateCriteriaTrigger(root);
+
+    }
+
+
+    // =========================================================
+    // UPDATE CRITERIA TRIGGER LABEL
+    // =========================================================
+
+    function updateCriteriaTrigger(root) {
+
+        const key = root.dataset.criteria;
+
+        const trigger = root.querySelector('.criteria-trigger');
+
+        if (!trigger) return;
+
+        const selectedValues = [
+            ...(criteriaValues[key] || [])
+        ];
+
+        const allLabel = root.dataset.all || 'All';
+
+        if (!selectedValues.length) {
+
+            trigger.textContent = allLabel;
+
+        } else if (selectedValues.length === 1) {
+
+            trigger.textContent =
+                criteriaLabels[key]?.get(selectedValues[0]) ||
+                '1 selected';
+
+        } else {
+
+            trigger.textContent =
+                `${selectedValues.length} selected`;
+
+        }
+
+        trigger.title = trigger.textContent;
+    }
+
+
+    // =========================================================
+    // GET MODULE CRITERIA
+    // =========================================================
+
+    function getModuleCriteria(moduleName) {
+
+        const values = {};
+
+        document.querySelectorAll(
+            `.criteria-card[data-module="${moduleName}"] .criteria-select`
+        ).forEach(root => {
+
+            const key = root.dataset.criteria;
+
+            values[key] = [
+                ...(criteriaValues[key] || [])
+            ];
+
+        });
+
+        return values;
+    }
+
+
+    // =========================================================
+    // LOAD CRITERIA FROM BACKEND
+    // =========================================================
+
+    async function loadCriteriaModule(moduleName) {
+
+        const endpoint = criteriaEndpoints[moduleName];
+
+        const card = document.querySelector(
+            `.criteria-card[data-module="${moduleName}"]`
+        );
+
+        const roots = card.querySelectorAll('.criteria-select');
+
+        roots.forEach(root => {
+
+            root.innerHTML =
+                '<div class="criteria-field-loading">Loading options...</div>';
+
+        });
+
+        try {
+
+            const response = await fetch(endpoint, {
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success || !result.data) {
+
+                throw new Error(
+                    result.message ||
+                    `Unable to load ${moduleName} criteria.`
+                );
+
+            }
+
+            roots.forEach(root => {
+
+                const apiKey = root.dataset.apiKey;
+
+                const options = result.data[apiKey] || [];
+
+                renderCriteriaSelect(root, options);
+
+            });
+
+            criteriaSaved[moduleName] =
+                getModuleCriteria(moduleName);
+
+            setCriteriaStatus(card, 'saved');
+
+            updateCriteriaPayload();
+
+        } catch (error) {
+
+            roots.forEach(root => {
+
+                root.innerHTML = '';
+
+                const message = document.createElement('div');
+
+                message.className =
+                    'criteria-field-loading text-danger';
+
+                message.textContent = error.message;
+
+                root.appendChild(message);
+
+            });
+
+            showStatus(error.message);
+
+        }
+    }
+
+
+    // =========================================================
+    // CRITERIA ACCORDION
+    // =========================================================
+
+    document.querySelectorAll('.criteria-header')
+        .forEach(header => {
+
+            header.addEventListener('click', function () {
+
+                const panel = document.getElementById(
+                    header.dataset.target
+                );
+
+                const isOpen = panel.classList.toggle('open');
+
+                header.classList.toggle('open', isOpen);
+
+                header.setAttribute(
+                    'aria-expanded',
+                    String(isOpen)
+                );
+
+            });
+
+        });
+
+
+    // =========================================================
+    // CRITERIA RESET AND SAVE
+    // =========================================================
+
+    document.querySelectorAll('.criteria-card')
+        .forEach(card => {
+
+            const moduleName = card.dataset.module;
+
+
+            // RESET
+
+            card.querySelector('.criteria-reset')
+                .addEventListener('click', function () {
+
+                    const roots = card.querySelectorAll(
+                        '.criteria-select'
+                    );
+
+                    roots.forEach(root => {
+
+                        const key = root.dataset.criteria;
+
+                        criteriaValues[key] = new Set();
+
+                        root.querySelectorAll(
+                            'input[type="checkbox"]'
+                        ).forEach(cb => {
+                            cb.checked = false;
+                        });
+
+                        updateCriteriaTrigger(root);
+
+                    });
+
+                    criteriaSaved[moduleName] =
+                        getModuleCriteria(moduleName);
+
+                    setCriteriaStatus(card, 'saved');
+
+                    updateCriteriaPayload();
+
+                });
+
+
+            // SAVE CURRENT SELECTION
+
+            card.querySelector('.criteria-save')
+                .addEventListener('click', function () {
+
+                    criteriaSaved[moduleName] =
+                        getModuleCriteria(moduleName);
+
+                    setCriteriaStatus(card, 'saved');
+
+                    updateCriteriaPayload();
+
+                    showStatus(
+                        `${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)} criteria selection saved in the form.`,
+                        'success'
+                    );
+
+                });
+
+        });
+
+
+    // CLOSE CRITERIA DROPDOWNS
+
+    document.addEventListener('click', function (event) {
+
+        if (!event.target.closest('.criteria-multi')) {
+
+            document.querySelectorAll(
+                '.criteria-panel.open'
+            ).forEach(panel => {
+
+                panel.classList.remove('open');
+
+                panel.previousElementSibling?.setAttribute(
+                    'aria-expanded',
+                    'false'
+                );
+
+            });
+
+        }
+
+    });
+
+
+    // =========================================================
+    // LOAD ALL CRITERIA
+    // =========================================================
+
+    async function initializeCriteria() {
+
+        await Promise.all([
+            loadCriteriaModule('hazard'),
+            loadCriteriaModule('injury'),
+            loadCriteriaModule('inspection')
+        ]);
+
+    }
+
+
+    // =========================================================
+    // FREQUENCY HANDLING
+    // =========================================================
+
+    const frequencySelect = document.getElementById('frequency');
+
+    function updateFrequencyFields() {
+
+        const frequency = frequencySelect.value;
+
+        const customBox =
+            document.getElementById('customDaysBox');
+
+        const weeklyBox =
+            document.getElementById('weeklyDayBox');
+
+        const sundayBox =
+            document.getElementById('excludeSundayBox');
+
+        const customInput =
+            document.getElementById('custom_days');
+
+        const weeklyInput =
+            document.getElementById('weekly_day');
+
+
+        customBox.style.display =
+            frequency === 'CUSTOM' ? 'block' : 'none';
+
+        weeklyBox.style.display =
+            frequency === 'WEEKLY' ? 'block' : 'none';
+
+        sundayBox.style.display =
+            frequency === 'DAILY' ? 'block' : 'none';
+
+
+        customInput.required =
+            frequency === 'CUSTOM';
+
+        weeklyInput.required =
+            frequency === 'WEEKLY';
+
+
+        if (frequency !== 'CUSTOM') {
+            customInput.value = '';
+        }
+
+        if (frequency !== 'WEEKLY') {
+            weeklyInput.value = '';
+        }
+
+        if (frequency !== 'DAILY') {
+            document.getElementById(
+                'exclude_sunday'
+            ).checked = false;
+        }
+
+    }
+
+
+    frequencySelect.addEventListener(
+        'change',
+        updateFrequencyFields
+    );
+
+    updateFrequencyFields();
+
+
+    // =========================================================
+    // FORM SUBMISSION
+    // =========================================================
+
+    form.addEventListener('submit', function (event) {
+
+        event.preventDefault();
+
+        if (submitting) return;
+
+        clearStatus();
+
+
+        // Recipient validation
+
+        if (selected.user.size === 0) {
+
+            showStatus(
+                'Please select at least one email recipient.'
+            );
+
+            return;
+
+        }
+
+
+        // Frequency validation
+
+        const frequency = frequencySelect.value;
+
+        if (
+            frequency === 'WEEKLY' &&
+            !document.getElementById('weekly_day').value
+        ) {
+
+            showStatus('Please select a weekday.');
+
+            return;
+
+        }
+
+
+        if (
+            frequency === 'CUSTOM' &&
+            !document.getElementById('custom_days').value
+        ) {
+
+            showStatus('Please enter customized days.');
+
+            return;
+
+        }
+
+
+        // End date validation
+
+        const startDate =
+            document.getElementById('start_date').value;
+
+        const endDate =
+            document.getElementById('end_date').value;
+
+        if (endDate && startDate && endDate < startDate) {
+
+            showStatus(
+                'End Date cannot be earlier than Start Date.'
+            );
+
+            return;
+
+        }
+
+
+        // Remove previously generated hidden inputs
+
+        form.querySelectorAll('.dynamic-form-field')
+            .forEach(field => field.remove());
+
+
+        // Map JavaScript selection to Django POST names
+
+        const fieldNames = {
+            plant: 'plants',
+            department: 'departments',
+            role: 'roles',
+            user: 'recipients'
+        };
+
+
+        Object.entries(fieldNames).forEach(
+            ([key, fieldName]) => {
+
+                selected[key].forEach(id => {
+
+                    const input =
+                        document.createElement('input');
+
+                    input.type = 'hidden';
+
+                    input.name = fieldName;
+
+                    input.value = id;
+
+                    input.className = 'dynamic-form-field';
+
+                    form.appendChild(input);
+
+                });
+
+            }
+        );
+
+
+        // Ensure criteria JSON is current
+
+        updateCriteriaPayload();
+
+
+        // Submit
+
+        submitting = true;
+
+        const saveButton =
+            document.getElementById('saveConfigurationBtn');
+
+        saveButton.disabled = true;
+
+        saveButton.innerHTML =
+            '<i class="fas fa-spinner fa-spin me-1"></i> Saving...';
+
+        form.submit();
+
+    });
+
+
+    // =========================================================
+    // RESET FORM
+    // =========================================================
+
+    form.addEventListener('reset', function () {
+
+        setTimeout(function () {
+
+            Object.keys(selected).forEach(name => {
+                selected[name].clear();
+            });
+
+            document.querySelectorAll('.f-list input')
+                .forEach(cb => {
+                    cb.checked = false;
+                });
+
+            Object.keys(selected).forEach(syncLabel);
+
+            renderChips();
+
+            updateCounts();
+
+            document.getElementById(
+                'customDaysBox'
+            ).style.display = 'none';
+
+            document.getElementById(
+                'weeklyDayBox'
+            ).style.display = 'none';
+
+            document.getElementById(
+                'excludeSundayBox'
+            ).style.display = 'none';
+
+            document.getElementById(
+                'criteria'
+            ).value = '{}';
+
+            document.querySelectorAll('.criteria-select')
+                .forEach(root => {
+
+                    const key = root.dataset.criteria;
+
+                    if (key) {
+                        criteriaValues[key] = new Set();
+                        updateCriteriaTrigger(root);
+                    }
+
+                });
+
+            document.querySelectorAll('.criteria-card')
+                .forEach(card => {
+                    setCriteriaStatus(card, 'saved');
+                });
+
+            updateCriteriaPayload();
+
+            clearStatus();
+
+            loadUsers();
+
+        }, 0);
+
+    });
+
+
+    // =========================================================
+    // INITIALIZE PAGE
+    // =========================================================
+
+    async function initialize() {
+
+        clearStatus();
+
+        await Promise.all([
+            loadMaster('plant'),
+            loadMaster('department'),
+            loadMaster('role')
+        ]);
+
+        await loadUsers();
+
+        await initializeCriteria();
+
+    }
+
+
+    initialize();
+
+})();
+</script>
+
+{% endblock %}
