@@ -1568,22 +1568,24 @@ def schedule_detail(request, pk):
     """View inspection schedule details with plant-level access control."""
     user = request.user
     is_admin = user.is_superuser or user.is_admin_user
+
     # Fetch schedule
     schedule = get_object_or_404(
         InspectionSchedule.objects.select_related(
             'template',
             'assigned_to',
             'assigned_by',
-            'department'
+            'department',
         ).prefetch_related(
             'plants',
             'zones',
             'locations',
             'sublocations',
-            'assigned_users'
+            'assigned_users',
         ),
-        pk=pk
+        pk=pk,
     )
+
     # ------------------------------------------------------------
     # ACCESS CONTROL
     # ------------------------------------------------------------
@@ -1594,12 +1596,11 @@ def schedule_detail(request, pk):
         ]
         if not user_plant_ids and getattr(user, 'plant_id', None):
             user_plant_ids = [user.plant_id]
+
         # User must have access to at least one plant of this schedule
         has_plant_access = (
             bool(user_plant_ids)
-            and schedule.plants.filter(
-                id__in=user_plant_ids
-            ).exists()
+            and schedule.plants.filter(id__in=user_plant_ids).exists()
         )
         if not has_plant_access:
             messages.error(
@@ -1607,12 +1608,12 @@ def schedule_detail(request, pk):
                 'You do not have access to this inspection schedule!'
             )
             return redirect('inspections:schedule_list')
+
         # ACCESS_PLANT_DATA allows viewing all schedules
         # within the user's accessible plants.
         if user.has_permission('ACCESS_PLANT_DATA'):
             pass
-        # Without ACCESS_PLANT_DATA, only assigned schedules
-        # can be viewed.
+        # Without ACCESS_PLANT_DATA, only assigned schedules can be viewed.
         elif user.has_permission('CONDUCT_INSPECTION'):
             if schedule.assigned_to_id != user.id:
                 messages.error(
@@ -1635,6 +1636,7 @@ def schedule_detail(request, pk):
                 'You do not have permission to view this inspection!'
             )
             return redirect('inspections:schedule_list')
+
     # ------------------------------------------------------------
     # AUTO-UPDATE OVERDUE STATUS AFTER ACCESS CHECK
     # ------------------------------------------------------------
@@ -1645,6 +1647,36 @@ def schedule_detail(request, pk):
     ):
         schedule.status = 'OVERDUE'
         schedule.save(update_fields=['status'])
+
+    # ------------------------------------------------------------
+    # SUBMITTED INSPECTION Q&A (for the detail page)
+    # ------------------------------------------------------------
+    submission = (
+        InspectionSubmission.objects
+        .filter(schedule=schedule)
+        .select_related('submitted_by')
+        .prefetch_related(
+            'responses__question',
+            'responses__question__category',
+        )
+        .order_by('-id')
+        .first()
+    )
+
+    responses = []
+    responses_by_category = {}
+    if submission:
+        responses = list(
+            submission.responses.select_related(
+                'question', 'question__category'
+            ).order_by(
+                'question__category__category_name',
+                'question__question_code',
+            )
+        )
+        for r in responses:
+            responses_by_category.setdefault(r.question.category, []).append(r)
+
     # ------------------------------------------------------------
     # CONTEXT
     # ------------------------------------------------------------
@@ -1654,7 +1686,7 @@ def schedule_detail(request, pk):
             schedule.status not in [
                 'CLOSED',
                 'LATE_CLOSE',
-                'CANCELLED'
+                'CANCELLED',
             ]
         ),
         'can_start': (
@@ -1665,7 +1697,7 @@ def schedule_detail(request, pk):
             schedule.status not in [
                 'CLOSED',
                 'LATE_CLOSE',
-                'CANCELLED'
+                'CANCELLED',
             ]
         ),
         'can_restart': (
@@ -1675,11 +1707,17 @@ def schedule_detail(request, pk):
                 or is_admin
             )
         ),
+        'submission': submission,
+        'responses': responses,
+        'responses_by_category': responses_by_category,
+        'yes_count': sum(1 for r in responses if r.answer == 'Yes'),
+        'no_count': sum(1 for r in responses if r.answer == 'No'),
+        'na_count': sum(1 for r in responses if r.answer == 'N/A'),
     }
     return render(
         request,
         'inspections/schedule_detail.html',
-        context
+        context,
     )
 
 @login_required
