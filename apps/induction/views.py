@@ -1600,17 +1600,28 @@ def _build_poster_png(request, plant):
 
         _log.info("Using browser executable: %s", chrome_path)
 
+        # hti = Html2Image(
+        #     browser="chrome",
+        #     browser_executable=chrome_path,
+        #     output_path=tmp,
+        #     custom_flags=[
+        #         "--hide-scrollbars",
+        #         "--no-sandbox",
+        #         "--disable-gpu",
+        #         "--disable-dev-shm-usage",
+        #     ],
+        #     disable_logging=False,
+        # )
+
         hti = Html2Image(
-            browser="chrome",
-            browser_executable=chrome_path,
+            browser_executable="/usr/bin/google-chrome",
             output_path=tmp,
+            size=(1200, 1600),
             custom_flags=[
-                "--hide-scrollbars",
                 "--no-sandbox",
-                "--disable-gpu",
                 "--disable-dev-shm-usage",
+                "--disable-gpu",
             ],
-            disable_logging=False,
         )
 
         generated_files = hti.screenshot(
