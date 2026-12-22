@@ -1587,7 +1587,14 @@ def _build_poster_png(request, plant):
         }
     )
     
-    with tempfile.TemporaryDirectory() as tmp:
+    # Platform-specific temporary directory
+    temp_root = None
+
+    if platform.system() == "Linux":
+        temp_root = "/home/ubuntu/chrome-test"
+        os.makedirs(temp_root, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(dir=temp_root) as tmp:
 
         chrome_path = _get_chrome_path()
 
