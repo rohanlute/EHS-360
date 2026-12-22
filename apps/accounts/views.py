@@ -208,14 +208,23 @@ class UserListView(LoginRequiredMixin, CanCreateUsersMixin, ListView):
         )
 
         user = self.request.user
-        if not (user.is_superuser or user.is_admin_user):
-            creator_plant_ids = list(
-                user.assigned_plants.values_list('id', flat=True)
-            )
-            if user.plant:
-                creator_plant_ids.append(user.plant.id)
+        viewer_is_admin = bool(user.is_superuser or getattr(user, 'is_admin_user', False))
+
+        # Admin names should never appear for a non-admin viewer.
+        if not viewer_is_admin:
+            queryset = queryset.exclude(role__name__iexact='ADMIN')
+
+        # Non-admins only see users tied to their own plants.
+        if not viewer_is_admin:
+            plant_ids = list(user.assigned_plants.values_list('id', flat=True))
+            if getattr(user, 'plant_id', None):
+                plant_ids.append(user.plant_id)
+
+            # Scope by either plant link, so a user with a primary plant is
+            # also visible even if they aren't in assigned_plants.
             queryset = queryset.filter(
-                assigned_plants__id__in=creator_plant_ids
+                Q(plant_id__in=plant_ids) |
+                Q(assigned_plants__id__in=plant_ids)
             ).distinct()
 
         return queryset

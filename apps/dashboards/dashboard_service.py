@@ -72,10 +72,9 @@ def parse_filters(g):
     strs = lambda n: [v for v in g.getlist(n) if v]
     act = g.get('activity', 'Hazard')
     y = g.get('year') or ''
-    year = int(y) if y.isdigit() else _fy_start(timezone.localdate())   # year = financial-year START year
+    year = int(y) if y.isdigit() else _fy_start(timezone.localdate())
     df, dt = parse_date(g.get('date_from') or ''), parse_date(g.get('date_to') or '')
-    if not (df or dt):                      # the financial year applies unless explicit dates are given
-        df, dt = date(year, FY_START_MONTH, 1), date(year + 1, FY_START_MONTH, 1) - timedelta(days=1)
+    # No auto FY range — date_from/date_to stay None unless the user picked dates.
     return dict(
         plants=ints('plants'), zones=ints('zones'), locations=ints('locations'),
         sublocations=ints('sublocations'), departments=ints('departments'),
@@ -694,14 +693,30 @@ def build_options(user, g):
     subs = SubLocation.objects.filter(is_active=True, location__zone__plant_id__in=pids)
     if f['zones']: subs = subs.filter(location__zone_id__in=f['zones'])
     if f['locations']: subs = subs.filter(location_id__in=f['locations'])
-    scope_users = User.objects.filter(is_active=True, is_superuser=False).filter(
-        Q(plant_id__in=pids) | Q(assigned_plants__id__in=pids)).distinct()
+    # ---- user dropdown: only users tied to the *viewer's* accessible plants ----
+    # `allowed` is the set of plants this viewer can see (admin=all, others=assigned).
+    allowed_ids = list(allowed.values_list('id', flat=True))
+
+    scope_users = (
+        User.objects
+        .filter(is_active=True, is_superuser=False)
+        .filter(Q(plant_id__in=allowed_ids) | Q(assigned_plants__id__in=allowed_ids))
+        # exclude admin-role users and is_admin_user flag
+        .exclude(role__name__iexact='ADMIN')
+        .exclude(**({'is_admin_user': True} if 'is_admin_user' in {f.name for f in User._meta.get_fields()} else {}))
+        .distinct()
+    )
+
     depts = Department.objects.filter(is_active=True, users__in=scope_users).distinct().order_by('name')
     roles = Role.objects.all().order_by('name')
-    if not _is_admin(user): roles = roles.exclude(name='ADMIN')
+    if not _is_admin(user):
+        roles = roles.exclude(name__iexact='ADMIN')
+
     users = scope_users
-    if f['departments']: users = users.filter(department_id__in=f['departments'])
-    if f['roles']: users = users.filter(role_id__in=f['roles'])
+    if f['departments']:
+        users = users.filter(department_id__in=f['departments'])
+    if f['roles']:
+        users = users.filter(role_id__in=f['roles'])
     nm = lambda qs, a='name': [dict(id=o.id, name=getattr(o, a)) for o in qs]
     ch = lambda choices: [dict(id=k, name=l) for k, l in choices]
     return dict(

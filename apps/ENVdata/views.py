@@ -1,3 +1,5 @@
+from multiprocessing import context
+
 from django.views import View
 from django.shortcuts import render, redirect
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -9,6 +11,7 @@ from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST  
 from datetime import datetime
+from datetime import datetime, timedelta
 from django.core.paginator import Paginator 
 from apps.accounts.models import User
 from apps.accidents.models import Incident
@@ -1389,26 +1392,20 @@ class EnvironmentalDashboardView(LoginRequiredMixin, TemplateView):
         questions = EnvironmentalQuestion.objects.filter(is_active=True)
 
         # --- 3. BUILD FY MONTH CHOICES ---
-        today = datetime.now()
-        if today.month < 4:
-            fy_start_year = today.year - 1
-        else:
-            fy_start_year = today.year
-
-        FY_MONTH_ORDER = [
-            "APR", "MAY", "JUN", "JUL", "AUG", "SEP",
-            "OCT", "NOV", "DEC", "JAN", "FEB", "MAR"
-        ]
+        today = timezone.localdate() if hasattr(timezone, 'localdate') else datetime.date.today()
 
         month_choices = []
-        for m in FY_MONTH_ORDER:
-            month_num = datetime.strptime(m, "%b").month
-            if m in ["JAN", "FEB", "MAR"]:
-                year = fy_start_year + 1
-            else:
-                year = fy_start_year
-            label = f"{month_name[month_num]} {year}"
-            month_choices.append((m, label))
+        # Go back 11 months from today, so the list covers [today-11 .. today]
+        for offset in range(12):
+            # offset 0 = current month, offset 1 = last month, ... offset 11 = 11 months ago
+            year = today.year
+            month = today.month - offset
+            while month <= 0:
+                month += 12
+                year -= 1
+            code = datetime(year, month, 1).strftime("%b").upper()   # 'DEC', 'NOV', ...
+            label = f"{month_name[month]} {year}"                          # 'December 2026'
+            month_choices.append((code, label))
 
         # Apply month filter
         if selected_month_codes:
@@ -1500,12 +1497,15 @@ class EnvironmentalDashboardView(LoginRequiredMixin, TemplateView):
             data_qs, key=lambda x: (x["plant"].name, x["indicator"].order)
         )
 
+        trend_order = [code for code, _ in reversed(month_choices)]
+        trend_label_map = dict(month_choices)
+
         trend_counter = Counter([e["month"] for e in data_qs])
         context['trend_labels_json'] = json.dumps(
-            [dict(month_choices).get(m) for m in FY_MONTH_ORDER]
+            [trend_label_map.get(m, m) for m in trend_order]
         )
         context['trend_values_json'] = json.dumps(
-            [trend_counter.get(m, 0) for m in FY_MONTH_ORDER]
+            [trend_counter.get(m, 0) for m in trend_order]
         )
 
         # --- 7. FILTER OPTIONS & SELECTED STATE ---

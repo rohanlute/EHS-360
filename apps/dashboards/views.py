@@ -13,7 +13,7 @@ from django.utils.dateparse import parse_date
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
-    template_name = 'dashboards/home.html'
+    template_name = 'dashboards/combined_dashboard.html'
     login_url = 'accounts:login'
 
     def get_context_data(self, **kwargs):

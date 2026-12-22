@@ -1194,7 +1194,6 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
         context['current_month_value'] = (
             selected_month_ids[0] if selected_month_ids else today.strftime('%Y-%m')
         )
-
         # FY window for total count
         if today.month >= 4:
             fy_start = datetime.date(today.year, 4, 1)
@@ -1203,20 +1202,37 @@ class HazardDashboardViews(LoginRequiredMixin, TemplateView):
             fy_start = datetime.date(today.year - 1, 4, 1)
             fy_end = datetime.date(today.year, 3, 31)
 
-        context['total_hazards'] = base_hazards.filter(
+        month_start = today.replace(day=1)
+        if today.month == 12:
+            month_end = datetime.date(today.year, 12, 31)
+        else:
+            month_end = datetime.date(today.year, today.month + 1, 1) - datetime.timedelta(days=1)
+
+        # Total = all-time visible hazards (not FY-only)
+        context['total_hazards'] = base_hazards.count()
+
+        # FY count kept separately, in case your template wants it
+        context['fy_hazards_count'] = base_hazards.filter(
             incident_datetime__date__gte=fy_start,
             incident_datetime__date__lte=fy_end
         ).count()
 
+        # Closed / overdue use the filtered set (respects user's filters)
         context['closed_hazards_count'] = filter_hazards_by_statuses(
             filtered_hazards, ['CLOSED']
         ).count()
-
         context['overdue_hazards_count'] = filter_hazards_by_statuses(
             filtered_hazards, ['OVERDUE']
         ).count()
 
-        context['this_month_hazards'] = filtered_hazards.count()
+        # This Month = genuinely this calendar month, on the filtered set
+        context['this_month_hazards'] = filtered_hazards.filter(
+            incident_datetime__date__gte=month_start,
+            incident_datetime__date__lte=month_end
+        ).count()
+
+        # Optional: also expose "all filtered" clearly so nothing is ambiguous
+        context['filtered_hazards_count'] = filtered_hazards.count()
 
         # ---- Dropdown options ----
         context['plants'] = user_plants

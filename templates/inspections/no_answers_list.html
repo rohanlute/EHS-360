@@ -907,36 +907,22 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label fw-bold">Hazard Type <span class="text-danger">*</span></label>
-                            <select name="hazard_type" id="hazardTypeSelect" class="form-select select2" required>
+                           <select name="hazard_type" id="hazardTypeSelect" class="form-select select2" required>
                                 <option value="">-- Select Type --</option>
-                                <option value="UC">Unsafe Condition</option>
-                                <option value="UA">Unsafe Act</option>
-                                <option value="NM">Near Miss</option>
+                                {% for value, label in hazard_types %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Hazard Category <span class="text-danger">*</span></label>
-                            <select name="hazard_category" id="hazardCategorySelect" class="form-select select2" required>
-                                <option value="">-- Select Category --</option>
-                                <option value="electrical">Electrical</option>
-                                <option value="machine_guarding">Machine Guarding</option>
-                                <option value="height_work">Height work</option>
-                                <option value="fire">Fire</option>
-                                <option value="vehicle_including_forklift">Vehicle including forklift</option>
-                                <option value="ppe_violation">PPE Violation</option>
-                                <option value="asbestos_spillage_bag_torn">Asbestos Spillage/Bag Torn</option>
-                                <option value="hot_work">Hot work</option>
-                                <option value="loto">LOTO</option>
-                                <option value="sop_violations">SOP Violations</option>
-                                <option value="unsafe_storage">Unsafe Storage</option>
-                                <option value="slip_trip">Slip Trip</option>
-                                <option value="noise">Noise</option>
-                                <option value="illumination">Illumination</option>
-                                <option value="dust_collection_ventillation">Dust collection / Ventillation</option>
-                                <option value="legal_compliance">Legal Compliance</option>
-                                <option value="others">Others</option>
-                            </select>
-                        </div>
+                     <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Hazard Category <span class="text-danger">*</span></label>
+                       <select name="hazard_category" id="hazardCategorySelect" class="form-select select2" required>
+                            <option value="">-- Select Category --</option>
+                            {% for value, label in hazard_categories %}
+                                <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     </div>
 
                     <div class="mb-3">
