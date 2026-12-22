@@ -5,6 +5,7 @@ import logging
 from collections import defaultdict
 from datetime import timedelta, datetime
 import math
+from apps.hazards.models import Hazard
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -2678,7 +2679,8 @@ def no_answers_list(request):
             Q(submission__submitted_by__last_name__icontains=search) |
             Q(question__question_text__icontains=search) |
             Q(question__question_code__icontains=search) |
-            Q(remarks__icontains=search)
+            Q(remarks__icontains=search) |
+            Q(converted_to_hazard__report_number__icontains=search)
         )
 
     no_responses = no_responses.order_by('-answered_at')
@@ -2792,7 +2794,8 @@ def no_answers_list(request):
             ],
         },
     ]
-
+    hazard_categories = Hazard.HAZARD_CATEGORIES
+    hazard_types = Hazard.HAZARD_TYPE_CHOICES
     context = {
         'page_obj': page_obj,
         'total_no_answers': total_no_answers,
@@ -2800,6 +2803,8 @@ def no_answers_list(request):
         'converted_hazards_count': converted_hazards_count,
         'category_summary': category_summary,
         'plants': plants,
+        'hazard_categories': hazard_categories,
+        'hazard_types': hazard_types,
         'categories': categories,
 
         # Multi-select filters (rendered by a loop in the template)
