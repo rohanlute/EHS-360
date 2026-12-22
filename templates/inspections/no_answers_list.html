@@ -148,23 +148,6 @@
     font-weight: 600;
 }
 
-.pagination .page-link {
-    border-radius: 10px;
-    margin: 0 4px;
-    border: none;
-    background: #f1f5f9;
-    color: #334155;
-}
-
-.pagination .page-item.active .page-link {
-    background: linear-gradient(135deg,#3b82f6,#2563eb);
-    color: #fff;
-}
-
-.pagination .page-link:hover {
-    background: #e2e8f0;
-}
-
 .toast {
     border-radius: 14px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.2);
@@ -459,6 +442,107 @@
     margin-top: 6px;
     border-top: 1px solid #dee2e6;
 }
+
+/* ---------- compact, theme-matched pagination (centered) ---------- */
+.page-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 1rem 0 0.25rem;
+    flex-wrap: wrap;
+}
+.page {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px;
+    margin: 0;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+    list-style: none;
+}
+.page__numbers,
+.page__btn,
+.page__dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    margin: 0 2px;
+    font-size: 13px;
+    line-height: 1;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+.page__numbers { color: #495057; }
+.page__numbers:hover { color: #3b82f6; background: #f1f6ff; }
+.page__numbers.active {
+    color: #fff;
+    background: linear-gradient(135deg,#3b82f6,#2563eb);
+    border: 1px solid #3b82f6;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(59,130,246,.35);
+}
+.page__dots { color: #adb5bd; cursor: default; min-width: 20px; }
+.page__btn { color: #adb5bd; pointer-events: none; }
+.page__btn.active { color: #495057; pointer-events: auto; }
+.page__btn.active:hover { color: #3b82f6; background: #f1f6ff; }
+.page__btn i { font-size: 11px; }
+
+/* go-to-page box */
+.page-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 8px;
+    background: #fff;
+    border: 1px solid #e6e9f0;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+}
+.page-search__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #6c757d;
+    margin: 0;
+    white-space: nowrap;
+}
+.page-search__input {
+    width: 52px;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 13px;
+    color: #495057;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    outline: none;
+    text-align: center;
+}
+.page-search__input::-webkit-outer-spin-button,
+.page-search__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.page-search__input[type=number] { -moz-appearance: textfield; }
+.page-search__input:focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.15rem rgba(59,130,246,.15);
+}
+.page-search__btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    background: linear-gradient(135deg,#3b82f6,#2563eb);
+    border: 1px solid #3b82f6;
+    color: #fff;
+}
+.page-search__btn:hover { background: linear-gradient(135deg,#2563eb,#1e40af); border-color: #2563eb; color: #fff; }
 </style>
 {% endblock %}
 
@@ -828,31 +912,27 @@
         </div>
     </div>
 
-    <!-- Pagination -->
+    <!-- Pagination (schedule_list style) -->
     {% if page_obj.has_other_pages %}
-    <nav class="mt-4">
-        <ul class="pagination justify-content-center">
-            {% if page_obj.has_previous %}
-            <li class="page-item">
-                <a class="page-link" href="?{{ querystring }}&page={{ page_obj.previous_page_number }}">
-                    <i class="fas fa-chevron-left"></i>
-                </a>
-            </li>
-            {% endif %}
-            {% for num in page_obj.paginator.page_range %}
-            <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                <a class="page-link" href="?{{ querystring }}&page={{ num }}">{{ num }}</a>
-            </li>
-            {% endfor %}
-            {% if page_obj.has_next %}
-            <li class="page-item">
-                <a class="page-link" href="?{{ querystring }}&page={{ page_obj.next_page_number }}">
-                    <i class="fas fa-chevron-right"></i>
-                </a>
-            </li>
-            {% endif %}
+    <div class="page-wrap">
+        <ul class="page"
+            id="noAnswersPagination"
+            data-current="{{ page_obj.number }}"
+            data-total="{{ page_obj.paginator.num_pages }}"
+            data-param="page">
         </ul>
-    </nav>
+        <div class="page-search">
+            <label for="noAnswersGotoPage" class="page-search__label">Go to</label>
+            <input id="noAnswersGotoPage"
+                   type="number"
+                   class="page-search__input"
+                   min="1"
+                   max="{{ page_obj.paginator.num_pages }}"
+                   placeholder="#">
+            <button type="button" class="page-search__btn"
+                    data-target="noAnswersPagination">Go</button>
+        </div>
+    </div>
     {% endif %}
 
 </div>
@@ -1020,6 +1100,90 @@
 })(jQuery);
 
 document.addEventListener('DOMContentLoaded', function () {
+
+    // ============================================================
+    // COMPACT PAGINATION (schedule_list style)
+    // ============================================================
+    function buildPageItems(current, total) {
+        if (total <= 4) return Array.from({ length: total }, (_, i) => i + 1);
+        const edge = new Set([1, 2, total - 1, total]);
+        const items = [1, 2];
+        if (!edge.has(current)) items.push('…', current, '…');
+        else if (total - 1 > 3) items.push('…');
+        items.push(total - 1, total);
+        return items;
+    }
+
+    function initPaginator(ulId, inputId) {
+        const ul = document.getElementById(ulId);
+        if (!ul) return;
+
+        const current = parseInt(ul.dataset.current, 10) || 1;
+        const total   = parseInt(ul.dataset.total, 10) || 1;
+        const param   = ul.dataset.param || 'page';
+
+        function goTo(page) {
+            const p = parseInt(page, 10);
+            if (!Number.isInteger(p) || p < 1 || p > total) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set(param, p);
+            window.location.href = url.pathname + '?' + url.searchParams.toString();
+        }
+
+        function render() {
+            const items = buildPageItems(current, total);
+            const li = [];
+
+            li.push(`<li class="page__btn ${current !== 1 ? 'active' : ''}" data-page="${current - 1}" title="Previous">
+                        <i class="fas fa-chevron-left"></i></li>`);
+
+            items.forEach(function (it) {
+                if (it === '…') li.push(`<li class="page__dots">…</li>`);
+                else li.push(`<li class="page__numbers ${it === current ? 'active' : ''}" data-page="${it}">${it}</li>`);
+            });
+
+            li.push(`<li class="page__btn ${current < total ? 'active' : ''}" data-page="${current + 1}" title="Next">
+                        <i class="fas fa-chevron-right"></i></li>`);
+
+            ul.innerHTML = li.join('');
+
+            ul.querySelectorAll('[data-page]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    const cls = el.classList;
+                    if (cls.contains('page__btn') && !cls.contains('active')) return;
+                    if (cls.contains('page__dots')) return;
+                    goTo(el.dataset.page);
+                });
+            });
+        }
+
+        render();
+
+        const input = document.getElementById(inputId);
+        const btn = document.querySelector(
+            '[data-target="' + ulId + '"].page-search__btn'
+        );
+
+        function goToFromInput() {
+            if (!input) return;
+            const raw = (input.value || '').trim();
+            if (raw === '') return;
+            const p = parseInt(raw, 10);
+            if (!Number.isInteger(p)) return;
+            if (p < 1) return goTo(1);
+            if (p > total) return goTo(total);
+            goTo(p);
+        }
+
+        if (input) {
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); goToFromInput(); }
+            });
+        }
+        if (btn) btn.addEventListener('click', goToFromInput);
+    }
+
+    initPaginator('noAnswersPagination', 'noAnswersGotoPage');
 
     // ============================================================
     // GENERIC MULTI-SELECT CHECKBOX DROPDOWNS
