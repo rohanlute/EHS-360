@@ -483,7 +483,32 @@ function renderRisk(d) {
   $('#naCard').style.gridColumn = show ? '' : '1 / -1';   // Inspection: No-answers card takes the full row
   if (!show) return;
   const r = d.risk || [], values = r.map(x => x.count);
-  const c = draw('riskDist', barOption('Hazards', r.map(x => x.label), values, RED), values);
+
+    // Individual colors for each severity
+    const severityColors = {
+        'CRITICAL': '#991B1B',  // Dark Red
+        'HIGH':     '#cc4747',  // Light Red
+        'MEDIUM':   '#D97706',  // Dark Yellow
+        'LOW':      '#FDE68A'   // Light Yellow
+    };
+
+    const riskOption = barOption(
+        'Hazards',
+        r.map(x => x.label),
+        values,
+        RED
+    );
+
+    // Apply individual bar colors
+    riskOption.series[0].data = r.map(x => ({
+        value: x.count,
+        itemStyle: {
+            color: severityColors[String(x.label).trim().toUpperCase()] || RED,
+            borderRadius: [4, 4, 0, 0]
+        }
+    }));
+
+    const c = draw('riskDist', riskOption, values);
   c?.on('click', p => {
     const i = p.componentType === 'xAxis' ? r.findIndex(x => x.label === p.value) : p.dataIndex;
     go(r[i]?.url);
