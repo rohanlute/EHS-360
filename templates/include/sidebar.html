@@ -198,7 +198,7 @@
 
 <aside class="main-sidebar sidebar-ehs elevation-2">
   <!-- Brand Logo -->
-  <a href="{% url 'dashboards:home' %}" class="brand-link">
+  <a href="{% url 'dashboards:combined_dashboard' %}" class="brand-link">
     <img src="{% static 'images/icare.png' %}" alt="EHS Logo" class="brand-image">
     <div class="brand-text-group">
       <span class="brand-text">I-Care</span>
@@ -218,11 +218,11 @@
             <p>Dashboards<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
-            <li class="nav-item">
+            {% comment %} <li class="nav-item">
               <a href="{% url 'dashboards:home' %}" class="nav-link {% if url == 'home' %}active{% endif %}">
                 <i class="nav-icon far fa-circle"></i><p>I-Care Dashboard</p>
               </a>
-            </li>
+            </li> {% endcomment %}
              <li class="nav-item">
           <a href="{% url 'dashboards:combined_dashboard' %}"
             class="nav-link {% if request.resolver_match.url_name == 'combined_dashboard' %}active{% endif %}">

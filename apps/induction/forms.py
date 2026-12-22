@@ -56,7 +56,6 @@ PARTICIPANT_FIELDS = {
         ('employee_id',        'Employee ID', True),
         ('participant_name',   'Full name',   True),
         ('participant_email',  'Email',       True),
-        ('participant_mobile', 'Mobile',      True),
         ('department',         'Department',  True),
     ],
 }

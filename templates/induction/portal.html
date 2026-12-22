@@ -360,7 +360,6 @@ const fmtT = x => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 };
 
-/* 30 Nov 2026 18:16 */
 const fmtStamp = d => {
   d = d || new Date();
   const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -490,6 +489,7 @@ async function loadContent() {
     const j = await r.json();
     if (!Array.isArray(j.categories)) j.categories = [];
     if (!Array.isArray(j.questions))  j.questions  = [];
+    if (!Array.isArray(j.departments)) j.departments = [];
     if (j.error === 'no_language') {
       banner = j.detail || 'Translation is not set up yet. Text is shown in English.';
     } else {
@@ -503,17 +503,29 @@ async function loadContent() {
   render();
 }
 
+/* -------------------------------------------------------------------
+   The contractor "department" field is ALWAYS rendered as a <select>
+   populated from C.departments (all active Department rows, server-side).
+   No free-text fallback — users can only pick from the real list.
+   ------------------------------------------------------------------- */
 const fieldInput = (c, f) => {
   const deps = Array.isArray(C && C.departments) ? C.departments : [];
   if (!f || !f.name) return '';
-  if (f.name === 'department' && c.slug === 'contractor' && deps.length) {
+
+  if (f.name === 'department' && c.slug === 'contractor') {
     const cur = S.form.department || '';
+    if (!deps.length) {
+      return `<select class="in in-sel notranslate" translate="no" name="department" disabled>
+        <option value="">No departments configured</option>
+      </select>`;
+    }
     const list = cur && !deps.includes(cur) ? [cur, ...deps] : deps;
     return `<select class="in in-sel notranslate ${cur ? '' : 'empty'}" translate="no" name="department">
       <option value="" ${cur ? '' : 'selected'}>Select department</option>
       ${list.map(d => `<option value="${esc(d)}" ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join('')}
     </select>`;
   }
+
   const n = f.name;
   return `<input class="in notranslate" translate="no" name="${n}" type="${n.includes('email') ? 'email' : n.includes('mobile') ? 'tel' : 'text'}" inputmode="${n.includes('mobile') ? 'numeric' : 'text'}" value="${esc(S.form[n] || '')}" autocomplete="off">`;
 };
@@ -937,9 +949,8 @@ const actions = {
     S.attemptUuid = null; S.ans = {}; S.qi = 0; S.videoDone = false; S.result = null;
     go('video');
   },
-  /* FIX: never re-assign S; mutate it so a `const S` build can't throw */
   exit: () => {
-    const name = (S.form.participant_name || '').trim();   // read BEFORE the reset wipes the form
+    const name = (S.form.participant_name || '').trim();
     const at = new Date();
     Object.assign(S, INIT, { lang: S.lang, step: 'exit' });
     S.userName = name;

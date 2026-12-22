@@ -237,29 +237,21 @@ def validate_user_plants(user, plant_ids):
     return submitted_ids
 
 
-def _departments(plant):
+def _departments(plant=None):
     """
-    Get department names for the selected plant.
-    FIX: if the Department model has no plant-scoping relation, return []
-    instead of leaking every department globally.
+    Return ALL active department names (global list).
+    The plant argument is kept for signature compatibility but is not used
+    to filter — every department is offered to contractor check-ins.
     """
     try:
         from apps.organizations.models import Department
     except ImportError:
         return []
-    names = {f.name for f in Department._meta.get_fields()}
-    has_plant = "plant" in names
-    has_plants = "plants" in names
-    if not has_plant and not has_plants:
-        return []
     qs = Department.objects.all()
-    if "is_active" in names:
+    field_names = {f.name for f in Department._meta.get_fields()}
+    if "is_active" in field_names:
         qs = qs.filter(is_active=True)
-    if has_plant:
-        scoped = qs.filter(plant=plant)
-    else:
-        scoped = qs.filter(plants=plant)
-    return list(scoped.order_by("name").values_list("name", flat=True).distinct())
+    return list(qs.order_by("name").values_list("name", flat=True).distinct())
 
 def _is_ajax(request):
     return request.headers.get("x-requested-with") == "XMLHttpRequest"
