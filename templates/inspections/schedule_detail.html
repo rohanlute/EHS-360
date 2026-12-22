@@ -1,5 +1,3 @@
-<!-- templates/inspections/schedule_detail.html -->
-
 {% extends 'base/base.html' %}
 
 {% block title %}Schedule Details{% endblock %}
@@ -12,432 +10,211 @@
 <li class="breadcrumb-item active">{{ schedule.schedule_code }}</li>
 {% endblock %}
 
+{% block extra_css %}
+<style>
+.sd{--ink:#172033;--sub:#5d6b82;--line:#e3e8ef;--accent:#64748b;color:var(--ink);font-size:16px}
+.sd.s-SCHEDULED{--accent:#2457d6}.sd.s-IN_PROGRESS{--accent:#b86e00}
+.sd.s-OVERDUE{--accent:#c62828}.sd.s-CLOSED{--accent:#14804a}.sd.s-CLOSED_LATE{--accent:#96570b}
+.sd-box{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:20px}
+.sd-hero{border-top:6px solid var(--accent)}
+.sd-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:20px 24px}
+.sd-top h4{font-size:24px;font-weight:700;margin:0 0 4px}
+.sd-status{display:inline-block;vertical-align:middle;margin-left:8px;padding:4px 12px;border-radius:20px;background:var(--accent);color:#fff;font-size:15px}
+.sd-sub{color:var(--sub)}
+.sd-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sd-actions form{margin:0}
+.sd-actions .btn{border-radius:8px;font-weight:600;font-size:15px;padding:9px 16px}
+.sd-rail{display:flex;list-style:none;margin:0;padding:18px 24px;border-top:1px solid var(--line)}
+.sd-rail li{flex:1;position:relative;padding-top:24px;font-weight:600;color:var(--sub)}
+.sd-rail li::before{content:"";position:absolute;top:7px;left:0;right:0;height:3px;background:var(--line)}
+.sd-rail li::after{content:"";position:absolute;top:0;left:0;width:17px;height:17px;border-radius:50%;background:#fff;border:3px solid #c5cedb}
+.sd-rail li.done{color:var(--ink)}
+.sd-rail li.done::after{background:var(--accent);border-color:var(--accent)}
+.sd-rail li:last-child::before{display:none}
+.sd-rail small{display:block;font-weight:400;color:var(--sub);font-size:14.5px}
+.sd-box h3{font-size:19px;font-weight:700;margin:0;padding:16px 22px;border-bottom:1px solid var(--line)}
+.sd-body{padding:6px 22px 18px}
+.sd-chip{display:inline-block;margin:0 4px 4px 0;padding:2px 10px;border-radius:6px;background:#eef2f8;font-size:15.5px}
+.sd-muted{color:var(--sub);font-weight:400}
+.sd-score{display:flex;align-items:center;flex-wrap:wrap;gap:18px;padding:16px 0}
+.sd-score strong{font-size:34px;line-height:1}
+.sd-bar{height:8px;background:#e9edf3;border-radius:8px;overflow:hidden}
+.sd-bar i{display:block;height:100%;background:#14804a}
+.sd-pill{display:inline-block;padding:3px 10px;border-radius:6px;font-weight:700;font-size:15px;white-space:nowrap}
+.sd-yes{background:#e3f4ea;color:#0f6b3d}.sd-no{background:#fde7e7;color:#a91f1f}.sd-na{background:#eceff3;color:#475569}
+.sd-cat{font-size:17px;font-weight:700;margin:20px 0 4px}
+.sd-q{display:flex;justify-content:space-between;gap:16px;padding:12px 10px;border-bottom:1px solid #eef1f5}
+.sd-q.is-no{background:#fff6f6;box-shadow:inset 3px 0 #c62828}
+.sd-q small{display:block;color:var(--sub);font-size:14.5px}
+.sd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 24px;margin:0;padding:20px 22px}
+.sd-places{grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:#f8fafc}
+.sd-item dt{font-size:14.5px;font-weight:500;color:var(--sub);margin-bottom:5px}
+.sd-item dd{font-size:17px;font-weight:600;margin:0;word-break:break-word}
+.sd-notes{padding:16px 22px;border-top:1px solid var(--line)}
+.sd-note{padding:0 22px 18px;margin:0}
+@media(max-width:991px){.sd-grid,.sd-places{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:576px){
+    .sd-grid,.sd-places{grid-template-columns:1fr}
+    .sd-rail{flex-direction:column;gap:12px}
+    .sd-rail li{padding:0 0 0 28px}
+    .sd-rail li::before{display:none}
+}
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <!-- Action Buttons -->
-        <div class="mb-3">
-            <a href="{% url 'inspections:schedule_list' %}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i> Back to List
-            </a>
-            
-            {% if can_edit %}
-            <a href="{% url 'inspections:schedule_edit' schedule.pk %}" class="btn btn-warning">
-                <i class="fas fa-edit"></i> Edit
-            </a>
-            {% endif %}
-            
-            {% if can_cancel %}
-            <a href="{% url 'inspections:schedule_cancel' schedule.pk %}" class="btn btn-danger">
-                <i class="fas fa-ban"></i> Cancel Schedule
-            </a>
-            {% endif %}
-            {% if can_restart %}
-            <form method="post"
-                action="{% url 'inspections:schedule_restart' schedule.pk %}"
-                style="display:inline;"
-                onsubmit="return confirm('Restart this overdue inspection? Any draft will be cleared.');">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-danger btn-sm">
-                    <i class="fas fa-redo"></i> Restart Inspection
-                </button>
-            </form>
-            {% endif %}
-            {% if schedule.status != 'COMPLETED' and schedule.status != 'LATE_CLOSE' and schedule.status != 'CANCELLED' %}
-            <a href="{% url 'inspections:schedule_send_reminder' schedule.pk %}" class="btn btn-info" id="sendReminderBtn">
-                <i class="fas fa-bell"></i> Send Reminder
-            </a>
-            {% endif %}
+<div class="container-fluid sd s-{{ schedule.status }}">
+
+  <div class="sd-box sd-hero">
+    <div class="sd-top">
+      <div>
+        <h4>{{ schedule.schedule_code }} <span class="sd-status">{{ schedule.get_status_display }}</span></h4>
+        <div class="sd-sub">
+          <a href="{% url 'inspections:template_detail' schedule.template.pk %}">{{ schedule.template.template_name }}</a>,
+          {{ schedule.template.get_total_questions }} questions
         </div>
-
-        <div class="row">
-            <!-- Schedule Details -->
-            <div class="col-md-8">
-                <div class="ehs-card">
-                    <div class="card-header">
-                        <h3 class="card-title">
-                            <i class="fas fa-info-circle"></i> Schedule Details
-                        </h3>
-                        <div class="card-tools">
-                            <span class="badge 
-                                {% if schedule.status == 'SCHEDULED' %}badge-primary
-                                {% elif schedule.status == 'IN_PROGRESS' %}badge-warning
-                                {% elif schedule.status == 'COMPLETED' or schedule.status == 'LATE_CLOSE' %}badge-success
-                                {% elif schedule.status == 'OVERDUE' %}badge-danger
-                                {% else %}badge-secondary{% endif %}">
-                                {{ schedule.get_status_display }}
-                            </span>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <table class="table table-bordered">
-                            <tbody>
-                                <tr>
-                                    <th width="200">Schedule Code</th>
-                                    <td><strong>{{ schedule.schedule_code }}</strong></td>
-                                </tr>
-                                <tr>
-                                    <th>Template</th>
-                                    <td>
-                                        <a href="{% url 'inspections:template_detail' schedule.template.pk %}">
-                                            {{ schedule.template.template_name }}
-                                        </a>
-                                        <span class="badge badge-info ml-2">
-                                            {{ schedule.template.get_total_questions }} questions
-                                        </span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Assigned To</th>
-                                    <td>
-                                        {{ schedule.assigned_to.get_full_name }}
-                                        <small class="text-muted">({{ schedule.assigned_to.employee_id }})</small>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Assigned By</th>
-                                    <td>
-                                        {% if schedule.assigned_by %}
-                                            {% firstof schedule.assigned_by.get_full_name schedule.assigned_by.username %}
-                                        {% else %}
-                                            <span class="text-muted">
-                                                System Auto Scheduled
-                                            </span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Plants</th>
-                                    <td>
-                                        {% for plant in schedule.plants.all %}
-                                            <span class="badge badge-primary mr-1">
-                                                {{ plant.name }}
-                                            </span>
-                                        {% empty %}
-                                            <span class="text-muted">No plants assigned</span>
-                                        {% endfor %}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Zones</th>
-                                    <td>
-                                        {% for zone in schedule.zones.all %}
-                                            <span class="badge badge-info mr-1">
-                                                {{ zone.name }}
-                                            </span>
-                                        {% empty %}
-                                            <span class="text-muted">No zones assigned</span>
-                                        {% endfor %}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Locations</th>
-                                    <td>
-                                        {% for location in schedule.locations.all %}
-                                            <span class="badge badge-secondary mr-1">
-                                                {{ location.name }}
-                                            </span>
-                                        {% empty %}
-                                            <span class="text-muted">No locations assigned</span>
-                                        {% endfor %}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Sub-Locations</th>
-                                    <td>
-                                        {% for sublocation in schedule.sublocations.all %}
-                                            <span class="badge badge-dark mr-1">
-                                                {{ sublocation.name }}
-                                            </span>
-                                        {% empty %}
-                                            <span class="text-muted">No sub-locations assigned</span>
-                                        {% endfor %}
-                                    </td>
-                                </tr>
-                                {% if schedule.department %}
-                                <tr>
-                                    <th>Department</th>
-                                    <td>{{ schedule.department.name }}</td>
-                                </tr>
-                                {% endif %}
-                                <tr>
-                                    <th>Scheduled Date</th>
-                                    <td>{{ schedule.scheduled_date|date:"d M Y" }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Due Date</th>
-                                    <td>
-                                        {{ schedule.due_date|date:"d M Y" }}
-                                        {% if schedule.is_overdue %}
-                                            <span class="badge badge-danger ml-2">Overdue</span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% if schedule.assignment_notes %}
-                                <tr>
-                                    <th>Assignment Notes</th>
-                                    <td>{{ schedule.assignment_notes }}</td>
-                                </tr>
-                                {% endif %}
-                                <tr>
-                                    <th>Created</th>
-                                    <td>{{ schedule.created_at|date:"d M Y H:i" }}</td>
-                                </tr>
-                                <tr>
-                                    <th>End Date</th>
-                                    <td>
-                                        {{ schedule.scheduled_end_date|date:"d M Y" }}
-                                    </td>
-                                </tr>
-                                {% if schedule.started_at %}
-                                <tr>
-                                    <th>Started At</th>
-                                    <td>{{ schedule.started_at|date:"d M Y H:i" }}</td>
-                                </tr>
-                                {% endif %}
-                                {% if schedule.completed_at %}
-                                <tr>
-                                    <th>Completed At</th>
-                                    <td>{{ schedule.completed_at|date:"d M Y H:i" }}</td>
-                                </tr>
-                                {% endif %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Timeline -->
-            <div class="col-md-4">
-                <div class="ehs-card">
-                    <div class="card-header">
-                        <h3 class="card-title">
-                            <i class="fas fa-history"></i> Timeline
-                        </h3>
-                    </div>
-                    <div class="card-body">
-                        <!-- <ul class="timeline"> -->
-                            <li>
-                                <i class="fas fa-plus bg-primary"></i>
-                                <div class="timeline-item">
-                                    <h3 class="timeline-header">Schedule Created</h3>
-                                    <div class="timeline-body">
-                                        {{ schedule.created_at|date:"d M Y H:i" }}
-                                    </div>
-                                </div>
-                            </li>
-                            
-                            {% if schedule.reminder_sent %}
-                            <li>
-                                <i class="fas fa-bell bg-info"></i>
-                                <div class="timeline-item">
-                                    <h3 class="timeline-header">Reminder Sent</h3>
-                                    <div class="timeline-body">
-                                        {{ schedule.reminder_sent_at|date:"d M Y H:i" }}
-                                    </div>
-                                </div>
-                            </li>
-                            {% endif %}
-                            
-                            {% if schedule.started_at %}
-                            <li>
-                                <i class="fas fa-play bg-warning"></i>
-                                <div class="timeline-item">
-                                    <h3 class="timeline-header">Inspection Started</h3>
-                                    <div class="timeline-body">
-                                        {{ schedule.started_at|date:"d M Y H:i" }}
-                                    </div>
-                                </div>
-                            </li>
-                            {% endif %}
-                            
-                            {% if schedule.completed_at %}
-                            <li>
-                                <i class="fas fa-check bg-success"></i>
-                                <div class="timeline-item">
-                                    <h3 class="timeline-header">Inspection Completed</h3>
-                                    <div class="timeline-body">
-                                        {{ schedule.completed_at|date:"d M Y H:i" }}
-                                    </div>
-                                </div>
-                            </li>
-                            {% endif %}
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- Next Inspection Preview  -->
-                {% if schedule.auto_schedule_config %}
-                    <div class="ehs-card mt-3">
-
-                        <div class="card-header">
-                            <h3 class="card-title">
-                                <i class="fas fa-calendar-alt text-primary"></i>
-                                Next Inspection Preview
-                            </h3>
-                        </div>
-
-                        <div class="card-body">
-
-                            <div class="alert alert-info mb-2">
-
-                                <div class="mb-2">
-                                    <strong>Inspection Type:</strong>
-                                    {{ schedule.template.get_inspection_type_display }}
-                                </div>
-
-                                <div class="mb-2">
-                                    <strong>Next Start Date:</strong>
-                                    <span id="detailPreviewStartDate">-</span>
-                                </div>
-
-                                <div>
-                                    <strong>Next Due Date:</strong>
-                                    <span id="detailPreviewDueDate">-</span>
-                                </div>
-
-                            </div>
-
-                            <div class="text-danger small font-weight-bold"
-                                id="detailInspectionPreviewNote">
-                            </div>
-
-                        </div>
-
-                    </div>
-                {% endif %}
-            </div>
-        </div>
+      </div>
+      <div class="sd-actions">
+        <a href="{% url 'inspections:schedule_list' %}" class="btn btn-light border"><i class="fas fa-arrow-left"></i> Back to List</a>
+        {% if can_edit %}<a href="{% url 'inspections:schedule_edit' schedule.pk %}" class="btn btn-outline-primary"><i class="fas fa-edit"></i> Edit</a>{% endif %}
+        {% if schedule.status != 'CLOSED' and schedule.status != 'CLOSED_LATE' and schedule.status != 'CANCELLED' %}
+        <a href="{% url 'inspections:schedule_send_reminder' schedule.pk %}" class="btn btn-primary" id="sendReminderBtn"><i class="fas fa-bell"></i> Send Reminder</a>
+        {% endif %}
+        {% if can_restart %}
+        <form method="post" action="{% url 'inspections:schedule_restart' schedule.pk %}" onsubmit="return confirm('Restart this overdue inspection? Any draft will be cleared.');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger"><i class="fas fa-redo"></i> Restart</button>
+        </form>
+        {% endif %}
+        {% if can_cancel %}<a href="{% url 'inspections:schedule_cancel' schedule.pk %}" class="btn btn-outline-danger"><i class="fas fa-ban"></i> Cancel</a>{% endif %}
+      </div>
     </div>
+
+    <ol class="sd-rail">
+      <li class="done">Created<small>{{ schedule.created_at|date:"d M Y H:i" }}</small></li>
+      {% if schedule.reminder_sent %}<li class="done">Reminder sent<small>{{ schedule.reminder_sent_at|date:"d M Y H:i" }}</small></li>{% endif %}
+      <li {% if schedule.started_at %}class="done"{% endif %}>Started<small>{% if schedule.started_at %}{{ schedule.started_at|date:"d M Y H:i" }}{% else %}Not started yet{% endif %}</small></li>
+      <li {% if schedule.closed_at %}class="done"{% endif %}>Completed<small>{% if schedule.closed_at %}{{ schedule.closed_at|date:"d M Y H:i" }}{% else %}Not completed yet{% endif %}</small></li>
+    </ol>
+  </div>
+
+  <div class="sd-box">
+    <h3>Assignment</h3>
+    <dl class="sd-grid">
+          <div class="sd-item"><dt>Assigned to</dt><dd>{{ schedule.assigned_to.get_full_name }}{% if schedule.assigned_to.employee_id %} <span class="sd-muted">({{ schedule.assigned_to.employee_id }})</span>{% endif %}</dd></div>
+          <div class="sd-item"><dt>Assigned by</dt><dd>{% if schedule.assigned_by %}{% firstof schedule.assigned_by.get_full_name schedule.assigned_by.username %}{% else %}System Auto Scheduled{% endif %}</dd></div>
+          <div class="sd-item"><dt>Department</dt><dd>{{ schedule.department.name|default:"—" }}</dd></div>
+          <div class="sd-item"><dt>Scheduled date</dt><dd>{{ schedule.scheduled_date|date:"d M Y" }}</dd></div>
+          <div class="sd-item"><dt>Completion date</dt><dd>{% if schedule.closed_at %}{{ schedule.closed_at|date:"d M Y" }}{% else %}<span class="sd-muted">—</span>{% endif %}</dd></div>
+          <div class="sd-item"><dt>Due date</dt><dd>{{ schedule.due_date|date:"d M Y" }} {% if schedule.is_overdue %}<span class="sd-pill sd-no">Overdue</span>{% endif %}</dd></div>
+    </dl>
+    <dl class="sd-grid sd-places">
+          <div class="sd-item"><dt>Plants</dt><dd>{% for p in schedule.plants.all %}<span class="sd-chip">{{ p.name }}</span>{% empty %}<span class="sd-muted">No plants assigned</span>{% endfor %}</dd></div>
+          <div class="sd-item"><dt>Zones</dt><dd>{% for z in schedule.zones.all %}<span class="sd-chip">{{ z.name }}</span>{% empty %}<span class="sd-muted">No zones assigned</span>{% endfor %}</dd></div>
+          <div class="sd-item"><dt>Locations</dt><dd>{% for l in schedule.locations.all %}<span class="sd-chip">{{ l.name }}</span>{% empty %}<span class="sd-muted">No locations assigned</span>{% endfor %}</dd></div>
+          <div class="sd-item"><dt>Sub-locations</dt><dd>{% for s in schedule.sublocations.all %}<span class="sd-chip">{{ s.name }}</span>{% empty %}<span class="sd-muted">No sub-locations assigned</span>{% endfor %}</dd></div>
+    </dl>
+    {% if schedule.assignment_notes %}<div class="sd-notes"><span class="sd-muted">Assignment notes</span><div>{{ schedule.assignment_notes|linebreaksbr }}</div></div>{% endif %}
+  </div>
+
+      {% if submission %}
+      <div class="sd-box">
+        <h3>Submitted Inspection</h3>
+        <div class="sd-body">
+          <div class="sd-score">
+            <strong>{{ submission.compliance_score }}%</strong><span class="sd-muted">compliance</span>
+            <span class="sd-pill sd-yes">Yes: {{ yes_count }}</span>
+            <span class="sd-pill sd-no">No: {{ no_count }}</span>
+            <span class="sd-pill sd-na">N/A: {{ na_count }}</span>
+          </div>
+          <div class="sd-bar"><i style="width:{{ submission.compliance_score|stringformat:'s' }}%"></i></div>
+          <p class="sd-muted mt-2">
+            Submitted by {{ submission.submitted_by.get_full_name }} on
+            {% if submission.submitted_at %}{{ submission.submitted_at|date:"d M Y H:i" }}{% else %}{{ submission.created_at|date:"d M Y H:i" }}{% endif %}
+          </p>
+          {% if submission.remarks %}<div class="alert alert-light border"><strong>Overall remarks:</strong> {{ submission.remarks }}</div>{% endif %}
+
+          {% for category, cat_responses in responses_by_category.items %}
+          <div class="sd-cat">{{ category.category_name }}</div>
+          {% for r in cat_responses %}
+          <div class="sd-q {% if r.answer == 'No' %}is-no{% endif %}">
+            <div>
+              {{ r.question.question_text }}
+              <small>{{ r.question.question_code }}</small>
+              {% if r.remarks %}<small><strong>Remarks:</strong> {{ r.remarks }}</small>{% endif %}
+            </div>
+            <div><span class="sd-pill {% if r.answer == 'Yes' %}sd-yes{% elif r.answer == 'No' %}sd-no{% else %}sd-na{% endif %}">{{ r.answer }}</span></div>
+          </div>
+          {% endfor %}
+          {% endfor %}
+
+          <a href="{% url 'inspections:inspection_review' submission.id %}" class="btn btn-outline-primary mt-3"><i class="fas fa-eye"></i> View Full Review</a>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if schedule.auto_schedule_config %}
+      <div class="sd-box">
+        <h3>Next Inspection Preview</h3>
+        <div>
+          <dl class="sd-grid sd-three">
+            <div class="sd-item"><dt>Type</dt><dd>{{ schedule.template.get_inspection_type_display }}</dd></div>
+            <div class="sd-item"><dt>Start date</dt><dd id="detailPreviewStartDate">-</dd></div>
+            <div class="sd-item"><dt>Due date</dt><dd id="detailPreviewDueDate">-</dd></div>
+          </dl>
+          <p class="sd-muted sd-note" id="detailInspectionPreviewNote"></p>
+        </div>
+      </div>
+      {% endif %}
 </div>
 {% endblock %}
+
 {% block extra_js %}
 <script>
-
 document.addEventListener('DOMContentLoaded', function () {
-
     {% if schedule.auto_schedule_config %}
+    var type = "{{ schedule.template.inspection_type }}";
+    var offset = {{ schedule.auto_schedule_config.due_date_offset_days|default:1 }};
+    var now = new Date("{{ schedule.scheduled_date|date:'Y-m-d' }}T00:00:00");
+    var start = new Date(now);
 
-    var inspectionType = "{{ schedule.template.inspection_type }}";
-
-    var offset =
-        {{ schedule.auto_schedule_config.due_date_offset_days|default:1 }};
-
-    var now = new Date(
-        "{{ schedule.scheduled_date|date:'Y-m-d' }}"
-    );
-
-    var startDate = new Date(now);
-
-    // DAILY
-    if (inspectionType === 'DAILY') {
-
-        startDate.setDate(now.getDate() + 1);
-
-        // Skip Sunday
-        if (startDate.getDay() === 0) {
-            startDate.setDate(startDate.getDate() + 1);
-        }
+    if (type === 'DAILY') {
+        start.setDate(now.getDate() + 1);
+        if (start.getDay() === 0) start.setDate(start.getDate() + 1);
+    } else if (type === 'WEEKLY') {
+        start.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7));
+    } else if (type === 'MONTHLY') {
+        start = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    } else if (type === 'QUARTERLY') {
+        start = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3, 1);
+    } else if (type === 'ANNUAL') {
+        start = new Date(now.getFullYear() + 1, 0, 1);
     }
 
-    // WEEKLY
-    else if (inspectionType === 'WEEKLY') {
+    var due = new Date(start);
+    due.setDate(due.getDate() + (offset - 1));
 
-        var day = now.getDay();
+    var options = { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' };
+    var startText = start.toLocaleDateString('en-GB', options);
+    var dueText = due.toLocaleDateString('en-GB', options);
+    var typeText = type.charAt(0) + type.slice(1).toLowerCase();
 
-        var daysUntilMonday = (8 - day) % 7;
-
-        if (daysUntilMonday === 0) {
-            daysUntilMonday = 7;
-        }
-
-        startDate.setDate(
-            now.getDate() + daysUntilMonday
-        );
-    }
-
-    // MONTHLY
-    else if (inspectionType === 'MONTHLY') {
-
-        startDate = new Date(
-            now.getFullYear(),
-            now.getMonth() + 1,
-            1
-        );
-    }
-
-    // QUARTERLY
-    else if (inspectionType === 'QUARTERLY') {
-
-        var nextQuarterMonth =
-            Math.floor(now.getMonth() / 3) * 3 + 3;
-
-        startDate = new Date(
-            now.getFullYear(),
-            nextQuarterMonth,
-            1
-        );
-    }
-
-    // ANNUAL
-    else if (inspectionType === 'ANNUAL') {
-
-        startDate = new Date(
-            now.getFullYear() + 1,
-            0,
-            1
-        );
-    }
-
-    // Due date
-    var dueDate = new Date(startDate);
-
-    dueDate.setDate(
-        dueDate.getDate() + (offset - 1)
-    );
-
-    // Format
-    var options = {
-        weekday: 'long',
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric'
-    };
-
-    document.getElementById('detailPreviewStartDate').innerText =
-        startDate.toLocaleDateString('en-GB', options);
-
-    document.getElementById('detailPreviewDueDate').innerText =
-        dueDate.toLocaleDateString('en-GB', options);
-
-    var inspectionTypeText =
-        inspectionType.charAt(0) +
-        inspectionType.slice(1).toLowerCase();
-
+    document.getElementById('detailPreviewStartDate').innerText = startText;
+    document.getElementById('detailPreviewDueDate').innerText = dueText;
     document.getElementById('detailInspectionPreviewNote').innerText =
-        'This ' +
-        inspectionTypeText +
-        ' inspection will automatically start on ' +
-        startDate.toLocaleDateString('en-GB', options) +
-        ' and must be completed by ' +
-        dueDate.toLocaleDateString('en-GB', options) +
-        '.';
-
+        'This ' + typeText + ' inspection will automatically start on ' + startText +
+        ' and must be completed by ' + dueText + '.';
     {% endif %}
-
 });
 
-</script>
-<script>
-    document.getElementById('sendReminderBtn')?.addEventListener('click',function(e){
-        if(this.dataset.clicked){
-            e.preventDefault();
-            return;
-        }
-
-        this.dataset.clicked = true;
-        this.classList.add('disabled');
-        this.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending...';
-    });
+document.getElementById('sendReminderBtn')?.addEventListener('click', function (e) {
+    if (this.dataset.clicked) {
+        e.preventDefault();
+        return;
+    }
+    this.dataset.clicked = true;
+    this.classList.add('disabled');
+    this.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending...';
+});
 </script>
 {% endblock %}

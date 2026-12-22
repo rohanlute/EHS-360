@@ -306,6 +306,14 @@
     color: #fff;
 }
 .page-search__btn:hover { background: #0069d9; border-color: #0069d9; color: #fff; }
+
+/* completion date: normal table text color */
+.completion-date-text {
+    color: #212529;
+    font-size: inherit;
+    font-weight: 400;
+    white-space: nowrap;
+}
 </style>
 {% endblock %}
 
@@ -728,7 +736,6 @@
 
             {% if summary_page_obj.has_other_pages %}
             <div class="card-footer bg-white border-top-0 pb-4">
-                <!-- Compact pagination (rendered by JS) -->
                 <div class="page-wrap">
                     <ul class="page"
                         id="summaryPagination"
@@ -737,7 +744,6 @@
                         data-param="summary_page"
                         data-other-param="schedule_page"
                         data-other-current="{{ page_obj.number }}">
-                        <!-- rendered by JS -->
                     </ul>
                     <div class="page-search">
                         <label for="summaryGotoPage" class="page-search__label">Go to</label>
@@ -778,6 +784,7 @@
                                 <th>Assigned To</th>
                                 <th>Plant</th>
                                 <th>Scheduled Date</th>
+                                <th>Completion Date</th>
                                 <th>Due Date</th>
                                 <th>Status</th>
                                 <th>Actions</th>
@@ -798,6 +805,13 @@
                                     {% endfor %}
                                 </td>
                                 <td>{{ schedule.scheduled_date|date:"d M Y" }}</td>
+                                <td>
+                                    {% if schedule.closed_at %}
+                                        <span class="completion-date-text">{{ schedule.closed_at|date:"d M Y" }}</span>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
                                 <td>{{ schedule.due_date|date:"d M Y" }}</td>
                                 <td>
                                     <div class="status-cell">
@@ -928,7 +942,7 @@
                     </table>
                 </div>
 
-                <!-- Schedules pagination (compact, rendered by JS) -->
+                <!-- Schedules pagination -->
                 {% if page_obj.has_other_pages %}
                 <div class="page-wrap">
                     <ul class="page"
@@ -938,7 +952,6 @@
                         data-param="schedule_page"
                         data-other-param="summary_page"
                         data-other-current="{{ summary_page_obj.number }}">
-                        <!-- rendered by JS -->
                     </ul>
                     <div class="page-search">
                         <label for="schedulesGotoPage" class="page-search__label">Go to</label>
@@ -1057,8 +1070,6 @@ document.addEventListener('DOMContentLoaded', function () {
     /* =========================================================
        2. COMPACT PAGINATION (both paginators)
        ========================================================= */
-    const MN = null; // not needed here
-
     function buildPageItems(current, total) {
         if (total <= 4) return Array.from({ length: total }, (_, i) => i + 1);
         const edge = new Set([1, 2, total - 1, total]);
@@ -1076,7 +1087,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return url.pathname + '?' + url.searchParams.toString();
     }
 
-    function initPaginator(ulId, inputId, btnEl) {
+    function initPaginator(ulId, inputId) {
         const ul = document.getElementById(ulId);
         if (!ul) return;
 
@@ -1121,7 +1132,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         render();
 
-        // go-to-page box
         const input = document.getElementById(inputId);
         const btn = document.querySelector(
             '[data-target="' + ulId + '"].page-search__btn'
