@@ -9,6 +9,8 @@ import zipfile
 from datetime import timedelta
 from urllib.parse import urlencode
 import qrcode
+import platform
+import shutil
 from django.conf import settings
 from django.contrib import messages
 from django.core.mail import send_mail
@@ -1491,6 +1493,48 @@ POSTER_ASSETS = os.path.join(
 )
 
 
+
+def _get_chrome_path():
+    """
+    Detect Chrome/Chromium executable on Windows and Linux.
+    """
+
+    if platform.system() == "Windows":
+        candidates = [
+            shutil.which("chrome"),
+            shutil.which("chromium"),
+            os.path.join(
+                os.environ.get("PROGRAMFILES", ""),
+                "Google", "Chrome", "Application", "chrome.exe"
+            ),
+            os.path.join(
+                os.environ.get("PROGRAMFILES(X86)", ""),
+                "Google", "Chrome", "Application", "chrome.exe"
+            ),
+            os.path.join(
+                os.environ.get("LOCALAPPDATA", ""),
+                "Google", "Chrome", "Application", "chrome.exe"
+            ),
+        ]
+
+    else:
+        candidates = [
+            "/snap/bin/chromium",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/usr/bin/google-chrome",
+        ]
+
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+
+    raise FileNotFoundError(
+        "Chrome/Chromium executable not found. "
+        "Please install Chrome or Chromium."
+    )
+
+
 def _asset_data_uri(filename, size=None, fit="cover"):
     path = os.path.join(POSTER_ASSETS, filename)
     if not os.path.exists(path):
@@ -1542,14 +1586,48 @@ def _build_poster_png(request, plant):
             ),
         }
     )
+    
     with tempfile.TemporaryDirectory() as tmp:
+
+        chrome_path = _get_chrome_path()
+
+        _log.info("Using browser executable: %s", chrome_path)
+
         hti = Html2Image(
+            browser="chrome",
+            browser_executable=chrome_path,
             output_path=tmp,
-            custom_flags=["--hide-scrollbars", "--no-sandbox", "--disable-gpu"],
+            custom_flags=[
+                "--hide-scrollbars",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--disable-dev-shm-usage",
+            ],
+            disable_logging=False,
         )
-        hti.screenshot(html_str=html, size=POSTER_SIZE, save_as="poster.png")
-        with open(os.path.join(tmp, "poster.png"), "rb") as file:
+
+        generated_files = hti.screenshot(
+            html_str=html,
+            size=POSTER_SIZE,
+            save_as="poster.png",
+        )
+
+        output_file = os.path.join(tmp, "poster.png")
+
+        if not os.path.isfile(output_file):
+            _log.error(
+                "Poster PNG not found. Plant=%s, Directory=%s, Generated=%s",
+                plant.id,
+                os.listdir(tmp),
+                generated_files,
+            )
+            raise FileNotFoundError(
+                f"Poster PNG generation failed for plant {plant.id}"
+            )
+
+        with open(output_file, "rb") as file:
             png = file.read()
+
     qr_record.last_downloaded_at = timezone.now()
     qr_record.save(update_fields=["last_downloaded_at"])
     return png
