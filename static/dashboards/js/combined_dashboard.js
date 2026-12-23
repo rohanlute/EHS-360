@@ -8,7 +8,7 @@ const state = {
     plants: [], zones: [], locations: [], sublocations: [],
     departments: [], roles: [], users: [],
     activity: 'Hazard', status: [],
-    hazard_types: [], risks: [],
+    hazard_types: [], hazard_categories: [], risks: [],
     templates: [], categories: [], incident_types: [],
     date_from: '', date_to: '',
   },
@@ -47,7 +47,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOpen();
 
 const ALL_LABELS = {
   plants: 'All Plants', zones: 'All Zones', locations: 'All Locations', sublocations: 'All Sublocations',
-  departments: 'All Departments', roles: 'All Roles', users: 'All Users', hazard_types: 'All Hazard Types',
+  departments: 'All Departments', roles: 'All Roles', users: 'All Users', hazard_types: 'All Hazard Types', hazard_categories: 'All Hazard Categories',
   risks: 'All Risks', incident_types: 'All Injury Types', templates: 'All Templates', categories: 'All Categories',
 };
 
@@ -195,7 +195,7 @@ function renderActivityFilters() {
   box.innerHTML = '';
 
   const extra = {
-    Hazard: [['hazard_types', 'Hazard type'], ['risks', 'Risk']],
+    Hazard: [['hazard_types', 'Hazard type'], ['hazard_categories', 'Hazard category'], ['risks', 'Risk']],
     Injury: [['incident_types', 'Injury type']],
     Inspection: [['templates', 'Inspection template'], ['categories', 'Inspection category'], ['risks', 'Risk', 'finding_risks']],
   }[state.filters.activity] || [];
@@ -256,7 +256,7 @@ function setFiltersOn(on, reload) {
 function setActivity(name) {
   if (!ACTIVITIES.includes(name) || state.filters.activity === name) return;
   state.filters.activity = name;
-  ['status', 'hazard_types', 'risks', 'templates', 'categories', 'incident_types'].forEach(k => { state.filters[k] = []; });
+  ['status', 'hazard_types', 'hazard_categories', 'risks', 'templates', 'categories', 'incident_types'].forEach(k => { state.filters[k] = []; });
   const sel = $('#activitySelect');
   if (sel) sel.value = name;
   refresh();
@@ -333,7 +333,7 @@ const RED = '#dc3545', AMBER = '#f0ad4e', BLUE = '#007bff', GREEN = '#28a745', T
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monLabel = m => { const p = m.split('-'); return MN[+p[1] - 1] + ' ' + p[0]; };
 
-const CHART_IDS = ':is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging)';
+const CHART_IDS = ':is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging,#hazardCategory)';
 document.head.insertAdjacentHTML('beforeend', `<style>.ehs-dash ${CHART_IDS}{width:100%;height:300px}.ehs-dash #deptLoad{height:420px}.ehs-dash .ehs-full ${CHART_IDS}{height:70vh}.ehs-dash .ehs-field>input[type=date]{height:36px;background:#fff}.ehs-dash .ehs-btnfield{display:flex;gap:8px;align-items:flex-end}.ehs-dash .ehs-btnfield .btn{height:36px}</style>`);
 
 function draw(id, option, values) {
@@ -490,6 +490,102 @@ function renderRisk(d) {
   });
   $('#riskDist').style.cursor = 'pointer';
 }
+
+/* ---------- Hazard category: Hazard only. Click a bar -> hazard list ---------- */
+const HC_ABOUT = 'About: shows the number of hazards in each category for the selected filters.';
+
+function hazardCategoryLines(d) {
+  const rows = d.hazard_category || [];
+  const f = d.filters || {};
+  const period = f.date_from || f.date_to ? `${f.date_from || 'start'} to ${f.date_to || 'today'}` : 'All dates';
+  const updated = 'Updated: ' + new Date(d.generated_at || Date.now()).toLocaleString();
+  if (!rows.length) return ['No hazards found for the current filters.', 'Period: ' + period, updated];
+
+  const total = rows.reduce((s, r) => s + r.count, 0);
+  const pct = n => Math.round(n * 100 / total);
+  return [
+    `Total: ${fmt(total)} hazards across ${rows.length} categories.`,
+    'Top categories: ' + rows.slice(0, 3).map(r => `${r.label} ${r.count} (${pct(r.count)}%)`).join(', ') + '.',
+    'Period: ' + period,
+    updated,
+  ];
+}
+
+function downloadHazardCategory(chart) {
+  const rows = state.data.hazard_category || [];
+  const width = Math.max(900, rows.length * 110);
+  chart.setOption({ animation: false, dataZoom: rows.length > 8 ? [{ start: 0, end: 100 }, { start: 0, end: 100 }] : [] });
+  chart.resize({ width, height: 420 });
+
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    const font = '15px Arial';
+    ctx.font = font;
+    const lines = [];
+    [HC_ABOUT, ...hazardCategoryLines(state.data)].forEach(t => {
+      let line = '';
+      t.split(' ').forEach(word => {
+        if (line && ctx.measureText(line + ' ' + word).width > width - 40) { lines.push(line); line = word; }
+        else line = line ? line + ' ' + word : word;
+      });
+      lines.push(line);
+    });
+
+    const top = 60 + lines.length * 23;
+    canvas.width = width;
+    canvas.height = top + 430;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 22px Arial';
+    ctx.fillText('Hazard category', 20, 34);
+    ctx.font = font;
+    lines.forEach((l, i) => ctx.fillText(l, 20, 64 + i * 23));
+    ctx.drawImage(img, 0, top, width, 420);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = 'hazard-category.png';
+    a.click();
+  };
+  img.src = chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff', excludeComponents: ['dataZoom'] });
+
+  chart.resize({ width: 'auto', height: 'auto' });
+  renderHazardCategory(state.data);
+}
+
+function renderHazardCategory(d) {
+  const card = $('#hazardCategoryCard');
+  if (!card) return;
+  const show = state.filters.activity === 'Hazard';
+  card.style.display = show ? '' : 'none';
+  if (!show) return;
+
+  const rows = d.hazard_category || [], values = rows.map(r => r.count), scroll = rows.length > 8;
+  const c = draw('hazardCategory', {
+    tooltip: axisTip(),
+    grid: { left: '3%', right: '3%', top: 30, bottom: scroll ? 40 : 10, containLabel: true },
+    xAxis: { type: 'category', triggerEvent: true, data: rows.map(r => r.label),
+      axisLabel: { interval: 0, fontSize: FONT, width: 90, overflow: 'break' } },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: text },
+    dataZoom: scroll ? [
+      { type: 'slider', xAxisIndex: 0, startValue: 0, endValue: 7, height: 16, bottom: 8, zoomLock: true, brushSelect: false, showDetail: false },
+      { type: 'inside', xAxisIndex: 0, zoomLock: true, zoomOnMouseWheel: false, moveOnMouseWheel: true },
+    ] : [],
+    series: [{ name: 'Hazards', type: 'bar', barMaxWidth: 42, data: values,
+      label: { show: true, position: 'top', fontSize: FONT },
+      itemStyle: { color: '#ff9800', borderRadius: [4, 4, 0, 0] } }],
+  }, values);
+
+  c?.on('click', p => {
+    const i = p.componentType === 'xAxis' ? rows.findIndex(r => r.label === p.value) : p.dataIndex;
+    go(rows[i]?.url);
+  });
+  $('#hazardCategory').style.cursor = 'pointer';
+}
+
+document.head.insertAdjacentHTML('beforeend', '<style>.hc-tools{display:flex;gap:6px}.hc-tools button{width:30px;height:30px;border-radius:8px;border:1px solid #e9edf4;background:#fff;color:#6b7280}.hc-tools button:hover{background:#eef4ff;color:#2563eb}#hazardCategoryCard:fullscreen{overflow:auto}.ehs-dash #hazardCategoryCard:fullscreen #hazardCategory{height:70vh}.ehs-dash #hazardCategory{height:340px}</style>');
 
 /* ---------- Plant-wise open actions: Stacked bar or Rose. Click -> list for that plant ---------- */
 let plantView = 'stacked';
@@ -648,7 +744,7 @@ async function refresh() {
     if (!$('#kpis')) return;
     state.filters.activity = (d.filters && d.filters.activity) || state.filters.activity;
 
-    [renderYears, renderStatCards, renderDonut, renderOpenClosed, renderTrend, renderRisk, renderPlantLoad,
+    [renderYears, renderStatCards, renderDonut, renderOpenClosed, renderTrend, renderRisk, renderHazardCategory, renderPlantLoad,
      renderDeptLoad, renderAging, renderHeatmap, renderTables, renderActivityFilters].forEach(fn => { try { fn(d); } catch (e) { console.error(fn.name, e); } });
 
     // keep the Activity dropdown in sync with the server's activity

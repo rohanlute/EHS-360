@@ -245,23 +245,27 @@
             <div class="mb-3">
               <label>Assign To Roles</label>
               <div id="roleCheckboxesContainer" class="mb-2">
-                <div class="form-check">
-                  <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="ADMIN" id="role_ADMIN">
-                  <label class="form-check-label" for="role_ADMIN">Admin</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="HOD" id="role_HOD">
-                  <label class="form-check-label" for="role_HOD">Hod</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="SAFETY MANAGER" id="role_SAFETY_MANAGER">
-                  <label class="form-check-label" for="role_SAFETY_MANAGER">Safety Manager</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="PLANT HEAD" id="role_PLANT_HEAD">
-                  <label class="form-check-label" for="role_PLANT_HEAD">Plant Head</label>
-                </div>
+              <div class="form-check">
+                <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="ADMIN" id="role_ADMIN"
+                      {% if 'ADMIN' in selected_roles %}checked{% endif %}>
+                <label class="form-check-label" for="role_ADMIN">Admin</label>
               </div>
+              <div class="form-check">
+                <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="HOD" id="role_HOD"
+                      {% if 'HOD' in selected_roles %}checked{% endif %}>
+                <label class="form-check-label" for="role_HOD">Hod</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="SAFETY MANAGER" id="role_SAFETY_MANAGER"
+                      {% if 'SAFETY MANAGER' in selected_roles %}checked{% endif %}>
+                <label class="form-check-label" for="role_SAFETY_MANAGER">Safety Manager</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input role-checkbox" type="checkbox" name="selected_roles" value="PLANT HEAD" id="role_PLANT_HEAD"
+                      {% if 'PLANT HEAD' in selected_roles %}checked{% endif %}>
+                <label class="form-check-label" for="role_PLANT_HEAD">Plant Head</label>
+              </div>
+            </div>
             </div>
 
             <div class="select-all-bar" id="userSelectBar" style="display:none;">
@@ -403,6 +407,7 @@
 {% endblock %}
 {% block extra_js %}
 {{ available_plants_data|json_script:"availablePlantsData" }}
+{{ selected_plants|json_script:"selectedPlantsData" }}   {# <-- add this #}
 {{ selected_zones|json_script:"selectedZonesData" }}
 {{ selected_locations|json_script:"selectedLocationsData" }}
 {{ selected_sublocations|json_script:"selectedSublocationsData" }}

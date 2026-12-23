@@ -8,6 +8,12 @@
 
 {% block extra_css %}
 <style>
+    /* Assigned status — soft blue pill (matches summary badges) */
+.badge-assigned {
+    background: #e3f2fd;
+    color: #007bff;
+    font-weight: 600;
+}
 .action-buttons-container {
     display: flex;
     align-items: center;
@@ -306,14 +312,6 @@
     color: #fff;
 }
 .page-search__btn:hover { background: #0069d9; border-color: #0069d9; color: #fff; }
-
-/* completion date: normal table text color */
-.completion-date-text {
-    color: #212529;
-    font-size: inherit;
-    font-weight: 400;
-    white-space: nowrap;
-}
 </style>
 {% endblock %}
 
@@ -431,7 +429,7 @@
                                 </div>
                             {% else %}
                                 <input type="text" class="form-control" value="No plants assigned" readonly
-                                       style="background-color: #e9ecef; cursor: not-allowed;">
+                                       style="background-color: #e3f2fd; cursor: not-allowed;">
                             {% endif %}
                         </div>
                         {% endif %}
@@ -522,12 +520,23 @@
                                             <input type="checkbox" class="ms-all-cb">
                                             <span>All Status</span>
                                         </label>
-                                        <div class="dropdown-divider my-1 ms-divider"></div>
+                                      <div class="dropdown-divider my-1 ms-divider"></div>
+
+                                        <!-- Outside the loop: shows only once.
+                                             ALL_SCHEDULED = total (never decreases); it is a
+                                             display pseudo-filter, not a lifecycle status. -->
+                                        <label class="ms-option ms-item" data-text="scheduled">
+                                            <input type="checkbox" name="statuses" value="ALL_SCHEDULED"
+                                                class="ms-cb"
+                                                {% if 'ALL_SCHEDULED' in selected_status_values %}checked{% endif %}>
+                                            <span>Scheduled</span>
+                                        </label>
+
                                         {% for value, label in status_choices %}
                                         <label class="ms-option ms-item" data-text="{{ label|lower }}">
                                             <input type="checkbox" name="statuses" value="{{ value }}"
-                                                   class="ms-cb"
-                                                   {% if value in selected_status_values %}checked{% endif %}>
+                                                class="ms-cb"
+                                                {% if value in selected_status_values %}checked{% endif %}>
                                             <span>{{ label }}</span>
                                         </label>
                                         {% endfor %}
@@ -807,7 +816,7 @@
                                 <td>{{ schedule.scheduled_date|date:"d M Y" }}</td>
                                 <td>
                                     {% if schedule.closed_at %}
-                                        <span class="completion-date-text">{{ schedule.closed_at|date:"d M Y" }}</span>
+                                        {{ schedule.closed_at|date:"d M Y" }}
                                     {% else %}
                                         <span class="text-muted">-</span>
                                     {% endif %}
@@ -838,8 +847,8 @@
                                                         <span class='badge badge-warning'><i class='fas fa-spinner mr-1'></i>In Progress</span>
                                                         <div class='small text-muted mt-1'>Was in progress before it became overdue.</div>
                                                     {% else %}
-                                                        <span class='badge badge-primary'><i class='fas fa-clock mr-1'></i>Scheduled</span>
-                                                        <div class='small text-muted mt-1'>Was scheduled but never started before it became overdue.</div>
+                                                        <span class='badge badge-assigned'><i class='fas fa-clock mr-1'></i>Assigned</span>
+                                                        <div class='small text-muted mt-1'>Was assigned but never started before it became overdue.</div>
                                                     {% endif %}
                                                 "
                                                 title="Status before overdue">
@@ -850,6 +859,10 @@
                                 </td>
                                 <td class="table-actions">
                                     <div class="action-buttons-container">
+                                       <a href="{% url 'inspections:schedule_audit_log' schedule.pk %}"
+                                        class="btn btn-sm btn-secondary" title="Audit Log">
+                                            <i class="fas fa-history"></i>
+                                        </a>
                                         {% if user|has_perm:'VIEW_INSPECTION' %}
                                         <a href="{% url 'inspections:schedule_detail' schedule.pk %}"
                                         class="btn btn-sm btn-info" title="View Details">

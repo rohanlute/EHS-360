@@ -17,7 +17,7 @@ const pc = (n, t) => (t ? Math.round(n / t * 100) : 0);
 const top = (list, val) => list.reduce((best, x) => (!best || val(x) > val(best) ? x : best), null);
 const NONE = 'No records for the selected filters.';
 const DASH_TITLE = 'Combined EHS Dashboard';
-const CHART_IDS = ['donut', 'barsOpenClosed', 'trend', 'riskDist', 'plantLoad', 'deptLoad', 'aging'];
+const CHART_IDS = ['donut', 'barsOpenClosed', 'trend', 'riskDist', 'plantLoad', 'deptLoad', 'aging', 'hazardCategory'];
 const D = () => window.EHSDEMO || (E && E.data) || null; // latest dashboard data
 
 const largest = (rows, val, say) => { const t = sum(rows.map(val)); return t ? say(top(rows, val), t) : NONE; };
@@ -42,6 +42,9 @@ const INFO = {
   }],
   riskDist: ['Hazards grouped by severity.',
     d => largest(d.risk, x => x.count, (h, t) => `Most hazards are ${h.label} severity: ${h.count} of ${t} (${pc(h.count, t)}%).`)],
+  hazardCategory: ['Hazards grouped by category. Click a bar to open the list.',
+    d => largest(d.hazard_category || [], x => x.count,
+      (h, t) => `${h.label} is the top category with ${h.count} of ${t} hazards (${pc(h.count, t)}%). All categories: ${d.hazard_category.map(x => `${x.label} ${x.count}`).join(', ')}.`)],
   plantLoad: ['Open, In Progress and Overdue items for each plant (top 12). Click a plant to filter.',
     d => largest(d.plant_load, x => x.open,
       (h, t) => `${h.name} has the highest open actions: ${h.open}, of which ${h.overdue} are overdue. All plants shown: ${t} open, ${sum(d.plant_load.map(x => x.overdue))} overdue.`)],
@@ -98,7 +101,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ehs-dash .ehs-kpi .ehs-insight{margin:8px 0 0;padding:8px 10px}
 .ehs-back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1990}
 .ehs-dash .ehs-full{inset:5vh 5vw;padding:20px 24px}
-.ehs-dash .ehs-full :is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging){height:58vh!important}
+.ehs-dash .ehs-full :is(#donut,#barsOpenClosed,#trend,#riskDist,#plantLoad,#deptLoad,#aging,#hazardCategory){height:58vh!important}
 .ehs-dash .ehs-kpi.ehs-full{inset:25vh 20vw;display:flex;flex-direction:column;justify-content:center}
 .ehs-dash .ehs-kpi.ehs-full strong{font-size:64px!important}
 .ehs-dlwrap{position:fixed;left:-10000px;top:0;background:#fff}
@@ -109,6 +112,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ehs-dlfoot p{margin:3px 0 0;line-height:1.55}
 .ehs-dlfoot small{display:block;margin-top:10px;color:#6c757d}
 .ehs-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#343a40;color:#fff;padding:10px 18px;border-radius:6px;font-weight:600;z-index:3500}
+.ehs-dash #hazardCategoryCard.ehs-full{display:flex;flex-direction:column;overflow-y:auto}
+.ehs-dash #hazardCategoryCard.ehs-full>.ehs-charthead{flex:0 0 auto}
+.ehs-dash #hazardCategoryCard.ehs-full>.card-body{flex:1 0 260px;display:flex;flex-direction:column;min-height:260px}
+.ehs-dash #hazardCategoryCard.ehs-full #hazardCategory{flex:1 1 0;height:auto!important;min-height:0;overflow:hidden}
+.ehs-dash #hazardCategoryCard.ehs-full>.ehs-insight{flex:0 0 auto;max-height:22vh;overflow-y:auto;margin:8px 0 0}
 </style>`);
 
 /* ---------- helpers ---------- */
@@ -223,6 +231,21 @@ function full(card, on) {
 }
 
 /* ---------- download: card image + description footer ---------- */
+// chart picture; a scrollable chart is zoomed out first so every bar is included
+function chartImage(inst) {
+  const zoom = (inst.getOption().dataZoom || [])[0];
+  if (zoom) {
+    inst.setOption({ animation: false, xAxis: { axisLabel: { rotate: 35 } } });
+    inst.dispatchAction({ type: 'dataZoom', start: 0, end: 100 });
+  }
+  const url = inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff', excludeComponents: ['dataZoom'] });
+  if (zoom) {
+    inst.dispatchAction({ type: 'dataZoom', start: zoom.start, end: zoom.end });
+    inst.setOption({ animation: true, xAxis: { axisLabel: { rotate: 0 } } });
+  }
+  return url;
+}
+
 function download(card) {
   const cfg = card._ehs;
   if (!window.html2canvas) return toast('Image library did not load.');
@@ -237,7 +260,7 @@ function download(card) {
     const inst = echarts.getInstanceByDom(src);
     if (!inst) return;
     const img = new Image();
-    img.src = inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+    img.src = chartImage(inst);
     img.style.cssText = `display:block;width:${src.clientWidth}px;height:${src.clientHeight}px`;
     dst.parentNode.replaceChild(img, dst);
   });

@@ -387,7 +387,7 @@ class InspectionSchedule(models.Model):
     """Schedule inspections for HODs at plants"""
     
     STATUS_CHOICES = [
-        ('SCHEDULED', 'Scheduled'),
+       ('SCHEDULED', 'Assigned'),   # keep the DB value, change the label
         ('IN_PROGRESS', 'In Progress'),
         ('CLOSED', 'Closed'),
         ('CLOSED_LATE', 'Closed Late'),
@@ -868,3 +868,23 @@ class InspectionFinding(models.Model):
     
     def __str__(self):
         return f"{self.finding_code} - {self.question.question_code}"
+class InspectionAuditLog(models.Model):
+    ACTION_CHOICES = [
+        ('CREATED', 'Created'),
+        ('UPDATED', 'Updated'),
+        ('STARTED', 'Started'),
+        ('DRAFT_SAVED', 'Draft saved'),
+        ('COMPLETED', 'Completed'),
+        ('RESTARTED', 'Restarted'),
+        ('CANCELLED', 'Cancelled'),
+        ('REMINDER', 'Reminder sent'),
+    ]
+    schedule = models.ForeignKey(
+        InspectionSchedule, on_delete=models.CASCADE, related_name='audit_logs')
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    detail = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['created_at']

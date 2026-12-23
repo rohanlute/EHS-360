@@ -10,6 +10,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
+from .audit import log_action, snapshot, describe_changes
 from django.db.models import Q, Count, Avg, Value, F, CharField
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse, request
@@ -36,6 +37,32 @@ ASSIGNABLE_ROLE_NAMES = ['ADMIN', 'HOD', 'PLANT HEAD', 'SAFETY MANAGER']
 # ====================================
 # SHARED HELPERS
 # ====================================
+
+from django.utils import timezone
+
+
+def _fmt_dt(dt):
+    """Return dict with date/time strings or None."""
+    if not dt:
+        return None
+    local = timezone.localtime(dt)
+    return {
+        "date": local.strftime("%d %b %Y"),
+        "time": local.strftime("%I:%M %p"),
+        "iso": local.isoformat(),
+    }
+
+def _mark_overdue():
+    InspectionSchedule.objects.filter(
+        status__in=['SCHEDULED', 'IN_PROGRESS'],
+        due_date__lt=timezone.localdate(),
+    ).update(status='OVERDUE')
+
+def _user_name(user):
+    if not user:
+        return "—"
+    name = user.get_full_name() or user.get_username()
+    return name or "—"
 
 def _user_plant_ids(user):
     """Return only explicitly assigned plant IDs."""
@@ -71,6 +98,7 @@ def _post_ids(post, key):
         if value not in ids:
             ids.append(value)
     return ids
+
 
 
 def _users_for_plants(role_names, plant_ids):
@@ -908,28 +936,35 @@ def template_clone(request, pk):
 # SCHEDULE VIEWS
 # ====================================
 
+def _mark_overdue():
+    InspectionSchedule.objects.filter(
+        status__in=['SCHEDULED', 'IN_PROGRESS'],
+        due_date__lt=timezone.localdate(),
+    ).update(status='OVERDUE')
+
+
+def _schedule_stats(queryset):
+    """Scheduled = every schedule; the rest is the breakdown by status."""
+    return InspectionSchedule.objects.filter(
+        pk__in=queryset.values('pk')
+    ).aggregate(
+        total_scheduled=Count('pk'),
+        assigned=Count('pk', filter=Q(status='SCHEDULED')),
+        in_progress=Count('pk', filter=Q(status='IN_PROGRESS')),
+        closed=Count('pk', filter=Q(status__in=['CLOSED', 'CLOSED_LATE'])),
+        overdue=Count('pk', filter=Q(status='OVERDUE')),
+        cancelled=Count('pk', filter=Q(status='CANCELLED')),
+    )
+
+
 @login_required
 def schedule_list(request):
     """List all inspection schedules"""
-
     user = request.user
     is_admin = user.is_superuser or user.is_admin_user
+    can_view_plant_data = bool(is_admin or user.has_permission('ACCESS_PLANT_DATA'))
 
-    # Controls whether the Plant filter dropdown and per-plant summary data are shown.
-    # The `plants=` URL param is honoured for everyone, but it is clamped to the
-    # user's own plants below, so cross-plant access is not possible.
-    can_view_plant_data = bool(
-        is_admin or user.has_permission('ACCESS_PLANT_DATA')
-    )
-
-    # ============================================================
-    # AUTO-UPDATE OVERDUE STATUSES BEFORE QUERYING
-    # ============================================================
-    today = timezone.now().date()
-    InspectionSchedule.objects.filter(
-        status__in=['SCHEDULED', 'IN_PROGRESS'],
-        due_date__lt=today
-    ).update(status='OVERDUE')
+    _mark_overdue()
 
     Role = User._meta.get_field('role').related_model
     admin_role_ids = list(
@@ -943,11 +978,8 @@ def schedule_list(request):
         'template', 'assigned_to', 'assigned_by', 'department'
     ).prefetch_related('plants', 'assigned_users')
 
-    # ------------------------------------------------------------
-    # ACCESS CONTROL
-    # ------------------------------------------------------------
+    # ---------------- ACCESS CONTROL ----------------
     user_plant_ids = []
-
     if not is_admin:
         user_plant_ids = [p.id for p in user.get_all_plants()]
         if not user_plant_ids and getattr(user, 'plant_id', None):
@@ -957,77 +989,54 @@ def schedule_list(request):
             schedules = schedules.none()
         else:
             schedules = schedules.filter(plants__id__in=user_plant_ids)
-
             if user.has_permission('ACCESS_PLANT_DATA'):
-                pass  # all schedules within accessible plants
-            elif user.has_permission('CONDUCT_INSPECTION'):
-                # "Mine" = assigned_to OR in assigned_users (same rule as the summary page)
+                pass
+            elif (user.has_permission('CONDUCT_INSPECTION')
+                  or user.can_access_inspection_module):
                 schedules = schedules.filter(
                     Q(assigned_to=user) | Q(assigned_users=user)
                 )
-            elif not user.can_access_inspection_module:
-                schedules = schedules.none()
             else:
-                schedules = schedules.filter(
-                    Q(assigned_to=user) | Q(assigned_users=user)
-                )
+                schedules = schedules.none()
 
-    # ------------------------------------------------------------
-    # FILTER PARAMETERS
-    # ------------------------------------------------------------
-    # Multi-value status (+ legacy single ?status=)
-    valid_statuses = {value for value, _ in InspectionSchedule.STATUS_CHOICES}
+    # ---------------- FILTER PARAMETERS ----------------
+    valid_statuses = {value for value, _ in InspectionSchedule.STATUS_CHOICES} | {'ALL_SCHEDULED'}
     selected_statuses = [s for s in request.GET.getlist('statuses') if s]
     legacy_status = request.GET.get('status', '')
     if legacy_status and legacy_status not in selected_statuses:
         selected_statuses.append(legacy_status)
     selected_statuses = [s for s in selected_statuses if s in valid_statuses]
+
     search = request.GET.get('search')
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
-
     selected_template_ids = get_ids('templates')
     selected_role_ids = get_ids('roles')
     selected_user_ids = get_ids('users')
+    selected_plant_ids = get_ids('plants')
     summary_dept_ids = get_ids('summary_dept')
     summary_user_ids = get_ids('summary_user')
     summary_roles = request.GET.getlist('summary_role')
 
     if not is_admin:
         selected_role_ids = [r for r in selected_role_ids if r not in admin_role_ids]
-
-    # Plant filter: honoured for everyone (summary links send it), but a non-admin
-    # can only filter on plants they belong to.
-    selected_plant_ids = get_ids('plants')
-    if not is_admin:
         selected_plant_ids = [p for p in selected_plant_ids if p in user_plant_ids]
 
-    # ------------------------------------------------------------
-    # APPLY FILTERS
-    # ------------------------------------------------------------
-    if selected_statuses:
-        schedules = schedules.filter(status__in=selected_statuses)
-
+    # ---------------- APPLY FILTERS (status comes last) ----------------
     if selected_plant_ids:
         schedules = schedules.filter(plants__id__in=selected_plant_ids)
-
     if selected_template_ids:
         schedules = schedules.filter(template_id__in=selected_template_ids)
-
     if selected_role_ids:
         schedules = schedules.filter(
             Q(assigned_to__role_id__in=selected_role_ids) |
             Q(assigned_users__role_id__in=selected_role_ids)
         )
-
     if selected_user_ids:
         schedules = schedules.filter(
             Q(assigned_to_id__in=selected_user_ids) |
             Q(assigned_users__id__in=selected_user_ids)
         )
-
-    # Summary filters describe the assigned inspector(s), matching the summary
-    # aggregation even when the user opens a "My Data" link.
     if summary_dept_ids:
         schedules = schedules.filter(
             Q(assigned_to__department_id__in=summary_dept_ids) |
@@ -1043,7 +1052,6 @@ def schedule_list(request):
             Q(assigned_to_id__in=summary_user_ids) |
             Q(assigned_users__id__in=summary_user_ids)
         )
-
     if search:
         schedules = schedules.filter(
             Q(schedule_code__icontains=search) |
@@ -1051,63 +1059,50 @@ def schedule_list(request):
             Q(assigned_users__first_name__icontains=search) |
             Q(assigned_users__last_name__icontains=search)
         )
-
     if from_date:
         schedules = schedules.filter(scheduled_date__gte=from_date)
-
     if to_date:
         schedules = schedules.filter(scheduled_date__lte=to_date)
 
+    # Counted before the status filter, so the total does not shrink
+    stats = _schedule_stats(schedules)
+
+    if selected_statuses and 'ALL_SCHEDULED' not in selected_statuses:
+        schedules = schedules.filter(status__in=selected_statuses)
+
     schedules = schedules.distinct().order_by('-created_at')
 
-    # ------------------------------------------------------------
-    # INSPECTION SUMMARY (grouped by template)
-    # Per-plant breakdown only when the user has plant-data permission.
-    # ------------------------------------------------------------
-    inspection_summary_map = {}
-
+    # ---------------- SUMMARY BY TEMPLATE ----------------
+    summary_map = {}
     for schedule in schedules:
-        template_name = schedule.template.template_name
+        name = schedule.template.template_name
+        data = summary_map.setdefault(name, {
+            'template': name,
+            'plants': {},
+            'scheduled_date': schedule.scheduled_date,
+            'end_date': schedule.scheduled_end_date,
+        })
 
-        if template_name not in inspection_summary_map:
-            inspection_summary_map[template_name] = {
-                'template': template_name,
-                'plants': {},
-                'scheduled_date': schedule.scheduled_date,
-                'end_date': schedule.scheduled_end_date,
-            }
-
-        data = inspection_summary_map[template_name]
-
-        user_names = set()
+        user_names = {u.get_full_name() or u.username for u in schedule.assigned_users.all()}
         if schedule.assigned_to_id:
             user_names.add(
                 schedule.assigned_to.get_full_name() or schedule.assigned_to.username
             )
 
-        for u in schedule.assigned_users.all():
-            user_names.add(u.get_full_name() or u.username)
-
         for plant in schedule.plants.all():
-            if plant.id not in data['plants']:
-                data['plants'][plant.id] = {
-                    'plant_name': plant.name,
-                    'users': set(),
-                }
-            data['plants'][plant.id]['users'].update(user_names)
+            entry = data['plants'].setdefault(
+                plant.id, {'plant_name': plant.name, 'users': set()}
+            )
+            entry['users'].update(user_names)
 
-        if schedule.scheduled_date and (
-            not data['scheduled_date'] or schedule.scheduled_date < data['scheduled_date']
-        ):
+        if schedule.scheduled_date < data['scheduled_date']:
             data['scheduled_date'] = schedule.scheduled_date
-
-        if schedule.scheduled_end_date:
-            current_end = data['end_date']
-            if not current_end or schedule.scheduled_end_date > current_end:
-                data['end_date'] = schedule.scheduled_end_date
+        end = schedule.scheduled_end_date
+        if end and (not data['end_date'] or end > data['end_date']):
+            data['end_date'] = end
 
     inspection_summary = []
-    for idx, data in enumerate(inspection_summary_map.values()):
+    for idx, data in enumerate(summary_map.values()):
         all_users = set()
         for p in data['plants'].values():
             all_users.update(p['users'])
@@ -1129,68 +1124,45 @@ def schedule_list(request):
             'template': data['template'],
             'user_count': len(all_users),
             'plant_groups': plant_groups,
-            'plant_names': (
-                ', '.join(pg['plant_name'] for pg in plant_groups)
-                if can_view_plant_data else ''
-            ),
+            'plant_names': ', '.join(pg['plant_name'] for pg in plant_groups),
             'scheduled_date': data['scheduled_date'],
             'end_date': data['end_date'],
         })
 
-    # ------------------------------------------------------------
-    # PAGINATION
-    # ------------------------------------------------------------
-    summary_paginator = Paginator(inspection_summary, 5)
-    summary_page_obj = summary_paginator.get_page(request.GET.get('summary_page'))
+    # ---------------- PAGINATION ----------------
+    summary_page_obj = Paginator(inspection_summary, 5).get_page(
+        request.GET.get('summary_page'))
+    page_obj = Paginator(schedules, 20).get_page(request.GET.get('schedule_page'))
 
-    schedule_paginator = Paginator(schedules, 20)
-    page_obj = schedule_paginator.get_page(request.GET.get('schedule_page'))
-
-    # Preserve all filters across pagination, including `plants`
     querydict = request.GET.copy()
-    querydict.pop('summary_page', None)
-    querydict.pop('schedule_page', None)
-    querydict.pop('plant', None)   # drop legacy single-plant param
+    for key in ('summary_page', 'schedule_page', 'plant'):
+        querydict.pop(key, None)
 
-    # ------------------------------------------------------------
-    # FILTER DROPDOWN OPTIONS
-    # ------------------------------------------------------------
-    all_active_plants = Plant.objects.filter(is_active=True).order_by('name')
+    # ---------------- DROPDOWN OPTIONS ----------------
+    allowed_plants = Plant.objects.filter(is_active=True).order_by('name')
+    if not is_admin:
+        allowed_plants = allowed_plants.filter(id__in=user_plant_ids)
 
-    if is_admin:
-        allowed_plants = all_active_plants
-    else:
-        allowed_plants = all_active_plants.filter(id__in=user_plant_ids)
-
-    allowed_plants_count = allowed_plants.count()
-
-    # The current user is NOT excluded: the summary's "My data" links send
-    # users=<me>, and the dropdown must be able to tick that user.
     filter_users_qs = (
         User.objects
         .filter(is_active=True, is_active_employee=True, role__isnull=False)
         .select_related('role')
         .prefetch_related('assigned_plants')
     )
-
-    if is_admin:
-        roles = Role.objects.all().order_by('name')
-    else:
+    roles = Role.objects.all().order_by('name')
+    if not is_admin:
         filter_users_qs = (
             filter_users_qs
-            .filter(
-                Q(plant_id__in=user_plant_ids) |
-                Q(assigned_plants__id__in=user_plant_ids)
-            )
+            .filter(Q(plant_id__in=user_plant_ids) |
+                    Q(assigned_plants__id__in=user_plant_ids))
             .exclude(role_id__in=admin_role_ids)
             .exclude(is_superuser=True)
             .distinct()
         )
-        roles = Role.objects.exclude(id__in=admin_role_ids).order_by('name')
+        roles = roles.exclude(id__in=admin_role_ids)
 
     filter_users = []
     for u in filter_users_qs.order_by('first_name', 'last_name'):
-        # primary plant + every assigned plant (.all() reuses the prefetch)
         plant_ids = {p.id for p in u.assigned_plants.all()}
         if u.plant_id:
             plant_ids.add(u.plant_id)
@@ -1201,19 +1173,18 @@ def schedule_list(request):
             'plant_ids': sorted(plant_ids),
         })
 
-    templates = InspectionTemplate.objects.filter(is_active=True).order_by('template_name')
-
     context = {
+        'stats': stats,
         'summary_page_obj': summary_page_obj,
         'page_obj': page_obj,
         'status_choices': InspectionSchedule.STATUS_CHOICES,
         'is_admin': is_admin,
         'can_view_plant_data': can_view_plant_data,
         'plants': allowed_plants,
-        'allowed_plants_count': allowed_plants_count,
+        'allowed_plants_count': allowed_plants.count(),
         'roles': roles,
         'filter_users': filter_users,
-        'templates': templates,
+        'templates': InspectionTemplate.objects.filter(is_active=True).order_by('template_name'),
         'selected_status_values': selected_statuses,
         'selected_plant_ids': selected_plant_ids,
         'selected_role_ids': selected_role_ids,
@@ -1225,7 +1196,6 @@ def schedule_list(request):
         'querystring': querydict.urlencode(),
         'inspection_summary': inspection_summary,
     }
-
     return render(request, 'inspections/schedule_list.html', context)
 
 
@@ -1363,6 +1333,7 @@ def schedule_create(request):
                         )
                     )
                     schedule.assigned_users.set([assignee])
+                    log_action(schedule, 'CREATED', user)
 
                     created_schedules.append(schedule)
                     used_plant_ids.update(user_plants.values_list('id', flat=True))
@@ -1458,6 +1429,7 @@ def schedule_edit(request, pk):
             return redirect('inspections:schedule_detail', pk=pk)
 
     if request.method == 'POST':
+        before = snapshot(schedule)
         form = InspectionScheduleForm(request.POST, instance=schedule, user=request.user)
 
         if form.is_valid():
@@ -1517,7 +1489,9 @@ def schedule_edit(request, pk):
             else:
                 schedule.auto_schedule_config = None
                 schedule.save()
-
+            changes = describe_changes(before, snapshot(schedule))
+            if changes:
+                log_action(schedule, 'UPDATED', request.user, changes)
             messages.success(request, 'Inspection schedule updated successfully!')
             return redirect('inspections:schedule_detail', pk=pk)
 
@@ -1560,6 +1534,13 @@ def schedule_edit(request, pk):
         schedule=schedule,
         user=request.user,
     )
+    if request.method == 'POST':
+        context['selected_roles'] = request.POST.getlist('selected_roles')
+    else:
+        role_names = User.objects.filter(
+            id__in=selected['users'], role__isnull=False
+        ).values_list('role__name', flat=True)
+        context['selected_roles'] = list({name.upper() for name in role_names})
     return render(request, 'inspections/schedule_form.html', context)
 
 
@@ -1720,84 +1701,6 @@ def schedule_detail(request, pk):
         context,
     )
 
-@login_required
-def schedule_restart(request, pk):
-    """
-    Restart an OVERDUE inspection:
-      - Clears drafts / previous submissions
-      - Resets status to SCHEDULED + extends due_date
-      - Redirects to inspection_start so the form opens immediately
-    """
-    schedule = get_object_or_404(
-        InspectionSchedule.objects.select_related('template', 'assigned_to'),
-        pk=pk,
-    )
-    user = request.user
-
-    # ── Permission ──
-    if not (
-        user.is_superuser
-        or getattr(user, 'is_admin_user', False)
-        or schedule.assigned_to_id == user.id
-    ):
-        messages.error(request, 'You are not authorized to restart this inspection!')
-        return redirect('inspections:schedule_detail', pk=pk)
-
-    # ── Only OVERDUE can be restarted ──
-    if schedule.status != 'OVERDUE':
-        messages.warning(
-            request,
-            f'Only OVERDUE inspections can be restarted '
-            f'(current status: {schedule.get_status_display()}).'
-        )
-        return redirect('inspections:schedule_detail', pk=pk)
-
-    # ── POST only ──
-    if request.method != 'POST':
-        messages.error(request, 'Invalid request. Use the Restart button.')
-        return redirect('inspections:schedule_detail', pk=pk)
-
-    try:
-        with transaction.atomic():
-            # Clear stale data
-            InspectionDraft.objects.filter(schedule=schedule).delete()
-            InspectionSubmission.objects.filter(schedule=schedule).delete()
-
-            # Extend due date
-            default_offset = 7
-            if schedule.auto_schedule_config_id:
-                try:
-                    default_offset = schedule.auto_schedule_config.due_date_offset_days or 7
-                except Exception:
-                    pass
-
-            today = timezone.now().date()
-            schedule.status = 'SCHEDULED'
-            schedule.scheduled_date = today
-            schedule.due_date = today + timedelta(days=default_offset)
-            schedule.started_at = None
-            schedule.closed_at = None
-            schedule.reminder_sent = False
-            schedule.reminder_sent_at = None
-            schedule.save(update_fields=[
-                'status', 'scheduled_date', 'due_date',
-                'started_at', 'closed_at',
-                'reminder_sent', 'reminder_sent_at',
-            ])
-
-        messages.success(
-            request,
-            f'Inspection {schedule.schedule_code} restarted. '
-            f'New due date: {schedule.due_date.strftime("%d %b %Y")}.'
-        )
-
-        # ✅ KEY CHANGE — open the inspection form immediately
-        return redirect('inspections:inspection_start', schedule_id=schedule.pk)
-
-    except Exception as exc:
-        logger.exception('schedule_restart failed')
-        messages.error(request, f'Failed to restart inspection: {exc}')
-        return redirect('inspections:schedule_detail', pk=pk)
 class InspectionPDFDownloadView(LoginRequiredMixin, View):
     """Generate PDF report for an inspection schedule."""
 
@@ -1945,7 +1848,7 @@ def schedule_cancel(request, pk):
     if request.method == 'POST':
         schedule.status = 'CANCELLED'
         schedule.save()
-
+        log_action(schedule, 'CANCELLED', request.user)
         messages.success(request, f'Inspection {schedule.schedule_code} cancelled successfully!')
         return redirect('inspections:schedule_list')
 
@@ -1968,6 +1871,7 @@ def schedule_send_reminder(request, pk):
     schedule.reminder_sent = True
     schedule.reminder_sent_at = timezone.now()
     schedule.save()
+    log_action(schedule, 'REMINDER', request.user)
 
     NotificationService.notify(
         content_object=schedule,
@@ -2001,56 +1905,35 @@ def schedule_delete(request, pk):
     return redirect('inspections:schedule_list')
 
 
+
 @login_required
 def my_inspections(request):
     """View for HOD to see their assigned inspections"""
-
     if not request.user.has_permission('VIEW_INSPECTION'):
         messages.error(request, 'This page is only for HODs!')
         return redirect('inspections:inspection_dashboard')
 
-    schedules = InspectionSchedule.objects.filter(
-        assigned_to=request.user
-    ).select_related('template', 'department').order_by('-created_at')
+    _mark_overdue()
 
-    # Filters
+    mine = InspectionSchedule.objects.filter(assigned_to=request.user)
+    stats = _schedule_stats(mine)
+    stats['CLOSED'] = stats['closed']       # keeps your existing template key
+    stats['scheduled'] = stats['assigned']  # old key, now shown as "Assigned"
+
+    schedules = mine.select_related('template', 'department').order_by('-created_at')
     status = request.GET.get('status')
     if status:
         schedules = schedules.filter(status=status)
 
-    schedules = schedules.order_by('-created_at')
-
-    # Pagination
-    paginator = Paginator(schedules, 15)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    # Stats
-    stats = {
-        'scheduled': InspectionSchedule.objects.filter(
-            assigned_to=request.user,
-            status='SCHEDULED'
-        ).count(),
-        'in_progress': InspectionSchedule.objects.filter(
-            assigned_to=request.user,
-            status='IN_PROGRESS'
-        ).count(),
-        'CLOSED': InspectionSchedule.objects.filter(
-            assigned_to=request.user,
-            status__in=['CLOSED', 'CLOSED_LATE']
-        ).count(),
-        'overdue': InspectionSchedule.objects.filter(
-            assigned_to=request.user,
-            status='OVERDUE'
-        ).count(),
-    }
+    page_obj = Paginator(schedules, 15).get_page(request.GET.get('page'))
 
     context = {
         'page_obj': page_obj,
         'stats': stats,
         'selected_status': status,
-        'status_choices': InspectionSchedule.STATUS_CHOICES
+        'status_choices': InspectionSchedule.STATUS_CHOICES,
     }
+    
     return render(request, 'inspections/my_inspections.html', context)
 
 
@@ -2076,6 +1959,7 @@ def inspection_start(request, schedule_id):
         schedule.status = 'IN_PROGRESS'
         schedule.started_at = timezone.now()
         schedule.save()
+        log_action(schedule, 'STARTED', request.user)
 
     context = _build_inspection_form_context(schedule, request.user)
     return render(request, 'inspections/inspection_form.html', context)
@@ -2224,6 +2108,7 @@ def _build_inspection_form_context(
         'schedule': schedule,
         'questions_by_category': dict(questions_by_category.items()),
         'total_questions': template_questions.count(),
+        'overall_remarks': (active_source or {}).get('overall_remarks', ''),
         'available_plants': available_plants,
         'available_zones': available_zones,
         'available_locations': available_locations,
@@ -2248,34 +2133,34 @@ def _build_inspection_form_context(
 
 @login_required
 def inspection_submit(request, schedule_id):
-    """HOD submits the CLOSED inspection"""
+    """Save a draft or submit the completed inspection."""
 
     schedule = get_object_or_404(
-        InspectionSchedule.objects.select_related('template', 'assigned_to', 'assigned_by').prefetch_related(
-            'plants', 'zones', 'locations', 'sublocations'
-        ),
+        InspectionSchedule.objects.select_related('template', 'assigned_to', 'assigned_by')
+        .prefetch_related('plants', 'zones', 'locations', 'sublocations'),
         pk=schedule_id
     )
 
-    # Check permission
     if schedule.assigned_to != request.user:
         messages.error(request, 'Unauthorized access!')
         return redirect('inspections:my_inspections')
 
+    if schedule.status in ['CLOSED', 'CLOSED_LATE', 'CANCELLED']:
+        messages.warning(request, 'This inspection is already closed or cancelled.')
+        return redirect('inspections:schedule_detail', pk=schedule.pk)
+
     if request.method != 'POST':
         return redirect('inspections:inspection_start', schedule_id=schedule_id)
+
     try:
-        inspection_scope = _get_inspection_scope(schedule, request.user)
-        available_plants = inspection_scope['plants']
-        available_zones = inspection_scope['zones']
-        available_locations = inspection_scope['locations']
-        available_sublocations = inspection_scope['sublocations']
+        scope = _get_inspection_scope(schedule, request.user)
 
         source_data = {
             'selected_plants': request.POST.getlist('selected_plants'),
             'selected_zones': request.POST.getlist('selected_zones'),
             'selected_locations': request.POST.getlist('selected_locations'),
             'selected_sublocations': request.POST.getlist('selected_sublocations'),
+            'overall_remarks': request.POST.get('overall_remarks', '').strip(),
             'answers': {},
             'remarks': {},
         }
@@ -2285,34 +2170,34 @@ def inspection_submit(request, schedule_id):
         ).select_related('question')
 
         for tq in template_questions:
-            question_id = str(tq.question.id)
-            source_data['answers'][question_id] = request.POST.get(f'question_{question_id}', '')
-            source_data['remarks'][question_id] = request.POST.get(f'remarks_{question_id}', '').strip()
+            qid = str(tq.question.id)
+            source_data['answers'][qid] = request.POST.get(f'question_{qid}', '').strip()
+            source_data['remarks'][qid] = request.POST.get(f'remarks_{qid}', '').strip()
 
-        selected_scope = _get_selected_scope_ids(source_data, inspection_scope)
-        selected_plant_ids = selected_scope['selected_plant_ids']
-        selected_zone_ids = selected_scope['selected_zone_ids']
-        selected_location_ids = selected_scope['selected_location_ids']
-        selected_sublocation_ids = selected_scope['selected_sublocation_ids']
+        selected = _get_selected_scope_ids(source_data, scope)
+        plant_ids = selected['selected_plant_ids']
+        zone_ids = selected['selected_zone_ids']
+        location_ids = selected['selected_location_ids']
+        sublocation_ids = selected['selected_sublocation_ids']
 
         if not schedule.is_dynamic_area_assignment:
-            selected_plant_ids = selected_plant_ids or list(available_plants.values_list('id', flat=True))
-            selected_zone_ids = selected_zone_ids or list(available_zones.values_list('id', flat=True))
-            selected_location_ids = selected_location_ids or list(available_locations.values_list('id', flat=True))
-            selected_sublocation_ids = selected_sublocation_ids or list(available_sublocations.values_list('id', flat=True))
+            plant_ids = plant_ids or list(scope['plants'].values_list('id', flat=True))
+            zone_ids = zone_ids or list(scope['zones'].values_list('id', flat=True))
+            location_ids = location_ids or list(scope['locations'].values_list('id', flat=True))
+            sublocation_ids = sublocation_ids or list(scope['sublocations'].values_list('id', flat=True))
 
-        action = request.POST.get('form_action', 'submit')
-
-        if action == 'draft':
+        # ---------------- SAVE DRAFT ----------------
+        if request.POST.get('form_action') == 'draft':
             draft, _ = InspectionDraft.objects.update_or_create(
                 schedule=schedule,
                 defaults={
                     'saved_by': request.user,
                     'data': {
-                        'selected_plants': selected_plant_ids,
-                        'selected_zones': selected_zone_ids,
-                        'selected_locations': selected_location_ids,
-                        'selected_sublocations': selected_sublocation_ids,
+                        'selected_plants': plant_ids,
+                        'selected_zones': zone_ids,
+                        'selected_locations': location_ids,
+                        'selected_sublocations': sublocation_ids,
+                        'overall_remarks': source_data['overall_remarks'],
                         'answers': source_data['answers'],
                         'remarks': source_data['remarks'],
                     }
@@ -2323,124 +2208,125 @@ def inspection_submit(request, schedule_id):
                 photo = request.FILES.get(f'photo_{tq.question.id}')
                 if photo:
                     InspectionDraftPhoto.objects.update_or_create(
-                        draft=draft,
-                        question=tq.question,
-                        defaults={'photo': photo}
+                        draft=draft, question=tq.question, defaults={'photo': photo}
                     )
 
+            log_action(schedule, 'DRAFT_SAVED', request.user)
             messages.success(request, f'Draft saved for inspection {schedule.schedule_code}.')
-            return redirect('inspections:inspection_start', schedule_id=schedule_id)
+            return redirect('inspections:my_inspections')
 
+        # ---------------- VALIDATE ----------------
         field_errors = {}
         scope_errors = {}
-        non_field_errors = []
 
-        if available_plants.exists() and not selected_plant_ids:
+        if scope['plants'].exists() and not plant_ids:
             scope_errors['selected_plants'] = 'Please select at least one plant.'
-        if available_zones.filter(plant_id__in=selected_plant_ids).exists() and not selected_zone_ids:
+        if scope['zones'].filter(plant_id__in=plant_ids).exists() and not zone_ids:
             scope_errors['selected_zones'] = 'Please select at least one zone.'
-        if available_locations.filter(zone_id__in=selected_zone_ids).exists() and not selected_location_ids:
+        if scope['locations'].filter(zone_id__in=zone_ids).exists() and not location_ids:
             scope_errors['selected_locations'] = 'Please select at least one location.'
-        if available_sublocations.filter(location_id__in=selected_location_ids).exists() and not selected_sublocation_ids:
+        if scope['sublocations'].filter(location_id__in=location_ids).exists() and not sublocation_ids:
             scope_errors['selected_sublocations'] = 'Please select at least one sub-location.'
 
         draft = getattr(schedule, 'draft', None)
-        draft_photo_map = {}
-        if draft:
-            draft_photo_map = {
-                photo.question_id: photo
-                for photo in draft.photos.select_related('question').all()
-            }
+        draft_photos = {p.question_id: p for p in draft.photos.all()} if draft else {}
 
         for tq in template_questions:
             question = tq.question
-            question_id = question.id
-            answer = source_data['answers'].get(str(question_id), '').strip()
-            remarks = source_data['remarks'].get(str(question_id), '').strip()
-            photo = request.FILES.get(f'photo_{question_id}')
-            draft_photo = draft_photo_map.get(question_id)
+            qid = question.id
 
-            if tq.is_mandatory and not answer:
-                field_errors[f'question_{question_id}'] = 'This answer is required.'
-            if question.is_remarks_mandatory and not remarks:
-                field_errors[f'remarks_{question_id}'] = 'Remarks are required.'
-            if question.is_photo_required and not photo and not draft_photo:
-                field_errors[f'photo_{question_id}'] = 'Photo evidence is required.'
+            if tq.is_mandatory and not source_data['answers'][str(qid)]:
+                field_errors[f'question_{qid}'] = 'This answer is required.'
+            if question.is_remarks_mandatory and not source_data['remarks'][str(qid)]:
+                field_errors[f'remarks_{qid}'] = 'Remarks are required.'
+            if (question.is_photo_required
+                    and not request.FILES.get(f'photo_{qid}')
+                    and qid not in draft_photos):
+                field_errors[f'photo_{qid}'] = 'Photo evidence is required.'
 
         if scope_errors or field_errors:
-            non_field_errors.append('Please correct the highlighted fields and submit again.')
             context = _build_inspection_form_context(
                 schedule,
                 request.user,
                 source_data=source_data,
                 field_errors=field_errors,
                 scope_errors=scope_errors,
-                non_field_errors=non_field_errors
+                non_field_errors=['Please correct the highlighted fields and submit again.'],
             )
             return render(request, 'inspections/inspection_form.html', context)
 
+        # ---------------- SUBMIT ----------------
         with transaction.atomic():
             submission = InspectionSubmission.objects.create(
                 schedule=schedule,
                 submitted_by=request.user,
-                remarks=request.POST.get('overall_remarks', '').strip()
+                remarks=source_data['overall_remarks'],
             )
-            no_answers = []
+
             for tq in template_questions:
                 question = tq.question
-                question_id = str(question.id)
-                answer = source_data['answers'].get(question_id, '').strip()
-                remarks = source_data['remarks'].get(question_id, '').strip()
-                uploaded_photo = request.FILES.get(f'photo_{question.id}')
-                draft_photo = draft_photo_map.get(question.id)
-                photo = uploaded_photo or (draft_photo.photo if draft_photo else None)
-
+                answer = source_data['answers'][str(question.id)]
                 if not answer:
                     continue
 
-                response = InspectionResponse.objects.create(
+                photo = request.FILES.get(f'photo_{question.id}')
+                if not photo and question.id in draft_photos:
+                    photo = draft_photos[question.id].photo
+
+                InspectionResponse.objects.create(
                     submission=submission,
                     question=question,
                     answer=answer,
-                    remarks=remarks,
-                    photo=photo
+                    remarks=source_data['remarks'][str(question.id)],
+                    photo=photo,
                 )
-                if answer == 'No':
-                    no_answers.append({'question': question, 'response': response})
-                    if question.auto_generate_finding:
-                        InspectionFinding.objects.create(
-                            submission=submission,
-                            question=question,
-                            finding_code=generate_finding_code(submission),
-                            description=f"Non-compliance found: {question.question_text}",
-                            priority='HIGH' if question.is_critical else 'MEDIUM',
-                            status='OPEN'
-                        )
+
+                if answer == 'No' and question.auto_generate_finding:
+                    InspectionFinding.objects.create(
+                        submission=submission,
+                        question=question,
+                        finding_code=generate_finding_code(submission),
+                        description=f'Non-compliance found: {question.question_text}',
+                        priority='HIGH' if question.is_critical else 'MEDIUM',
+                        status='OPEN',
+                    )
+
             submission.compliance_score = submission.calculate_compliance_score()
             submission.save()
-            schedule.plants.set(Plant.objects.filter(id__in=selected_plant_ids, is_active=True))
-            schedule.zones.set(Zone.objects.filter(id__in=selected_zone_ids, is_active=True))
-            schedule.locations.set(Location.objects.filter(id__in=selected_location_ids, is_active=True))
-            schedule.sublocations.set(SubLocation.objects.filter(id__in=selected_sublocation_ids, is_active=True))
+
+            schedule.plants.set(Plant.objects.filter(id__in=plant_ids, is_active=True))
+            schedule.zones.set(Zone.objects.filter(id__in=zone_ids, is_active=True))
+            schedule.locations.set(Location.objects.filter(id__in=location_ids, is_active=True))
+            schedule.sublocations.set(SubLocation.objects.filter(id__in=sublocation_ids, is_active=True))
 
             schedule.status = _get_inspection_completion_status(schedule)
             schedule.closed_at = timezone.now()
             schedule.save(update_fields=['status', 'closed_at'])
 
             InspectionDraft.objects.filter(schedule=schedule).delete()
+            log_action(schedule, 'COMPLETED', request.user,
+                       f'Compliance score: {submission.compliance_score}%')
 
+        # A notification problem must not undo the submission
+        try:
             NotificationService.notify(
                 content_object=submission,
                 notification_type='INSPECTION_SUBMITTED',
-                module='INSPECTION'
+                module='INSPECTION',
             )
-            messages.success(
-                request,
-                f'Inspection {schedule.schedule_code} submitted successfully! Compliance Score: {submission.compliance_score}%'
-            )
-            return redirect('inspections:inspection_review', submission_id=submission.id)
+        except Exception:
+            logger.exception('Inspection submitted notification failed')
+
+        messages.success(
+            request,
+            f'Inspection {schedule.schedule_code} submitted successfully! '
+            f'Compliance Score: {submission.compliance_score}%'
+        )
+        return redirect('inspections:inspection_review', submission_id=submission.id)
+
     except Exception as e:
-        messages.error(request, f'Inspection submission failed: {str(e)}')
+        logger.exception('Inspection submission failed')
+        messages.error(request, f'Inspection submission failed: {e}')
         return redirect('inspections:inspection_start', schedule_id=schedule_id)
 
 
@@ -3232,7 +3118,7 @@ def convert_no_answer_to_hazard(request, response_id):
     # GET - not used anymore, redirect back
     return redirect('inspections:no_answers_list')
 STATUS_GROUPS = {
-    'assigned': ['SCHEDULED', 'IN_PROGRESS'],
+    'assigned': ['SCHEDULED'],          # only Assigned, without In Progress
     'closed': ['CLOSED', 'CLOSED_LATE'],
     'overdue': ['OVERDUE'],
 }
@@ -3312,19 +3198,24 @@ def _status_aggregates():
     return aggs
 
 
-def _plant_chart_rows(schedules_qs, limit=30):
-    """Plant analytics: schedule status counts per plant."""
+def _plant_chart_rows(schedules_qs, plants, limit=30):
+    """Schedule status counts per plant."""
     rows = (
-        schedules_qs.order_by()   # clear Meta.ordering so GROUP BY stays clean
-        .values('plants__id', name=Coalesce(
-            'plants__name', Value('Unassigned', output_field=CharField())
-        ))
-        .annotate(**_status_aggregates())
-        .order_by('-total', 'name')[:limit]
+        InspectionSchedule.objects
+        .filter(pk__in=schedules_qs.values('pk'), plants__in=plants)
+        .order_by()
+        .values('plants__id', 'plants__name')
+        .annotate(
+            assigned=Count('pk', filter=Q(status='SCHEDULED'), distinct=True),   # only Assigned
+            closed=Count('pk', filter=Q(status__in=['CLOSED', 'CLOSED_LATE']), distinct=True),
+            overdue=Count('pk', filter=Q(status='OVERDUE'), distinct=True),
+            total=Count('pk', distinct=True),
+        )
+        .order_by('-total', 'plants__name')[:limit]
     )
     return [
         {
-            'id': r['plants__id'], 'name': r['name'],
+            'id': r['plants__id'], 'name': r['plants__name'],
             'assigned': r['assigned'], 'closed': r['closed'],
             'overdue': r['overdue'], 'total': r['total'],
         }
@@ -3415,6 +3306,7 @@ class InspectionDashboardView(LoginRequiredMixin, TemplateView):
         request = self.request
         user = request.user
         today = timezone.now().date()
+        _mark_overdue()
 
         # ============================================================
         # 1. PERMISSION GATE
@@ -3574,6 +3466,7 @@ class InspectionDashboardView(LoginRequiredMixin, TemplateView):
                 schedules_qs = schedules_qs.filter(month_q)
 
         schedules_qs = schedules_qs.distinct()
+        context['stats'] = _schedule_stats(schedules_qs)
 
         # ============================================================
         # 6. KPI COUNTS
@@ -3751,7 +3644,10 @@ class InspectionDashboardView(LoginRequiredMixin, TemplateView):
         # ============================================================
         # 11. CHART DATA
         # ============================================================
-        plant_chart_rows = _plant_chart_rows(schedules_qs, limit=30) if can_view_plant_data else []
+        chart_plants = accessible_plants
+        if selected_plant_ids:
+            chart_plants = accessible_plants.filter(id__in=selected_plant_ids)
+        plant_chart_rows = _plant_chart_rows(schedules_qs, chart_plants) if can_view_plant_data else []
         category_chart_rows = _category_chart_rows(
             InspectionResponse.objects.filter(submission__in=submissions_qs),
             limit=30,
@@ -3837,6 +3733,7 @@ def schedule_clone(request, pk):
 
     original_code = original_schedule.schedule_code
     new_schedule = _clone_schedule_as_scheduled(original_schedule)
+    log_action(new_schedule, 'CREATED', request.user, f'Cloned from {original_code}')
 
     # Trigger a notification for the newly created schedule.
     NotificationService.notify(
@@ -3907,7 +3804,7 @@ def schedule_restart(request, pk):
                 'started_at', 'closed_at',
                 'reminder_sent', 'reminder_sent_at',
             ])
-
+        log_action(schedule, 'RESTARTED', user, f'New due date: {schedule.due_date:%d %b %Y}')
         messages.success(
             request,
             f'Inspection {schedule.schedule_code} restarted. '
@@ -3923,3 +3820,4 @@ def schedule_restart(request, pk):
         logger.exception('schedule_restart failed')
         messages.error(request, f'Failed to restart inspection: {exc}')
         return redirect('inspections:schedule_detail', pk=pk)
+

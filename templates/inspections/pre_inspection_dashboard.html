@@ -861,40 +861,43 @@
 <!-- ============================================================
      STAT CARDS
      ============================================================ -->
+<!-- ============================================================
+     STAT CARDS
+     ============================================================ -->
 <div class="row mb-4">
   <div class="col-xl-3 col-md-6 mb-3">
     <div class="stat-card-v2">
-      <div class="icon-circle bg-blue"><i class="fas fa-clipboard-check"></i></div>
+      <div class="icon-circle bg-blue"><i class="fas fa-calendar-alt"></i></div>
       <div class="info">
-        <span class="title">Total Completed</span>
-        <span class="value" data-count="{{ total_inspections }}">{{ total_inspections }}</span>
+        <span class="title">Scheduled</span>
+        <span class="value" data-count="{{ stats.total_scheduled }}">{{ stats.total_scheduled }}</span>
       </div>
     </div>
   </div>
   <div class="col-xl-3 col-md-6 mb-3">
     <div class="stat-card-v2">
-      <div class="icon-circle bg-orange"><i class="fas fa-folder-open"></i></div>
+      <div class="icon-circle bg-purple"><i class="fas fa-user-check"></i></div>
       <div class="info">
-        <span class="title">Open Schedules</span>
-        <span class="value" data-count="{{ open_schedules }}">{{ open_schedules }}</span>
+        <span class="title">Assigned</span>
+        <span class="value" data-count="{{ stats.assigned }}">{{ stats.assigned }}</span>
       </div>
     </div>
   </div>
   <div class="col-xl-3 col-md-6 mb-3">
     <div class="stat-card-v2">
-      <div class="icon-circle bg-green"><i class="fas fa-calendar-day"></i></div>
+      <div class="icon-circle bg-orange"><i class="fas fa-exclamation-circle"></i></div>
       <div class="info">
-        <span class="title">{{ this_month_label }}</span>
-        <span class="value" data-count="{{ this_month_inspections }}">{{ this_month_inspections }}</span>
+        <span class="title">Overdue</span>
+        <span class="value" data-count="{{ stats.overdue }}">{{ stats.overdue }}</span>
       </div>
     </div>
   </div>
   <div class="col-xl-3 col-md-6 mb-3">
     <div class="stat-card-v2">
-      <div class="icon-circle bg-purple"><i class="fas fa-percentage"></i></div>
+      <div class="icon-circle bg-green"><i class="fas fa-clipboard-check"></i></div>
       <div class="info">
-        <span class="title">Avg. Compliance</span>
-        <span class="value">{{ average_compliance_score }}%</span>
+        <span class="title">Completed</span>
+        <span class="value" data-count="{{ stats.closed }}">{{ stats.closed }}</span>
       </div>
     </div>
   </div>
@@ -1522,6 +1525,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 },
                 onHover: function (e, els) { e.target.style.cursor = els.length ? 'pointer' : 'default'; },
                 onClick: function (e, els) {
+                    if (key === 'plant') {
+                        // open the schedule list for the exact bar segment clicked
+                        var bar = st.chart.getElementAtEvent(e)[0];
+                        if (bar) openScheduleList(st.chart._rows[bar._index], cfg.series[bar._datasetIndex].key);
+                        return;
+                    }
                     if (!els.length) return;
                     var row = st.chart._rows[els[0]._index];
                     if (!row) return;
@@ -1737,7 +1746,29 @@ document.addEventListener("DOMContentLoaded", function () {
             downloadBlob(b, fileBase(key) + '.png');
         });
     }
+    function openScheduleList(row, seriesKey) {
+        var statuses = {
+            assigned: ['SCHEDULED'],
+            in_progress: ['IN_PROGRESS'],
+            closed: ['CLOSED', 'CLOSED_LATE'],
+            overdue: ['OVERDUE']
+        }[seriesKey];
+        var current = new URL(window.location.href).searchParams;
+        var q = new URLSearchParams();
 
+        if (row.id) q.append('plants', row.id);
+        statuses.forEach(function (s) { q.append('statuses', s); });
+        current.getAll('templates').forEach(function (t) { q.append('templates', t); });
+
+        var months = current.getAll('months');
+        if (months.length === 1) {
+            var p = months[0].split('-');
+            var lastDay = new Date(+p[0], +p[1], 0).getDate();
+            q.set('from_date', months[0] + '-01');
+            q.set('to_date', months[0] + '-' + lastDay);
+        }
+        window.location.href = "{% url 'inspections:schedule_list' %}?" + q.toString();
+    }
     function drill(key, row) {
         var url = new URL(window.location.href);
         url.searchParams.delete('page');
