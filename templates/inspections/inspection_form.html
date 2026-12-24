@@ -12,1117 +12,315 @@
 
 {% block extra_css %}
 <style>
-  .checkbox-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 10px;
-    max-height: 350px;
-    overflow-y: auto;
-    border: 1px solid #dee2e6;
-    padding: 15px;
-    border-radius: 5px;
-    background: #f8f9fa;
-  }
-
-  .checkbox-item {
-    display: flex;
-    align-items: center;
-    padding: 8px 10px;
-    background: white;
-    border-radius: 4px;
-    border: 1px solid #e9ecef;
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-
-  .checkbox-item:hover {
-    background: #e7f3ff;
-    border-color: #b8d4f0;
-  }
-
-  .checkbox-item input[type="checkbox"] {
-    margin-right: 10px;
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-  }
-
-  .checkbox-item label {
-    margin: 0;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-
-  .select-all-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-    padding: 8px 12px;
-    background: #e9ecef;
-    border-radius: 5px;
-  }
-
-  .group-header {
-    grid-column: 1 / -1;
-    background: #d1ecf1;
-    padding: 7px 12px;
-    font-weight: 600;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    color: #0c5460;
-    border-left: 3px solid #17a2b8;
-  }
-
-  .section-label {
-    font-weight: 600;
-    margin-bottom: 5px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .badge-count {
-    background: #007bff;
-    color: white;
-    border-radius: 12px;
-    padding: 2px 8px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  .loading-text {
-    color: #6c757d;
-    font-style: italic;
-    padding: 10px;
-    grid-column: 1 / -1;
-  }
+  .checkbox-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px; max-height:350px; overflow-y:auto; border:1px solid #dee2e6; padding:15px; border-radius:5px; background:#f8f9fa; }
+  .checkbox-item { display:flex; align-items:center; margin:0; padding:8px 10px; background:#fff; border:1px solid #e9ecef; border-radius:4px; cursor:pointer; font-weight:400; }
+  .checkbox-item:hover { background:#e7f3ff; border-color:#b8d4f0; }
+  .checkbox-item input { margin-right:10px; width:16px; height:16px; }
+  .group-header { grid-column:1/-1; background:#d1ecf1; color:#0c5460; padding:7px 12px; font-weight:600; border-left:3px solid #17a2b8; border-radius:4px; }
+  .select-all-bar { display:flex; gap:10px; margin-bottom:10px; }
+  .loading-text { grid-column:1/-1; color:#6c757d; font-style:italic; padding:10px; }
+  .add-photo-btn { border:2px dashed #b8d4f0; border-radius:8px; padding:14px; text-align:center; cursor:pointer; background:#fff; }
 </style>
 {% endblock %}
 
 {% block content %}
-<form method="post" action="{% url 'inspections:inspection_submit' schedule.id %}" enctype="multipart/form-data" novalidate>
-    {% csrf_token %}
-    {% if non_field_errors %}
-    <div class="alert alert-danger">
-        {% for error in non_field_errors %}
-        <div>{{ error }}</div>
-        {% endfor %}
+<form method="post" id="inspectionForm" action="{% url 'inspections:inspection_submit' schedule.id %}" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {% if non_field_errors %}
+  <div class="alert alert-danger">{% for error in non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+  {% endif %}
+
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between" style="background:linear-gradient(135deg,#1E90FF,#7CB342);color:#fff;">
+      <h4 class="mb-0"><i class="fas fa-clipboard-check"></i> {{ schedule.template.template_name }}</h4>
+      <span class="badge badge-light ml-auto">{{ total_questions }} Questions</span>
     </div>
-    {% endif %}
-    
-    <!-- Inspection Header -->
-    <div class="card mb-3">
-        <div class="card-header" style="background: linear-gradient(135deg, #1E90FF, #7CB342); color: white;">
-            <div class="row align-items-center">
-                <div class="col-md-8">
-                    <h4 class="mb-0">
-                        <i class="fas fa-clipboard-check"></i> {{ schedule.template.template_name }}
-                    </h4>
-                </div>
-                <div class="col-md-4 text-right">
-                    <span class="badge badge-light" style="font-size: 1em;">
-                        {{ total_questions }} Questions
-                    </span>
-                </div>
-            </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-6 mb-3"><strong><i class="fas fa-industry"></i> Plants:</strong><br>
+          {% for o in header_plants %}<span class="badge badge-info mr-1">{{ o.name }}</span>{% empty %}<span class="text-muted">No plants available</span>{% endfor %}
         </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-6 mb-3">
-                    <strong><i class="fas fa-industry"></i> Plants:</strong><br>
-                    <div class="mt-1">
-                        {% for plant in header_plants %}
-                            <span class="badge badge-info mr-1 mb-1">{{ plant.name }}{% if plant.code %} ({{ plant.code }}){% endif %}</span>
-                        {% empty %}
-                            <span class="text-muted">No plants available</span>
-                        {% endfor %}
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <strong><i class="fas fa-map-marker-alt"></i> Zones:</strong><br>
-                    <div class="mt-1">
-                        {% for zone in header_zones %}
-                            <span class="badge badge-secondary mr-1 mb-1">{{ zone.name }}{% if zone.code %} ({{ zone.code }}){% endif %}</span>
-                        {% empty %}
-                            <span class="text-muted">No zones available</span>
-                        {% endfor %}
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <strong><i class="fas fa-location-arrow"></i> Locations:</strong><br>
-                    <div class="mt-1">
-                        {% for location in header_locations %}
-                            <span class="badge badge-light mr-1 mb-1">{{ location.name }}{% if location.code %} ({{ location.code }}){% endif %}</span>
-                        {% empty %}
-                            <span class="text-muted">No locations available</span>
-                        {% endfor %}
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <strong><i class="fas fa-map-pin"></i> Sub-Locations:</strong><br>
-                    <div class="mt-1">
-                        {% for sublocation in header_sublocations %}
-                            <span class="badge badge-warning mr-1 mb-1">{{ sublocation.name }}{% if sublocation.code %} ({{ sublocation.code }}){% endif %}</span>
-                        {% empty %}
-                            <span class="text-muted">No sub-locations available</span>
-                        {% endfor %}
-                    </div>
-                </div>
-                <div class="col-md-3 mb-3">
-                    <strong><i class="fas fa-user"></i> Assigned To:</strong><br>
-                    {{ schedule.assigned_to.get_full_name }}
-                </div>
-                <div class="col-md-3 mb-3">
-                    <strong><i class="fas fa-calendar-alt"></i> Scheduled:</strong><br>
-                    {{ schedule.scheduled_date|date:"d M Y" }}
-                </div>
-                <div class="col-md-3 mb-3">
-                    <strong><i class="fas fa-clock"></i> Due Date:</strong><br>
-                    <span class="text-danger">{{ schedule.due_date|date:"d M Y" }}</span>
-                </div>
-                <div class="col-md-3 mb-3">
-                    <strong><i class="fas fa-user-check"></i> Conducted By:</strong><br>
-                    {{ user.get_full_name }}
-                </div>
-            </div>
-            {% if schedule.assignment_notes %}
-            <div class="alert alert-info mt-3 mb-0">
-                <strong><i class="fas fa-info-circle"></i> Instructions:</strong><br>
-                {{ schedule.assignment_notes }}
-            </div>
+        <div class="col-md-6 mb-3"><strong><i class="fas fa-map-marker-alt"></i> Zones:</strong><br>
+          {% for o in header_zones %}<span class="badge badge-secondary mr-1">{{ o.name }}</span>{% empty %}<span class="text-muted">No zones available</span>{% endfor %}
+        </div>
+        <div class="col-md-6 mb-3"><strong><i class="fas fa-location-arrow"></i> Locations:</strong><br>
+          {% for o in header_locations %}<span class="badge badge-light mr-1">{{ o.name }}</span>{% empty %}<span class="text-muted">No locations available</span>{% endfor %}
+        </div>
+        <div class="col-md-6 mb-3"><strong><i class="fas fa-map-pin"></i> Sub-Locations:</strong><br>
+          {% for o in header_sublocations %}<span class="badge badge-warning mr-1">{{ o.name }}</span>{% empty %}<span class="text-muted">No sub-locations available</span>{% endfor %}
+        </div>
+        <div class="col-md-3"><strong>Assigned To:</strong><br>{{ schedule.assigned_to.get_full_name }}</div>
+        <div class="col-md-3"><strong>Scheduled:</strong><br>{{ schedule.scheduled_date|date:"d M Y" }}</div>
+        <div class="col-md-3"><strong>Due Date:</strong><br><span class="text-danger">{{ schedule.due_date|date:"d M Y" }}</span></div>
+        <div class="col-md-3"><strong>Conducted By:</strong><br>{{ user.get_full_name }}</div>
+      </div>
+      {% if schedule.assignment_notes %}
+      <div class="alert alert-info mt-3 mb-0"><strong>Instructions:</strong><br>{{ schedule.assignment_notes|linebreaksbr }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if schedule.is_dynamic_area_assignment %}
+  <div class="card mb-3">
+    <div class="card-header" style="background:linear-gradient(135deg,#0f766e,#0ea5e9);color:#fff;">
+      <h5 class="mb-0"><i class="fas fa-map-marker-alt"></i> Inspection Scope</h5>
+    </div>
+    <div class="card-body" id="scopeBody"></div>
+  </div>
+  {{ scope_errors|json_script:"scopeErrors" }}
+  {% else %}
+    {% for id in selected_plant_ids %}<input type="hidden" name="selected_plants" value="{{ id }}">{% endfor %}
+    {% for id in selected_zone_ids %}<input type="hidden" name="selected_zones" value="{{ id }}">{% endfor %}
+    {% for id in selected_location_ids %}<input type="hidden" name="selected_locations" value="{{ id }}">{% endfor %}
+    {% for id in selected_sublocation_ids %}<input type="hidden" name="selected_sublocations" value="{{ id }}">{% endfor %}
+  {% endif %}
+
+  {% for category, questions in questions_by_category.items %}
+  <div class="card mb-3">
+    <div class="card-header" style="background:linear-gradient(135deg,var(--primary-blue),var(--primary-green));">
+      <h5 class="mb-0 font-weight-bold">{{ category.category_name }} <span class="badge badge-light ml-2">{{ questions|length }} questions</span></h5>
+    </div>
+    <div class="card-body">
+      {% for tq in questions %}
+      <div class="question-block p-3 mb-3 border rounded bg-light {% if tq.is_mandatory %}border-warning{% endif %}"
+           data-mandatory="{% if tq.is_mandatory %}1{% endif %}">
+        <h6>
+          <span class="badge badge-info mr-2">{{ tq.question.question_code }}</span>{{ tq.question.question_text }}
+          {% if tq.is_mandatory %}<span class="text-danger">*</span>{% endif %}
+          {% if tq.question.is_critical %}<span class="badge badge-danger float-right">Critical</span>{% endif %}
+        </h6>
+        {% if tq.question.guidance_notes %}<p class="text-muted small mb-2"><strong>Guidance:</strong> {{ tq.question.guidance_notes }}</p>{% endif %}
+        {% if tq.question.reference_standard %}<p class="text-muted small mb-2"><strong>Reference:</strong> {{ tq.question.reference_standard }}</p>{% endif %}
+
+        <div class="form-group mb-2 answer-group">
+          <label class="font-weight-bold">Answer:</label>
+          {% if tq.question.question_type == 'YES_NO' %}
+          <div class="btn-group btn-group-toggle d-block" data-toggle="buttons">
+            <label class="btn btn-outline-success {% if tq.prefill_answer == 'Yes' %}active{% endif %}"><input type="radio" name="question_{{ tq.question.id }}" value="Yes" {% if tq.prefill_answer == 'Yes' %}checked{% endif %}> Yes</label>
+            <label class="btn btn-outline-danger ml-2 {% if tq.prefill_answer == 'No' %}active{% endif %}"><input type="radio" name="question_{{ tq.question.id }}" value="No" {% if tq.prefill_answer == 'No' %}checked{% endif %}> No</label>
+            <label class="btn btn-outline-secondary ml-2 {% if tq.prefill_answer == 'N/A' %}active{% endif %}"><input type="radio" name="question_{{ tq.question.id }}" value="N/A" {% if tq.prefill_answer == 'N/A' %}checked{% endif %}> N/A</label>
+          </div>
+          {% elif tq.question.question_type == 'RATING' %}
+          <select name="question_{{ tq.question.id }}" class="form-control" style="width:150px;">
+            <option value="">Select...</option>
+            {% for n in "12345" %}<option value="{{ n }}" {% if tq.prefill_answer == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+          </select>
+          {% else %}
+          <input type="{% if tq.question.question_type == 'NUMBER' %}number{% else %}text{% endif %}" {% if tq.question.question_type == 'NUMBER' %}step="any"{% endif %}
+                 name="question_{{ tq.question.id }}" class="form-control" value="{{ tq.prefill_answer }}">
+          {% endif %}
+          <div class="field-error text-danger small mt-1">{{ tq.answer_error }}</div>
+        </div>
+
+        {% if tq.question.is_remarks_mandatory %}
+        <div class="form-group mb-2 remarks-group">
+          <label class="font-weight-bold">Remarks <span class="text-danger">*</span></label>
+          <textarea name="remarks_{{ tq.question.id }}" class="form-control" rows="2" placeholder="Enter your remarks or observations...">{{ tq.prefill_remarks }}</textarea>
+          <div class="field-error text-danger small mt-1">{{ tq.remarks_error }}</div>
+        </div>
+        {% endif %}
+
+        <div class="photo-group" data-required="{% if tq.question.is_photo_required %}1{% endif %}" data-draft="{% if tq.draft_photo %}1{% endif %}">
+          <label class="font-weight-bold"><i class="fas fa-camera"></i> Photo {% if tq.question.is_photo_required %}<span class="text-danger">*</span>{% else %}(Optional){% endif %}</label>
+          <div class="add-photo-btn"><i class="fas fa-plus-circle text-primary"></i> Click to add photo</div>
+          <input type="file" name="photo_{{ tq.question.id }}" class="d-none gallery-input" accept="image/*">
+          <input type="file" class="d-none camera-input" accept="image/*" capture="environment">
+          <div class="preview mt-2">
+            {% if tq.draft_photo %}
+            <img src="{{ tq.draft_photo.photo.url }}" alt="Saved draft photo" style="width:120px;height:120px;object-fit:cover;border-radius:6px;">
+            <small class="d-block text-muted">Saved in draft.</small>
             {% endif %}
+          </div>
+          <div class="field-error text-danger small mt-1">{{ tq.photo_error }}</div>
         </div>
+      </div>
+      {% endfor %}
     </div>
+  </div>
+  {% endfor %}
 
-    {% if schedule.is_dynamic_area_assignment %}
-    <div class="card mb-3">
-        <div class="card-header" style="background: linear-gradient(135deg, #0f766e, #0ea5e9); color: white;">
-            <h5 class="mb-0"><i class="fas fa-map-marker-alt"></i> Inspection Scope</h5>
-        </div>
-        <div class="card-body">
-            <div class="mb-4">
-                <div class="section-label">
-                    <span>Plants <span class="text-danger">*</span></span>
-                    <span class="badge-count" id="plantCount">0</span>
-                </div>
-                <small class="form-text text-muted mb-2 d-block">Select one or more plants</small>
-                <div class="select-all-bar">
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('plant-checkbox', updatePlantCount)">
-                        <i class="fas fa-check-square mr-1"></i> Select All
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('plant-checkbox', updatePlantCount)">
-                        <i class="fas fa-square mr-1"></i> Deselect All
-                    </button>
-                </div>
-                <div class="checkbox-grid" id="plantsGrid">
-                    <div class="loading-text">Loading plants...</div>
-                </div>
-                <div id="plantsError" class="text-danger small mt-2">{% if scope_errors.selected_plants %}{{ scope_errors.selected_plants }}{% endif %}</div>
-            </div>
-
-            <div class="mb-4">
-                <div class="section-label">
-                    <span>Zones</span>
-                    <span class="badge-count" id="zoneCount">0</span>
-                </div>
-                <small class="form-text text-muted mb-2 d-block">Select plants first, then select zones</small>
-                <div class="select-all-bar" id="zoneSelectBar" style="display:none;">
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('zone-checkbox', updateZoneCount)">
-                        <i class="fas fa-check-square mr-1"></i> Select All
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('zone-checkbox', updateZoneCount)">
-                        <i class="fas fa-square mr-1"></i> Deselect All
-                    </button>
-                </div>
-                <div class="checkbox-grid" id="zonesGrid">
-                    <div class="loading-text">Please select plants first</div>
-                </div>
-                <div id="zonesError" class="text-danger small mt-2">{% if scope_errors.selected_zones %}{{ scope_errors.selected_zones }}{% endif %}</div>
-            </div>
-
-            <div class="mb-4">
-                <div class="section-label">
-                    <span>Locations</span>
-                    <span class="badge-count" id="locationCount">0</span>
-                </div>
-                <small class="form-text text-muted mb-2 d-block">Select zones first, then select locations</small>
-                <div class="select-all-bar" id="locationSelectBar" style="display:none;">
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('location-checkbox', updateLocationCount)">
-                        <i class="fas fa-check-square mr-1"></i> Select All
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('location-checkbox', updateLocationCount)">
-                        <i class="fas fa-square mr-1"></i> Deselect All
-                    </button>
-                </div>
-                <div class="checkbox-grid" id="locationsGrid">
-                    <div class="loading-text">Please select zones first</div>
-                </div>
-                <div id="locationsError" class="text-danger small mt-2">{% if scope_errors.selected_locations %}{{ scope_errors.selected_locations }}{% endif %}</div>
-            </div>
-
-            <div class="mb-0">
-                <div class="section-label">
-                    <span>Sub-Locations</span>
-                    <span class="badge-count" id="sublocationCount">0</span>
-                </div>
-                <small class="form-text text-muted mb-2 d-block">Select locations first, then select sub-locations</small>
-                <div class="select-all-bar" id="sublocationSelectBar" style="display:none;">
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll('sublocation-checkbox', updateSublocationCount)">
-                        <i class="fas fa-check-square mr-1"></i> Select All
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll('sublocation-checkbox', updateSublocationCount)">
-                        <i class="fas fa-square mr-1"></i> Deselect All
-                    </button>
-                </div>
-                <div class="checkbox-grid" id="sublocationsGrid">
-                    <div class="loading-text">Please select locations first</div>
-                </div>
-                <div id="sublocationsError" class="text-danger small mt-2">{% if scope_errors.selected_sublocations %}{{ scope_errors.selected_sublocations }}{% endif %}</div>
-            </div>
-        </div>
+  <div class="card">
+    <div class="card-body text-center">
+      <div class="form-group text-left">
+        <label class="font-weight-bold" for="overallRemarks">Overall Remarks (Optional)</label>
+        <textarea id="overallRemarks" name="overall_remarks" class="form-control" rows="2">{{ overall_remarks }}</textarea>
+      </div>
+      {% if draft_exists %}<p class="text-info small">A saved draft is loaded in this form.</p>{% endif %}
+      <button type="submit" name="form_action" value="draft" class="btn btn-outline-primary btn-lg mr-2"><i class="fas fa-save"></i> Save Draft</button>
+      <button type="submit" name="form_action" value="submit" class="btn btn-success btn-lg mr-2"><i class="fas fa-check"></i> Submit Inspection</button>
+      <a href="{% url 'inspections:my_inspections' %}" class="btn btn-secondary btn-lg"><i class="fas fa-times"></i> Cancel</a>
     </div>
-    {% endif %}
-
-    {% if not schedule.is_dynamic_area_assignment %}
-        {% for plant_id in selected_plant_ids %}
-            <input type="hidden" name="selected_plants" value="{{ plant_id }}">
-        {% endfor %}
-        {% for zone_id in selected_zone_ids %}
-            <input type="hidden" name="selected_zones" value="{{ zone_id }}">
-        {% endfor %}
-        {% for location_id in selected_location_ids %}
-            <input type="hidden" name="selected_locations" value="{{ location_id }}">
-        {% endfor %}
-        {% for sublocation_id in selected_sublocation_ids %}
-            <input type="hidden" name="selected_sublocations" value="{{ sublocation_id }}">
-        {% endfor %}
-    {% endif %}
-    
-    <!-- Questions by Category -->
-    {% for category, questions in questions_by_category.items %}
-    <div class="card mb-3">
-        <div class="card-header" style="background: linear-gradient(135deg, var(--primary-blue), var(--primary-green)); color: white;">
-            <h5 class="mb-0" style="color: #1a1a1a; margin-bottom: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-weight: 700; font-size: 1.1rem; letter-spacing: 0.5px;">
-                {{ category.category_name }}
-                <span class="badge badge-light ml-2">{{ questions|length }} questions</span>
-            </h5>
-        </div>
-        <div class="card-body">
-            {% for tq in questions %}
-            <div class="question-block p-3 mb-3 border rounded {% if tq.is_mandatory %}border-warning{% endif %}" 
-                 style="background: #f8f9fa;">
-                
-                <!-- Question Header -->
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h6 class="mb-0">
-                        <span class="badge badge-info mr-2">{{ tq.question.question_code }}</span>
-                        {{ tq.question.question_text }}
-                        {% if tq.is_mandatory %}
-                        <span class="text-danger">*</span>
-                        {% endif %}
-                    </h6>
-                    <div>
-                        {% if tq.question.is_critical %}
-                        <span class="badge badge-danger">Critical</span>
-                        {% endif %}
-                    </div>
-                </div>
-                
-                <!-- Guidance Notes -->
-                {% if tq.question.guidance_notes %}
-                <p class="text-muted small mb-2">
-                    <i class="fas fa-lightbulb"></i> <strong>Guidance:</strong> {{ tq.question.guidance_notes }}
-                </p>
-                {% endif %}
-                
-                {% if tq.question.reference_standard %}
-                <p class="text-muted small mb-2">
-                    <i class="fas fa-book"></i> <strong>Reference:</strong> {{ tq.question.reference_standard }}
-                </p>
-                {% endif %}
-                
-                <!-- Answer Input Based on Question Type -->
-                {% if tq.question.question_type == 'YES_NO' %}
-                <div class="form-group mb-2">
-                    <label class="font-weight-bold">Answer:</label>
-                    <div class="btn-group btn-group-toggle d-block {% if tq.answer_error %}border border-danger rounded p-2{% endif %}" data-toggle="buttons" data-question-group="{{ tq.question.id }}">
-                        <label class="btn btn-outline-success {% if tq.prefill_answer == 'Yes' %}active{% endif %}">
-                            <input type="radio" name="question_{{ tq.question.id }}" 
-                                   value="Yes" {% if tq.prefill_answer == 'Yes' %}checked{% endif %}>
-                            <i class="fas fa-check-circle"></i> Yes
-                        </label>
-                        <label class="btn btn-outline-danger ml-2 {% if tq.prefill_answer == 'No' %}active{% endif %}">
-                            <input type="radio" name="question_{{ tq.question.id }}" 
-                                   value="No" {% if tq.prefill_answer == 'No' %}checked{% endif %}>
-                            <i class="fas fa-times-circle"></i> No
-                        </label>
-                        <label class="btn btn-outline-secondary ml-2 {% if tq.prefill_answer == 'N/A' %}active{% endif %}">
-                            <input type="radio" name="question_{{ tq.question.id }}" 
-                                   value="N/A" {% if tq.prefill_answer == 'N/A' %}checked{% endif %}>
-                            <i class="fas fa-minus-circle"></i> N/A
-                        </label>
-                    </div>
-                    <div class="text-danger small mt-1" id="error_question_{{ tq.question.id }}">{% if tq.answer_error %}{{ tq.answer_error }}{% endif %}</div>
-                </div>
-                
-                {% elif tq.question.question_type == 'TEXT' %}
-                <div class="form-group mb-2">
-                    <label class="font-weight-bold">Answer:</label>
-                    <input type="text" name="question_{{ tq.question.id }}" 
-                           class="form-control {% if tq.answer_error %}is-invalid{% endif %}" 
-                           value="{{ tq.prefill_answer }}">
-                    <div class="invalid-feedback" style="{% if tq.answer_error %}display:block;{% endif %}" id="error_question_{{ tq.question.id }}">{% if tq.answer_error %}{{ tq.answer_error }}{% endif %}</div>
-                </div>
-                
-                {% elif tq.question.question_type == 'NUMBER' %}
-                <div class="form-group mb-2">
-                    <label class="font-weight-bold">Answer:</label>
-                    <input type="number" name="question_{{ tq.question.id }}" 
-                           class="form-control {% if tq.answer_error %}is-invalid{% endif %}" step="any"
-                           value="{{ tq.prefill_answer }}">
-                    <div class="invalid-feedback" style="{% if tq.answer_error %}display:block;{% endif %}" id="error_question_{{ tq.question.id }}">{% if tq.answer_error %}{{ tq.answer_error }}{% endif %}</div>
-                </div>
-                
-                {% elif tq.question.question_type == 'RATING' %}
-                <div class="form-group mb-2">
-                    <label class="font-weight-bold">Rating (1-5):</label>
-                    <select name="question_{{ tq.question.id }}" 
-                            class="form-control {% if tq.answer_error %}is-invalid{% endif %}" style="width: 150px;">
-                        <option value="">Select...</option>
-                        <option value="1" {% if tq.prefill_answer == '1' %}selected{% endif %}>1 - Poor</option>
-                        <option value="2" {% if tq.prefill_answer == '2' %}selected{% endif %}>2 - Fair</option>
-                        <option value="3" {% if tq.prefill_answer == '3' %}selected{% endif %}>3 - Good</option>
-                        <option value="4" {% if tq.prefill_answer == '4' %}selected{% endif %}>4 - Very Good</option>
-                        <option value="5" {% if tq.prefill_answer == '5' %}selected{% endif %}>5 - Excellent</option>
-                    </select>
-                    <div class="invalid-feedback" style="{% if tq.answer_error %}display:block;{% endif %}" id="error_question_{{ tq.question.id }}">{% if tq.answer_error %}{{ tq.answer_error }}{% endif %}</div>
-                </div>
-                {% endif %}
-                
-                <!-- Remarks -->
-                {% if tq.question.is_remarks_mandatory %}
-                <div class="form-group mb-2">
-                    <label class="font-weight-bold">
-                        Remarks <span class="text-danger">*</span>
-                    </label>
-                    <textarea
-                        name="remarks_{{ tq.question.id }}"
-                        class="form-control {% if tq.remarks_error %}is-invalid{% endif %}"
-                        rows="2"
-                        placeholder="Enter your remarks or observations..."
-                        required>{{ tq.prefill_remarks }}</textarea>
-                    <div
-                        class="invalid-feedback"
-                        style="{% if tq.remarks_error %}display:block;{% endif %}"
-                        id="error_remarks_{{ tq.question.id }}">
-                        {% if tq.remarks_error %}{{ tq.remarks_error }}{% endif %}
-                    </div>
-                </div>
-                {% endif %}
-                
-                <!-- Photo Upload -->
-                {% if tq.question.is_photo_required %}
-                    <div class="form-group mb-0">
-                        <label class="font-weight-bold">
-                            <i class="fas fa-camera"></i> Photo Evidence <span class="text-danger">*</span>
-                        </label>
-
-                        <!-- Click Area -->
-                        <div class="add-photo-btn {% if tq.photo_error %}border border-danger{% endif %}" onclick="handleInspectionPhotoClick({{ tq.question.id }})">
-                            <i class="fas fa-plus-circle fa-2x text-primary mb-2"></i>
-                            <p class="mb-0">Click to add photo</p>
-                        </div>
-
-                        <!-- Main (Gallery Input - submitted to backend) -->
-                        <input type="file"
-                            name="photo_{{ tq.question.id }}"
-                            id="photo_{{ tq.question.id }}"
-                            class="d-none inspection-photo-input"
-                            accept="image/*"
-                            required>
-
-                        <!-- Camera Input -->
-                        <input type="file"
-                            id="photo_{{ tq.question.id }}_camera"
-                            class="d-none"
-                            accept="image/*"
-                            capture="environment">
-
-                        <!-- Preview -->
-                        <div id="preview_{{ tq.question.id }}" class="mt-2" data-has-draft-photo="{% if tq.draft_photo %}1{% else %}0{% endif %}">
-                            {% if tq.draft_photo %}
-                            <div class="mb-2">
-                                <img src="{{ tq.draft_photo.photo.url }}"
-                                     style="width:120px;height:120px;object-fit:cover;border-radius:6px;"
-                                     alt="Saved draft photo">
-                                <small class="d-block text-muted mt-1">Saved in draft. You can keep it or upload a new one.</small>
-                            </div>
-                            {% endif %}
-                        </div>
-
-                        <small class="form-text text-muted">
-                            Photo is mandatory for this question
-                        </small>
-                        <div class="text-danger small mt-1" id="error_photo_{{ tq.question.id }}">{% if tq.photo_error %}{{ tq.photo_error }}{% endif %}</div>
-                    </div>
-                {% else %}
-                    <div class="form-group mb-0">
-                        <label class="font-weight-bold">
-                            <i class="fas fa-camera"></i> Photo (Optional)
-                        </label>
-
-                        <!-- Click Area -->
-                        <div class="add-photo-btn" onclick="handleInspectionPhotoClick({{ tq.question.id }})">
-                            <i class="fas fa-plus-circle fa-2x text-primary mb-2"></i>
-                            <p class="mb-0">Click to add photo</p>
-                        </div>
-
-                        <!-- Main (Gallery Input - submitted to backend) -->
-                        <input type="file"
-                            name="photo_{{ tq.question.id }}"
-                            id="photo_{{ tq.question.id }}"
-                            class="d-none inspection-photo-input"
-                            accept="image/*">
-
-                        <!-- Camera Input -->
-                        <input type="file"
-                            id="photo_{{ tq.question.id }}_camera"
-                            class="d-none"
-                            accept="image/*"
-                            capture="environment">
-
-                        <!-- Preview -->
-                        <div id="preview_{{ tq.question.id }}" class="mt-2" data-has-draft-photo="{% if tq.draft_photo %}1{% else %}0{% endif %}">
-                            {% if tq.draft_photo %}
-                            <div class="mb-2">
-                                <img src="{{ tq.draft_photo.photo.url }}"
-                                     style="width:120px;height:120px;object-fit:cover;border-radius:6px;"
-                                     alt="Saved draft photo">
-                                <small class="d-block text-muted mt-1">Saved in draft. You can keep it or upload a new one.</small>
-                            </div>
-                            {% endif %}
-                        </div>
-                        <div class="text-danger small mt-1" id="error_photo_{{ tq.question.id }}">{% if tq.photo_error %}{{ tq.photo_error }}{% endif %}</div>
-                    </div>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-    {% endfor %}
-    
-    <!-- Submit Section -->
-    <div class="card">
-        <div class="card-body text-center">
-            <p class="text-muted mb-3">
-                Please ensure all mandatory questions are answered before submitting.
-            </p>
-            {% if draft_exists %}
-            <p class="text-info small mb-3">A saved draft is loaded in this form.</p>
-            {% endif %}
-            <!-- <button type="button" class="btn btn-info me-2" onclick="previewNoAnswers()">
-                    <i class="fas fa-eye"></i> Preview Non-Compliant Items
-            </button> -->
-            <button type="submit" name="form_action" value="draft" class="btn btn-outline-primary btn-lg mr-2">
-                <i class="fas fa-save"></i> Save Draft
-            </button>
-            <button type="submit" name="form_action" value="submit" class="btn btn-success btn-lg mr-2" onclick="return confirm('Submit this inspection? This action cannot be changed later.')">
-                <i class="fas fa-check"></i> Submit Inspection
-            </button>
-            <a href="{% url 'inspections:my_inspections' %}" class="btn btn-secondary btn-lg">
-                <i class="fas fa-times"></i> Cancel
-            </a>
-        </div>
-    </div>
+  </div>
 </form>
 
-<div id="photoOptionModal" 
-     style="display:none; position:fixed; bottom:0; left:0; right:0; 
-            background:#fff; border-radius:16px 16px 0 0; 
-            box-shadow:0 -5px 20px rgba(0,0,0,0.2); 
-            padding:20px; z-index:9999;">
-
-    <div style="text-align:center; margin-bottom:15px; font-weight:600;">
-        Upload Photo
-    </div>
-
-    <button id="openCameraBtn" class="btn btn-primary w-100 mb-2">
-        📷 Take Photo
-    </button>
-
-    <button id="openGalleryBtn" class="btn btn-outline-primary w-100 mb-2">
-        🖼️ Choose from Gallery
-    </button>
-
-    <button onclick="closePhotoModal()" class="btn btn-light w-100">
-        Cancel
-    </button>
+<div id="photoModal" style="display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -5px 20px rgba(0,0,0,.2);padding:20px;z-index:9999;">
+  <button type="button" data-source=".camera-input" class="btn btn-primary w-100 mb-2">Take Photo</button>
+  <button type="button" data-source=".gallery-input" class="btn btn-outline-primary w-100 mb-2">Choose from Gallery</button>
+  <button type="button" class="btn btn-light w-100">Cancel</button>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+{{ selected_plant_ids|json_script:"selPlants" }}{{ selected_zone_ids|json_script:"selZones" }}
+{{ selected_location_ids|json_script:"selLocations" }}{{ selected_sublocation_ids|json_script:"selSublocations" }}
+{{ allowed_plant_ids|json_script:"okPlants" }}{{ allowed_zone_ids|json_script:"okZones" }}
+{{ allowed_location_ids|json_script:"okLocations" }}{{ allowed_sublocation_ids|json_script:"okSublocations" }}
 <script>
-const selectedPlantIds = {{ selected_plant_ids|default:"[]"|safe }};
-const selectedZoneIds = {{ selected_zone_ids|default:"[]"|safe }};
-const selectedLocationIds = {{ selected_location_ids|default:"[]"|safe }};
-const selectedSublocationIds = {{ selected_sublocation_ids|default:"[]"|safe }};
+$(function () {
+  var $form = $('#inspectionForm');
+  function json(id) { var el = document.getElementById(id); return el ? JSON.parse(el.textContent) : []; }
 
-const allowedPlantIds = {{ allowed_plant_ids|default:"[]"|safe }};
-const allowedZoneIds = {{ allowed_zone_ids|default:"[]"|safe }};
-const allowedLocationIds = {{ allowed_location_ids|default:"[]"|safe }};
-const allowedSublocationIds = {{ allowed_sublocation_ids|default:"[]"|safe }};
+  /* ---------- Inspection scope ---------- */
+  var levels = [
+    { key: 'plants', title: 'Plants', sel: 'selPlants', ok: 'okPlants', url: '/organizations/ajax/get-all-plants/' },
+    { key: 'zones', title: 'Zones', sel: 'selZones', ok: 'okZones', url: '/organizations/ajax/get-zones-by-plants/?plant_ids=', group: 'plant_name' },
+    { key: 'locations', title: 'Locations', sel: 'selLocations', ok: 'okLocations', url: '/organizations/ajax/get-locations-by-zones/?zone_ids=', group: 'zone_name' },
+    { key: 'sublocations', title: 'Sub-Locations', sel: 'selSublocations', ok: 'okSublocations', url: '/organizations/ajax/get-sublocations-by-locations/?location_ids=', group: 'location_name' }
+  ];
 
-function selectAll(cls, countFn) {
-    document.querySelectorAll('.' + cls).forEach(function (cb) {
-        cb.checked = true;
-        cb.dispatchEvent(new Event('change'));
+  function message($grid, text) { $grid.html($('<div class="loading-text">').text(text)); }
+  function checkedIds(key) {
+    return $('#' + key + 'Grid input:checked').map(function () { return this.value; }).get();
+  }
+
+  function load(i) {
+    var lv = levels[i];
+    if (!lv) return;
+    var $grid = $('#' + lv.key + 'Grid');
+    var token = lv.token = (lv.token || 0) + 1;
+    levels.slice(i + 1).forEach(function (next) {
+      next.token = (next.token || 0) + 1;
+      message($('#' + next.key + 'Grid'), 'Please select the level above first');
     });
-    if (countFn) {
-        countFn();
-    }
-}
 
-function deselectAll(cls, countFn) {
-    document.querySelectorAll('.' + cls).forEach(function (cb) {
-        cb.checked = false;
-        cb.dispatchEvent(new Event('change'));
-    });
-    if (countFn) {
-        countFn();
-    }
-}
+    var parents = i ? checkedIds(levels[i - 1].key) : [];
+    if (i && !parents.length) return message($grid, 'Please select the level above first');
+    message($grid, 'Loading...');
 
-function updatePlantCount() {
-    document.getElementById('plantCount').textContent =
-        document.querySelectorAll('.plant-checkbox:checked').length;
-}
-
-function updateZoneCount() {
-    document.getElementById('zoneCount').textContent =
-        document.querySelectorAll('.zone-checkbox:checked').length;
-}
-
-function updateLocationCount() {
-    document.getElementById('locationCount').textContent =
-        document.querySelectorAll('.location-checkbox:checked').length;
-}
-
-function updateSublocationCount() {
-    document.getElementById('sublocationCount').textContent =
-        document.querySelectorAll('.sublocation-checkbox:checked').length;
-}
-
-function getCheckedValues(selector) {
-    const values = [];
-    document.querySelectorAll(selector + ':checked').forEach(function (cb) {
-        values.push(parseInt(cb.value, 10));
-    });
-    return values;
-}
-
-function resetGrid(gridId, message) {
-    document.getElementById(gridId).innerHTML =
-        '<div class="loading-text">' + message + '</div>';
-}
-
-function buildCheckboxItem(name, value, id, labelHtml, cssClass, onChangeFn) {
-    const div = document.createElement('div');
-    div.className = 'checkbox-item';
-    div.innerHTML =
-        '<input type="checkbox" name="' + name + '" value="' + value + '" id="' + id + '" class="' + cssClass + '">' +
-        '<label for="' + id + '">' + labelHtml + '</label>';
-    div.querySelector('input').addEventListener('change', onChangeFn);
-    return div;
-}
-
-function buildGroupHeader(text, icon) {
-    const div = document.createElement('div');
-    div.className = 'group-header';
-    div.innerHTML = '<i class="fas fa-' + icon + ' mr-2"></i>' + text;
-    return div;
-}
-
-function loadPlants() {
-    const grid = document.getElementById('plantsGrid');
-    grid.innerHTML = '<div class="loading-text">Loading plants...</div>';
-
-    fetch('/organizations/ajax/get-all-plants/')
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            const plants = data.filter(function (plant) {
-                return allowedPlantIds.includes(plant.id);
-            });
-
-            grid.innerHTML = '';
-            if (!plants.length) {
-                grid.innerHTML = '<div class="loading-text">No plants available</div>';
-                updatePlantCount();
-                return;
-            }
-
-            plants.forEach(function (plant) {
-                const item = buildCheckboxItem(
-                    'selected_plants',
-                    plant.id,
-                    'plant_' + plant.id,
-                    '<strong>' + plant.name + '</strong>' +
-                    (plant.code ? ' <small class="text-muted">(' + plant.code + ')</small>' : ''),
-                    'plant-checkbox',
-                    function () {
-                        updatePlantCount();
-                        loadZonesForPlants();
-                    }
-                );
-
-                if (selectedPlantIds.includes(plant.id)) {
-                    item.querySelector('input').checked = true;
-                }
-
-                grid.appendChild(item);
-            });
-
-            updatePlantCount();
-            loadZonesForPlants();
-        })
-        .catch(function () {
-            grid.innerHTML = '<div class="loading-text text-danger">Error loading plants</div>';
+    fetch(lv.url + parents.join(','))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (token !== lv.token) return;
+        var allowed = json(lv.ok), selected = json(lv.sel);
+        var items = data.filter(function (o) { return allowed.indexOf(o.id) > -1; });
+        if (!items.length) return message($grid, 'Nothing available');
+        if (lv.group) items.sort(function (a, b) { return String(a[lv.group]).localeCompare(String(b[lv.group])); });
+        $grid.empty();
+        var last = null;
+        items.forEach(function (o) {
+          if (lv.group && o[lv.group] !== last) {
+            last = o[lv.group];
+            $grid.append($('<div class="group-header">').text(last));
+          }
+          var $box = $('<input type="checkbox">')
+            .attr({ name: 'selected_' + lv.key, value: o.id })
+            .prop('checked', selected.indexOf(o.id) > -1)
+            .on('change', function () { load(i + 1); });
+          $grid.append($('<label class="checkbox-item">').append($box, document.createTextNode(o.name)));
         });
-}
+        load(i + 1);
+      })
+      .catch(function () { if (token === lv.token) message($grid, 'Error loading data. Refresh the page.'); });
+  }
 
-function loadZonesForPlants() {
-    const plantIds = getCheckedValues('.plant-checkbox');
-    const grid = document.getElementById('zonesGrid');
-    const bar = document.getElementById('zoneSelectBar');
-
-    resetGrid('locationsGrid', 'Please select zones first');
-    resetGrid('sublocationsGrid', 'Please select locations first');
-    document.getElementById('locationSelectBar').style.display = 'none';
-    document.getElementById('sublocationSelectBar').style.display = 'none';
-    updateLocationCount();
-    updateSublocationCount();
-
-    if (!plantIds.length) {
-        resetGrid('zonesGrid', 'Please select plants first');
-        bar.style.display = 'none';
-        updateZoneCount();
-        return;
-    }
-
-    grid.innerHTML = '<div class="loading-text">Loading zones...</div>';
-
-    fetch('/organizations/ajax/get-zones-by-plants/?plant_ids=' + plantIds.join(','))
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            const zones = data.filter(function (zone) {
-                return allowedZoneIds.includes(zone.id);
-            });
-
-            grid.innerHTML = '';
-            if (!zones.length) {
-                grid.innerHTML = '<div class="loading-text">No zones in selected plants</div>';
-                bar.style.display = 'none';
-                updateZoneCount();
-                return;
-            }
-
-            const grouped = {};
-            zones.forEach(function (zone) {
-                if (!grouped[zone.plant_name]) {
-                    grouped[zone.plant_name] = [];
-                }
-                grouped[zone.plant_name].push(zone);
-            });
-
-            Object.keys(grouped).forEach(function (plantName) {
-                grid.appendChild(buildGroupHeader(plantName, 'industry'));
-                grouped[plantName].forEach(function (zone) {
-                    const item = buildCheckboxItem(
-                        'selected_zones',
-                        zone.id,
-                        'zone_' + zone.id,
-                        '<strong>' + zone.name + '</strong>' +
-                        (zone.code ? ' <small class="text-muted">(' + zone.code + ')</small>' : ''),
-                        'zone-checkbox',
-                        function () {
-                            updateZoneCount();
-                            loadLocationsForZones();
-                        }
-                    );
-
-                    if (selectedZoneIds.includes(zone.id)) {
-                        item.querySelector('input').checked = true;
-                    }
-
-                    grid.appendChild(item);
-                });
-            });
-
-            bar.style.display = 'flex';
-            updateZoneCount();
-            loadLocationsForZones();
-        })
-        .catch(function () {
-            grid.innerHTML = '<div class="loading-text text-danger">Error loading zones</div>';
-        });
-}
-
-function loadLocationsForZones() {
-    const zoneIds = getCheckedValues('.zone-checkbox');
-    const grid = document.getElementById('locationsGrid');
-    const bar = document.getElementById('locationSelectBar');
-
-    resetGrid('sublocationsGrid', 'Please select locations first');
-    document.getElementById('sublocationSelectBar').style.display = 'none';
-    updateSublocationCount();
-
-    if (!zoneIds.length) {
-        resetGrid('locationsGrid', 'Please select zones first');
-        bar.style.display = 'none';
-        updateLocationCount();
-        return;
-    }
-
-    grid.innerHTML = '<div class="loading-text">Loading locations...</div>';
-
-    fetch('/organizations/ajax/get-locations-by-zones/?zone_ids=' + zoneIds.join(','))
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            const locations = data.filter(function (location) {
-                return allowedLocationIds.includes(location.id);
-            });
-
-            grid.innerHTML = '';
-            if (!locations.length) {
-                grid.innerHTML = '<div class="loading-text">No locations in selected zones</div>';
-                bar.style.display = 'none';
-                updateLocationCount();
-                return;
-            }
-
-            const grouped = {};
-            locations.forEach(function (location) {
-                if (!grouped[location.zone_name]) {
-                    grouped[location.zone_name] = [];
-                }
-                grouped[location.zone_name].push(location);
-            });
-
-            Object.keys(grouped).forEach(function (zoneName) {
-                grid.appendChild(buildGroupHeader(zoneName, 'map-pin'));
-                grouped[zoneName].forEach(function (location) {
-                    const item = buildCheckboxItem(
-                        'selected_locations',
-                        location.id,
-                        'location_' + location.id,
-                        '<strong>' + location.name + '</strong>' +
-                        (location.code ? ' <small class="text-muted">(' + location.code + ')</small>' : ''),
-                        'location-checkbox',
-                        function () {
-                            updateLocationCount();
-                            loadSublocationsForLocations();
-                        }
-                    );
-
-                    if (selectedLocationIds.includes(location.id)) {
-                        item.querySelector('input').checked = true;
-                    }
-
-                    grid.appendChild(item);
-                });
-            });
-
-            bar.style.display = 'flex';
-            updateLocationCount();
-            loadSublocationsForLocations();
-        })
-        .catch(function () {
-            grid.innerHTML = '<div class="loading-text text-danger">Error loading locations</div>';
-        });
-}
-
-function loadSublocationsForLocations() {
-    const locationIds = getCheckedValues('.location-checkbox');
-    const grid = document.getElementById('sublocationsGrid');
-    const bar = document.getElementById('sublocationSelectBar');
-
-    if (!locationIds.length) {
-        resetGrid('sublocationsGrid', 'Please select locations first');
-        bar.style.display = 'none';
-        updateSublocationCount();
-        return;
-    }
-
-    grid.innerHTML = '<div class="loading-text">Loading sub-locations...</div>';
-
-    fetch('/organizations/ajax/get-sublocations-by-locations/?location_ids=' + locationIds.join(','))
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            const sublocations = data.filter(function (sublocation) {
-                return allowedSublocationIds.includes(sublocation.id);
-            });
-
-            grid.innerHTML = '';
-            if (!sublocations.length) {
-                grid.innerHTML = '<div class="loading-text">No sub-locations in selected locations</div>';
-                bar.style.display = 'none';
-                updateSublocationCount();
-                return;
-            }
-
-            const grouped = {};
-            sublocations.forEach(function (sublocation) {
-                if (!grouped[sublocation.location_name]) {
-                    grouped[sublocation.location_name] = [];
-                }
-                grouped[sublocation.location_name].push(sublocation);
-            });
-
-            Object.keys(grouped).forEach(function (locationName) {
-                grid.appendChild(buildGroupHeader(locationName, 'map-marker-alt'));
-                grouped[locationName].forEach(function (sublocation) {
-                    const item = buildCheckboxItem(
-                        'selected_sublocations',
-                        sublocation.id,
-                        'sublocation_' + sublocation.id,
-                        sublocation.name + (sublocation.code ? ' <small class="text-muted">(' + sublocation.code + ')</small>' : ''),
-                        'sublocation-checkbox',
-                        function () {
-                            updateSublocationCount();
-                        }
-                    );
-
-                    if (selectedSublocationIds.includes(sublocation.id)) {
-                        item.querySelector('input').checked = true;
-                    }
-
-                    grid.appendChild(item);
-                });
-            });
-
-            bar.style.display = 'flex';
-            updateSublocationCount();
-        })
-        .catch(function () {
-            grid.innerHTML = '<div class="loading-text text-danger">Error loading sub-locations</div>';
-        });
-}
-
-$(document).ready(function() {
-
-    {% if schedule.is_dynamic_area_assignment %}
-        loadPlants();
-    {% endif %}
-
-    // Auto-resize textareas
-    $('textarea').each(function() {
-        this.setAttribute('style', 'height:' + (this.scrollHeight) + 'px;overflow-y:hidden;');
-    }).on('input', function() {
-        this.style.height = 'auto';
-        this.style.height = (this.scrollHeight) + 'px';
+  if ($('#scopeBody').length) {
+    var serverErrors = json('scopeErrors');
+    levels.forEach(function (lv, i) {
+      var $bar = $('<div class="select-all-bar">');
+      [['Select All', true], ['Deselect All', false]].forEach(function (b) {
+        $('<button type="button" class="btn btn-sm btn-outline-primary">').text(b[0])
+          .on('click', function () {
+            $('#' + lv.key + 'Grid input').prop('checked', b[1]);
+            load(i + 1);
+          }).appendTo($bar);
+      });
+      $('#scopeBody').append($('<div class="mb-4">').append(
+        $('<div class="font-weight-bold mb-2">').text(lv.title),
+        $bar,
+        $('<div class="checkbox-grid">').attr('id', lv.key + 'Grid'),
+        $('<div class="field-error text-danger small mt-1">').attr('id', lv.key + 'Error')
+          .text(serverErrors['selected_' + lv.key] || '')
+      ));
     });
-    
-    var submitAction = 'submit';
-    $('button[name="form_action"]').on('click', function() {
-        submitAction = $(this).val();
+    load(0);
+  }
+
+  /* ---------- Photos ---------- */
+  var $photoGroup;
+  $form.on('click', '.add-photo-btn', function () {
+    $photoGroup = $(this).closest('.photo-group');
+    if (/Android|iPhone|iPad|iPod|Tablet/i.test(navigator.userAgent)) $('#photoModal').show();
+    else $photoGroup.find('.gallery-input')[0].click();
+  });
+
+  $('#photoModal button').on('click', function () {
+    $('#photoModal').hide();
+    var source = $(this).data('source');
+    if (source) $photoGroup.find(source)[0].click();
+  });
+
+  $form.on('change', '.camera-input', function () {
+    if (!this.files[0]) return;
+    var transfer = new DataTransfer();
+    transfer.items.add(this.files[0]);
+    var $gallery = $(this).siblings('.gallery-input');
+    $gallery[0].files = transfer.files;
+    $gallery.trigger('change');
+  });
+
+  $form.on('change', '.gallery-input', function () {
+    var $group = $(this).closest('.photo-group');
+    $group.find('.field-error').text('');
+    if (!this.files[0]) return;
+    $group.find('.preview').empty().append(
+      $('<img alt="Selected photo" style="width:120px;height:120px;object-fit:cover;border-radius:6px;">')
+        .attr('src', URL.createObjectURL(this.files[0]))
+    );
+  });
+
+  /* ---------- Submit (this form only, so logout is not affected) ---------- */
+  $form.on('submit', function (e) {
+    var submitter = e.originalEvent && e.originalEvent.submitter;
+    if (submitter && submitter.value === 'draft') return;   // drafts need no checks
+
+    var $errors = $();
+    function fail($group, text) {
+      $errors = $errors.add($group.find('.field-error').first().text(text));
+    }
+    $form.find('.field-error').text('');
+
+    if ($('#scopeBody').length) {
+      levels.forEach(function (lv) {
+        var $boxes = $('#' + lv.key + 'Grid input');
+        if ((lv.key === 'plants' || $boxes.length) && !$boxes.filter(':checked').length) {
+          fail($('#' + lv.key + 'Grid').parent(), 'Please select at least one.');
+        }
+      });
+    }
+
+    $form.find('.question-block').each(function () {
+      var $q = $(this);
+      var $answer = $q.find('.answer-group [name^="question_"]');
+      var value = $answer.is(':radio') ? $answer.filter(':checked').val() : $answer.val();
+      if ($q.data('mandatory') && !$.trim(value || '')) fail($q.find('.answer-group'), 'This answer is required.');
+
+      var $remarks = $q.find('.remarks-group textarea');
+      if ($remarks.length && !$.trim($remarks.val())) fail($q.find('.remarks-group'), 'Remarks are required.');
+
+      var $photo = $q.find('.photo-group');
+      if ($photo.data('required') && !$photo.data('draft') && !$photo.find('.gallery-input')[0].files.length) {
+        fail($photo, 'Photo evidence is required.');
+      }
     });
 
-    function setFieldError(fieldName, message) {
-        var $field = $('[name="' + fieldName + '"]');
-        if ($field.attr('type') === 'radio') {
-            $('[data-question-group="' + fieldName.replace('question_', '') + '"]').addClass('border border-danger rounded p-2');
-            $('#error_' + fieldName).text(message);
-            return;
-        }
-        $field.addClass('is-invalid');
-        $('#error_' + fieldName).text(message).show();
+    if ($errors.length) {
+      e.preventDefault();
+      $errors[0].parentNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      alert('Please fill in the highlighted required fields.');
+    } else if (!confirm('Submit this inspection? This action cannot be changed later.')) {
+      e.preventDefault();
     }
-
-    function clearFieldError(fieldName) {
-        var $field = $('[name="' + fieldName + '"]');
-        if ($field.attr('type') === 'radio') {
-            $('[data-question-group="' + fieldName.replace('question_', '') + '"]').removeClass('border border-danger rounded p-2');
-            $('#error_' + fieldName).text('');
-            return;
-        }
-        $field.removeClass('is-invalid');
-        $('#error_' + fieldName).text('').hide();
-    }
-
-    function setScopeError(key, message) {
-        $('#' + key + 'Error').text(message);
-        // Add visual highlight to the grid
-        var gridId = key + 'Grid';
-        var gridEl = document.getElementById(gridId);
-        if (gridEl) {
-            gridEl.classList.add('border', 'border-danger', 'rounded', 'p-2');
-        }
-    }
-
-    function clearScopeError(key) {
-        $('#' + key + 'Error').text('');
-        // Remove visual highlight from the grid
-        var gridId = key + 'Grid';
-        var gridEl = document.getElementById(gridId);
-        if (gridEl) {
-            gridEl.classList.remove('border', 'border-danger', 'rounded', 'p-2');
-        }
-    }
-
-    $('form').submit(function(e) {
-        if (submitAction === 'draft') {
-            return true;
-        }
-
-        var hasErrors = false;
-
-        clearScopeError('plants');
-        clearScopeError('zones');
-        clearScopeError('locations');
-        clearScopeError('sublocations');
-        $('[id^="error_question_"], [id^="error_remarks_"], [id^="error_photo_"]').text('').hide();
-        $('[name^="question_"], [name^="remarks_"]').removeClass('is-invalid');
-        $('[data-question-group]').removeClass('border border-danger rounded p-2');
-
-        {% if schedule.is_dynamic_area_assignment %}
-
-            if (!document.querySelectorAll('.plant-checkbox:checked').length) {
-                setScopeError('plants', 'Please select at least one plant.');
-                hasErrors = true;
-            }
-
-            if (document.querySelectorAll('.zone-checkbox').length &&
-                !document.querySelectorAll('.zone-checkbox:checked').length) {
-                setScopeError('zones', 'Please select at least one zone.');
-                hasErrors = true;
-            }
-
-            if (document.querySelectorAll('.location-checkbox').length &&
-                !document.querySelectorAll('.location-checkbox:checked').length) {
-                setScopeError('locations', 'Please select at least one location.');
-                hasErrors = true;
-            }
-
-            if (document.querySelectorAll('.sublocation-checkbox').length &&
-                !document.querySelectorAll('.sublocation-checkbox:checked').length) {
-                setScopeError('sublocations', 'Please select at least one sub-location.');
-                hasErrors = true;
-            }
-
-        {% endif %}
-
-        {% for category, questions in questions_by_category.items %}
-            {% for tq in questions %}
-                {% if tq.is_mandatory %}
-                    {% if tq.question.question_type == 'YES_NO' %}
-                        if (!$('input[name="question_{{ tq.question.id }}"]:checked').length) {
-                            setFieldError('question_{{ tq.question.id }}', 'This answer is required.');
-                            hasErrors = true;
-                        }
-                    {% else %}
-                        if (!$('[name="question_{{ tq.question.id }}"]').val()) {
-                            setFieldError('question_{{ tq.question.id }}', 'This answer is required.');
-                            hasErrors = true;
-                        }
-                    {% endif %}
-                {% endif %}
-
-                {% if tq.question.is_remarks_mandatory %}
-                    if (!$('[name="remarks_{{ tq.question.id }}"]').val().trim()) {
-                        setFieldError('remarks_{{ tq.question.id }}', 'Remarks are required.');
-                        hasErrors = true;
-                    }
-                {% endif %}
-
-                {% if tq.question.is_photo_required %}
-                    var photoInput{{ tq.question.id }} = document.getElementById('photo_{{ tq.question.id }}');
-                    var photoPreview{{ tq.question.id }} = document.getElementById('preview_{{ tq.question.id }}');
-                    if (!photoInput{{ tq.question.id }}.files.length && photoPreview{{ tq.question.id }}.dataset.hasDraftPhoto !== '1') {
-                        $('#error_photo_{{ tq.question.id }}').text('Photo evidence is required.').show();
-                        hasErrors = true;
-                    }
-                {% endif %}
-            {% endfor %}
-        {% endfor %}
-
-        if (hasErrors) {
-            e.preventDefault();
-            var firstError = document.querySelector('.is-invalid, [data-question-group].border-danger, #plantsError:not(:empty), #zonesError:not(:empty), #locationsError:not(:empty), #sublocationsError:not(:empty)');
-            if (firstError) {
-                firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            return false;
-        }
-    });
-});
-
-let currentQuestionId = null;
-
-function handleInspectionPhotoClick(questionId) {
-    currentQuestionId = questionId;
-
-    if (isMobileOrTablet()) {
-        document.getElementById("photoOptionModal").style.display = "block";
-    } else {
-        openGallery();
-    }
-}
-
-function closePhotoModal() {
-    document.getElementById("photoOptionModal").style.display = "none";
-}
-
-function openCamera() {
-    closePhotoModal();
-    document.getElementById(`photo_${currentQuestionId}_camera`).click();
-}
-
-function openGallery() {
-    closePhotoModal();
-    document.getElementById(`photo_${currentQuestionId}`).click();
-}
-
-function isMobileOrTablet() {
-    return /Android|iPhone|iPad|iPod|Tablet/i.test(navigator.userAgent);
-}
-
-$('#openCameraBtn').click(openCamera);
-$('#openGalleryBtn').click(openGallery);
-
-
-$(document).on('change', '[id$="_camera"]', function() {
-    const file = this.files[0];
-    if (!file) return;
-
-    const id = this.id.replace('_camera', '');
-    const galleryInput = document.getElementById(id);
-
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(file);
-    galleryInput.files = dataTransfer.files;
-
-    $(galleryInput).trigger('change');
-});
-
-
-$(document).on('change', '.inspection-photo-input', function() {
-    const input = this;
-    const id = input.id.replace('photo_', '');
-    const previewId = `preview_${id}`;
-    $(`#error_photo_${id}`).text('').hide();
-
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            $(`#${previewId}`).html(`
-                <img src="${e.target.result}" 
-                     style="width:120px;height:120px;object-fit:cover;border-radius:6px;">
-                <small class="d-block text-muted mt-1">Ready to save with this draft.</small>
-            `);
-            document.getElementById(previewId).dataset.hasDraftPhoto = '1';
-        };
-        reader.readAsDataURL(input.files[0]);
-    }
+  });
 });
 </script>
 {% endblock %}

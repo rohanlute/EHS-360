@@ -91,7 +91,7 @@
     </div>
 
     <ol class="sd-rail">
-      <li class="done">Created<small>{{ schedule.created_at|date:"d M Y H:i" }}</small></li>
+      <li class="done">Scheduled<small>{{ schedule.created_at|date:"d M Y H:i" }}</small></li>
       {% if schedule.reminder_sent %}<li class="done">Reminder sent<small>{{ schedule.reminder_sent_at|date:"d M Y H:i" }}</small></li>{% endif %}
       <li {% if schedule.started_at %}class="done"{% endif %}>Started<small>{% if schedule.started_at %}{{ schedule.started_at|date:"d M Y H:i" }}{% else %}Not started yet{% endif %}</small></li>
       <li {% if schedule.closed_at %}class="done"{% endif %}>Completed<small>{% if schedule.closed_at %}{{ schedule.closed_at|date:"d M Y H:i" }}{% else %}Not completed yet{% endif %}</small></li>

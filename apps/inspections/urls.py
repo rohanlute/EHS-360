@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 
 app_name = 'inspections'
+from .audit import schedule_audit_log
 
 urlpatterns = [
     # Dashboard
@@ -84,4 +85,6 @@ urlpatterns = [
     path('ajax/get-questions/', views.get_questions_by_category, name='get_questions_by_category'),
     path('ajax/get-template-inspection-type/', views.get_template_inspection_type, name='get_template_inspection_type'),
     path('schedules/<int:pk>/clone/', views.schedule_clone, name='schedule_clone'),
+    
+    path('schedules/<int:pk>/audit-log/', schedule_audit_log, name='schedule_audit_log'),
 ]

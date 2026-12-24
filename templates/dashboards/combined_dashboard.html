@@ -353,7 +353,13 @@
       <div class="card-body pt-2"><div id="riskDist"></div></div>
     </div>
   </div>
-
+<div class="card ehs-card ehs-chart mb-3" id="hazardCategoryCard">
+  <div class="ehs-charthead">
+    <div><h3>Hazard category</h3><p>Hazards by category</p></div>
+    <span class="ehs-badge">Category</span>
+  </div>
+  <div class="card-body pt-2"><div id="hazardCategory"></div></div>
+</div>
   <div class="ehs-grid2">
     <div class="card ehs-card ehs-chart">
       <div class="ehs-charthead"><div><h3>Plant-wise open actions</h3><p>Compare workload across sites</p></div><span class="ehs-badge">Click a plant to filter</span></div>
@@ -405,8 +411,8 @@
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=22"></script>
+<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=25"></script>
 <script src="{% static 'dashboards/js/ehs-reports-engine.js' %}?v=15"></script>
 <script src="{% static 'dashboards/js/ehs-reports-view.js' %}?v=15"></script>
-<script src="{% static 'dashboards/js/ehs-interactive.js' %}?v=16"></script>
+<script src="{% static 'dashboards/js/ehs-interactive.js' %}?v=18"></script>
 {% endblock %}

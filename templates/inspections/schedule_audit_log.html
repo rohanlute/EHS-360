@@ -1,0 +1,102 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Audit Log - {{ schedule.schedule_code }}{% endblock %}
+{% block page_title %}Audit Log{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'inspections:schedule_list' %}">Schedules</a></li>
+<li class="breadcrumb-item"><a href="{% url 'inspections:schedule_detail' schedule.pk %}">{{ schedule.schedule_code }}</a></li>
+<li class="breadcrumb-item active">Audit Log</li>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .al { max-width: 960px; margin: 0 auto; color: #1f2d3d; }
+  .al-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .al-head h2 { font-size: 1.35rem; font-weight: 700; margin: 0 0 4px; }
+  .al-head p { margin: 0; color: #5b6b7c; }
+  .al-status { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 4px; background: #e7eef6; color: #1f2d3d; font-size: .8rem; font-weight: 600; }
+
+  .al-miles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); background: #fff; border: 1px solid #dde3ea; border-radius: 8px; margin-bottom: 24px; overflow: hidden; }
+  .al-mile { padding: 14px 18px; border-top: 4px solid #cbd3dc; border-right: 1px solid #eef1f4; }
+  .al-mile.done { border-top-color: #1e7e4f; }
+  .al-mile small { display: block; color: #5b6b7c; }
+  .al-mile strong { display: block; font-size: 1rem; margin: 2px 0; }
+
+  .al-day { margin: 20px 0 10px; font-size: .95rem; font-weight: 700; }
+  .al-item { display: grid; grid-template-columns: 80px 36px 1fr; gap: 12px; position: relative; padding-bottom: 14px; }
+  .al-item:not(:last-child)::before { content: ""; position: absolute; left: 109px; top: 36px; bottom: 0; width: 2px; background: #dde3ea; }
+  .al-time { text-align: right; padding-top: 8px; font-size: .85rem; color: #5b6b7c; white-space: nowrap; }
+  .al-dot { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--c, #5b6b7c); }
+  .al-card { background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 10px 16px; min-width: 0; overflow-wrap: anywhere; }
+  .al-card h6 { margin: 0 0 2px; font-weight: 700; color: var(--c, #1f2d3d); }
+  .al-by { font-size: .9rem; }
+  .al-none { color: #8592a0; font-style: italic; }
+  .al-detail { margin-top: 8px; padding: 8px 12px; background: #f5f7f9; border-radius: 6px; font-size: .85rem; line-height: 1.7; }
+
+  .a-CREATED { --c: #1f5fbf; }
+  .a-UPDATED { --c: #6b4fbb; }
+  .a-STARTED { --c: #b56a00; }
+  .a-DRAFT_SAVED { --c: #5b6b7c; }
+  .a-COMPLETED { --c: #1e7e4f; }
+  .a-RESTARTED { --c: #00798a; }
+  .a-CANCELLED { --c: #b3261e; }
+  .a-REMINDER { --c: #8a6d00; }
+
+  @media (max-width: 575px) {
+    .al-item { grid-template-columns: 36px 1fr; }
+    .al-item:not(:last-child)::before { left: 17px; }
+    .al-time { grid-column: 2; grid-row: 1; text-align: left; padding: 0; }
+    .al-dot { grid-column: 1; grid-row: 1 / span 2; }
+    .al-card { grid-column: 2; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="al">
+  <div class="al-head">
+    <div>
+      <h2>{{ schedule.template.template_name }}</h2>
+      <p>{{ schedule.schedule_code }} <span class="al-status">{{ schedule.get_status_display }}</span></p>
+    </div>
+    <a href="{% url 'inspections:schedule_list' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="fas fa-arrow-left"></i> Back to schedules
+    </a>
+  </div>
+
+  <div class="al-miles">
+    {% for title, e in milestones %}
+    <div class="al-mile {% if e %}done{% endif %}">
+      <small>{{ title }}</small>
+      {% if e %}
+        <strong>{% if e.user %}{{ e.user.get_full_name|default:e.user.username }}{% else %}Not recorded{% endif %}</strong>
+        <small>{{ e.when|date:"d M Y, h:i A" }}</small>
+      {% else %}
+        <strong class="al-none">Not yet</strong>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% for e in events %}
+    {% ifchanged %}<div class="al-day">{{ e.when|date:"l, d F Y" }}</div>{% endifchanged %}
+    <div class="al-item a-{{ e.action }}">
+      <div class="al-time">{{ e.when|date:"h:i A" }}</div>
+      <div class="al-dot" aria-hidden="true">
+        <i class="fas {% if e.action == 'CREATED' %}fa-plus{% elif e.action == 'UPDATED' %}fa-pen{% elif e.action == 'STARTED' %}fa-play{% elif e.action == 'DRAFT_SAVED' %}fa-save{% elif e.action == 'COMPLETED' %}fa-check{% elif e.action == 'RESTARTED' %}fa-redo{% elif e.action == 'CANCELLED' %}fa-times{% else %}fa-bell{% endif %}"></i>
+      </div>
+      <div class="al-card">
+        <h6>{{ e.label }}</h6>
+        <div class="al-by">
+          {% if e.user %}by <strong>{{ e.user.get_full_name|default:e.user.username }}</strong>
+          {% else %}<span class="al-none">Person not recorded</span>{% endif %}
+        </div>
+        {% if e.detail %}<div class="al-detail">{{ e.detail|linebreaksbr }}</div>{% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="al-card text-center al-none">No activity recorded for this schedule yet.</div>
+  {% endfor %}
+</div>
+{% endblock %}
