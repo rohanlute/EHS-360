@@ -167,8 +167,13 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from .dashboard_service import build_dashboard, build_options, build_records
-
-
+from apps.dashboards.dashboard_service import dashboard_queryset
+def get_queryset(self):
+    if self.request.GET.get('dash'):
+        ids = dashboard_queryset('Hazard', self.request.user, self.request.GET).values('pk')
+        return (Hazard.objects.filter(pk__in=ids)
+                .select_related('plant', 'location', 'reported_by')
+                .order_by('-incident_datetime'))
 class CombinedDashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'dashboards/combined_dashboard.html'
 

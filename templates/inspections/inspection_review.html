@@ -1,5 +1,8 @@
 {% extends 'base/base.html' %}
-{% block page_title %}{% endblock %}
+{% load static %}
+
+{% block title %}Inspection Review{% endblock %}
+{% block page_title %}Inspection Review{% endblock %}
 
 {% block breadcrumb %}
 <li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
@@ -8,368 +11,911 @@
 <li class="breadcrumb-item active">Review</li>
 {% endblock %}
 
-{% block extra_css %}
-<style>
-    .response-card.border-success { border-left: 4px solid #28a745 !important; }
-    .response-card.border-danger { border-left: 4px solid #dc3545 !important; }
-    .response-card.border-secondary { border-left: 4px solid #6c757d !important; }
-
-    .response-photo {
-        max-height: 120px;
-        max-width: 100%;
-        border-radius: 8px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        cursor: pointer;
-        transition: transform 0.2s;
-    }
-    .response-photo:hover {
-        transform: scale(1.05);
-    }
-</style>
-{% endblock %}
-
 {% block content %}
-<div class="container-fluid py-4">
+<div class="rv-page">
     <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="card mb-4 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap">
-                        <div>
-                            <h4 class="mb-1">Inspection Review</h4>
-                            <p class="text-muted mb-0">
-                                {{ schedule.schedule_code }} - {{ schedule.template.template_name }}
-                            </p>
-                        </div>
-                        <div class="text-end mt-2 mt-md-0">
-                            <h5 class="mb-1">
-                                Compliance Score: 
-                                <span class="badge bg-{% if compliance_score >= 80 %}success{% elif compliance_score >= 60 %}warning text-dark{% else %}danger{% endif %}" style="font-size: 1rem;">
-                                    {{ compliance_score|floatformat:2 }}%
-                                </span>
-                            </h5>
-                            <small class="text-muted">
-                                Submitted by: {{ submission.submitted_by.get_full_name }}
-                                <br>
-                                Date: {{ submission.submitted_at|date:"d M Y, h:i A" }}
-                            </small>
+
+        <!-- ========================================================= -->
+        <!-- LEFT: MAIN REPORT                                         -->
+        <!-- ========================================================= -->
+        <div class="col-lg-8 mb-4">
+
+            <!-- Top Banner -->
+            <div class="rv-banner mb-3">
+                <div class="rv-banner-left">
+                    <div class="rv-kicker">INSPECTION REPORT</div>
+                    <h4 class="rv-title mb-1">{{ schedule.template.template_name }}</h4>
+                    <div class="rv-sub">
+                        <span class="rv-code">{{ schedule.schedule_code }}</span>
+                        <span class="rv-dot">•</span>
+                        <span>{{ schedule.get_status_display }}</span>
+                        <span class="rv-dot">•</span>
+                        <span>{{ submission.submitted_at|date:"d M Y, h:i A" }}</span>
+                    </div>
+                </div>
+                <div class="rv-banner-right">
+                    <div class="rv-avatar">
+                        {{ submission.submitted_by.get_full_name|slice:":1"|upper|default:"U" }}
+                    </div>
+                    <div class="rv-submitter">
+                        <div class="rv-submitter-label">Submitted By</div>
+                        <div class="rv-submitter-name">
+                            {{ submission.submitted_by.get_full_name|default:submission.submitted_by.username }}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Statistics -->
-            <div class="row mb-4">
-                <div class="col-md-3 col-6 mb-3">
-                    <div class="card text-center h-100 shadow-sm">
-                        <div class="card-body">
-                            <h3 class="text-primary fw-bold">{{ template_questions_count }}</h3>
-                            <p class="mb-0 text-muted">Total Questions</p>
-                        </div>
+            <!-- Report list -->
+            <div class="rv-card mb-3">
+                <div class="rv-card-head">
+                    <div class="rv-card-title">
+                        <i class="fas fa-list-ul mr-2"></i>Full Inspection Report
+                    </div>
+                    <div class="rv-legend">
+                        <span class="lg lg-yes"><i class="fas fa-circle"></i> Yes</span>
+                        <span class="lg lg-no"><i class="fas fa-circle"></i> No</span>
+                        <span class="lg lg-na"><i class="fas fa-circle"></i> N/A</span>
                     </div>
                 </div>
-                <div class="col-md-3 col-6 mb-3">
-                    <div class="card text-center h-100 shadow-sm">
-                        <div class="card-body">
-                            <h3 class="text-success fw-bold">{{ yes_count }}</h3>
-                            <p class="mb-0 text-muted">Compliant (Yes)</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-3 col-6 mb-3">
-                    <div class="card text-center h-100 shadow-sm">
-                        <div class="card-body">
-                            <h3 class="text-danger fw-bold">{{ no_count }}</h3>
-                            <p class="mb-0 text-muted">Non-Compliant (No)</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-3 col-6 mb-3">
-                    <div class="card text-center h-100 shadow-sm">
-                        <div class="card-body">
-                            <h3 class="text-secondary fw-bold">{{ na_count }}</h3>
-                            <p class="mb-0 text-muted">Not Applicable</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
-            <div class="row mb-4">
-                <div class="col-lg-6 mb-3">
-                    <div class="card shadow-sm h-100">
-                        <div class="card-header bg-light">
-                            <h5 class="mb-0"><i class="fas fa-info-circle text-primary"></i> Inspection Details</h5>
-                        </div>
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Schedule Code</strong>
-                                    <div class="text-muted">{{ schedule.schedule_code }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Status</strong>
-                                    <div class="text-muted">{{ schedule.get_status_display }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Template</strong>
-                                    <div class="text-muted">{{ schedule.template.template_name }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Department</strong>
-                                    <div class="text-muted">{{ schedule.department.name|default:"-" }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Scheduled Date</strong>
-                                    <div class="text-muted">{{ schedule.scheduled_date|date:"d M Y" }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Due Date</strong>
-                                    <div class="text-muted">{{ schedule.due_date|date:"d M Y" }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Assigned To</strong>
-                                    <div class="text-muted">{{ schedule.assigned_to.get_full_name|default:schedule.assigned_to.username }}</div>
-                                </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Submitted At</strong>
-                                    <div class="text-muted">{{ submission.submitted_at|date:"d M Y, h:i A" }}</div>
-                                </div>
-                            </div>
-                            {% if schedule.assignment_notes %}
-                                <div class="alert alert-light border mt-2 mb-0">
-                                    <strong>Assignment Notes:</strong> {{ schedule.assignment_notes }}
-                                </div>
-                            {% endif %}
-                            {% if submission.remarks %}
-                                <div class="alert alert-info mt-3 mb-0">
-                                    <strong>Overall Submission Remarks:</strong> {{ submission.remarks }}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-6 mb-3">
-                    <div class="card shadow-sm h-100">
-                        <div class="card-header bg-light">
-                            <h5 class="mb-0"><i class="fas fa-map-marker-alt text-primary"></i> Inspection Scope</h5>
-                        </div>
-                        <div class="card-body">
-                            <div class="mb-3">
-                                <strong>Plants</strong>
-                                <div class="mt-2">
-                                    {% for plant in plants %}
-                                        <span class="badge bg-info text-dark me-1 mb-1">{{ plant.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted">-</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <strong>Zones</strong>
-                                <div class="mt-2">
-                                    {% for zone in zones %}
-                                        <span class="badge bg-light text-dark border me-1 mb-1">{{ zone.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted">-</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <strong>Locations</strong>
-                                <div class="mt-2">
-                                    {% for location in locations %}
-                                        <span class="badge bg-light text-dark border me-1 mb-1">{{ location.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted">-</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                            <div class="mb-0">
-                                <strong>Sub-Locations</strong>
-                                <div class="mt-2">
-                                    {% for sublocation in sublocations %}
-                                        <span class="badge bg-light text-dark border me-1 mb-1">{{ sublocation.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted">-</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Full List of All Responses -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-light">
-                    <h5 class="mb-0">
-                        <i class="fas fa-list-ul text-primary"></i>
-                        Full Inspection Report
-                    </h5>
-                </div>
-                <div class="card-body">
+                <div class="rv-card-body">
                     {% if responses_by_category %}
                         {% for category, responses in responses_by_category.items %}
-                            <div class="mb-4">
-                                <h6 class="border-bottom pb-2 mb-3 fw-bold text-dark">
-                                    {{ category.category_name }}
-                                </h6>
-                                
-                                {% for response in responses %}
-                                    <div class="card mb-3 response-card border-{% if response.answer == 'Yes' %}success{% elif response.answer == 'No' %}danger{% else %}secondary{% endif %}">
-                                        <div class="card-body">
-                                            <div class="row align-items-center">
-                                                <div class="col-md-8">
-                                                    <p class="mb-2">
-                                                        <strong class="text-primary">{{ response.question.question_code }}:</strong>
-                                                        {{ response.question.question_text }}
-                                                        {% if response.question.is_critical %}
-                                                            <span class="badge bg-danger ms-2"><i class="fas fa-star"></i> Critical</span>
-                                                        {% endif %}
-                                                    </p>
-
-                                                    <div class="mb-2">
-                                                        <strong>Answer -</strong> {{ response.answer|default:"-" }}
-                                                    </div>
-                                                    
-                                                    {% if response.remarks %}
-                                                        <div class="alert alert-light py-2 mb-2 border-start border-4 border-info">
-                                                            <strong><i class="fas fa-comment-dots"></i> Remarks:</strong> {{ response.remarks }}
-                                                        </div>
-                                                    {% endif %}
-
-                                                    {% if response.specific_location %}
-                                                        <div class="small text-muted mb-2">
-                                                            <strong><i class="fas fa-map-pin"></i> Specific Location:</strong> {{ response.specific_location }}
-                                                        </div>
-                                                    {% endif %}
-
-                                                    <div class="small text-muted">
-                                                        <strong>Answered At:</strong> {{ response.answered_at|date:"d M Y, h:i A" }}
-                                                    </div>
-
-                                                    {% if response.answer == 'No' and response.assigned_to %}
-                                                        <div class="alert alert-warning py-2 mt-2 mb-2">
-                                                            <strong><i class="fas fa-user-check"></i> Assigned To:</strong> {{ response.assigned_to.get_full_name|default:response.assigned_to.username }}
-                                                            {% if response.assigned_at %}
-                                                                <br><strong>Assigned At:</strong> {{ response.assigned_at|date:"d M Y, h:i A" }}
-                                                            {% endif %}
-                                                            {% if response.assigned_by %}
-                                                                <br><strong>Assigned By:</strong> {{ response.assigned_by.get_full_name|default:response.assigned_by.username }}
-                                                            {% endif %}
-                                                            {% if response.assignment_remarks %}
-                                                                <br><strong>Assignment Remarks:</strong> {{ response.assignment_remarks }}
-                                                            {% endif %}
-                                                        </div>
-                                                    {% endif %}
-
-                                                    {% if response.converted_to_hazard %}
-                                                        <div class="small text-danger mt-2">
-                                                            <strong><i class="fas fa-exclamation-triangle"></i> Converted to Hazard:</strong>
-                                                            {{ response.converted_to_hazard.report_number }}
-                                                        </div>
-                                                    {% endif %}
-                                                    
-                                                    {% if response.question.reference_standard %}
-                                                        <small class="text-muted d-block mt-2">
-                                                            <i class="fas fa-book"></i>
-                                                            Reference: {{ response.question.reference_standard }}
-                                                        </small>
-                                                    {% endif %}
-
-                                                    {% if response.question.guidance_notes %}
-                                                        <small class="text-muted d-block mt-1">
-                                                            <i class="fas fa-lightbulb"></i>
-                                                            Guidance: {{ response.question.guidance_notes }}
-                                                        </small>
-                                                    {% endif %}
-                                                </div>
-                                                
-                                                <div class="col-md-4 text-center text-md-end">
-
-                                                    {% if response.photo %}
-                                                        <a href="{{ response.photo.url }}" target="_blank" title="Click to view full image">
-                                                            <img src="{{ response.photo.url }}" 
-                                                                 class="img-thumbnail response-photo mt-2" 
-                                                                 alt="Evidence Photo">
-                                                        </a>
-                                                    {% else %}
-                                                        <p class="text-muted">No evidence photo provided.</p>
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                {% endfor %}
+                        <div class="rv-cat">
+                            <div class="rv-cat-head">
+                                <i class="fas fa-folder-open mr-2"></i>
+                                <span>{{ category.category_name }}</span>
+                                <span class="rv-cat-count">{{ responses|length }}</span>
                             </div>
+
+                            {% for response in responses %}
+                            <div class="rv-row
+                                {% if response.answer == 'Yes' %}rv-yes
+                                {% elif response.answer == 'No' %}rv-no
+                                {% else %}rv-na{% endif %}">
+
+                                <div class="rv-row-main">
+                                    <div class="rv-q-line">
+                                        <span class="rv-q-code">{{ response.question.question_code }}</span>
+                                        <span class="rv-q-text">{{ response.question.question_text }}</span>
+                                        {% if response.question.is_critical %}
+                                            <span class="rv-crit"><i class="fas fa-star mr-1"></i>Critical</span>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="rv-answer-line">
+                                        {% if response.answer == 'Yes' %}
+                                            <span class="rv-badge rv-badge-yes"><i class="fas fa-check mr-1"></i>Yes</span>
+                                        {% elif response.answer == 'No' %}
+                                            <span class="rv-badge rv-badge-no"><i class="fas fa-times mr-1"></i>No</span>
+                                        {% else %}
+                                            <span class="rv-badge rv-badge-na"><i class="fas fa-minus mr-1"></i>{{ response.answer|default:"—" }}</span>
+                                        {% endif %}
+
+                                        {% if response.specific_location %}
+                                            <span class="rv-inline-meta"><i class="fas fa-map-pin mr-1"></i>{{ response.specific_location }}</span>
+                                        {% endif %}
+                                        <span class="rv-inline-meta"><i class="far fa-clock mr-1"></i>{{ response.answered_at|date:"d M Y, h:i A" }}</span>
+                                    </div>
+
+                                    {% if response.remarks %}
+                                    <div class="rv-remark">
+                                        <i class="fas fa-comment-dots mr-1"></i>{{ response.remarks }}
+                                    </div>
+                                    {% endif %}
+
+                                    {% if response.answer == 'No' and response.assigned_to %}
+                                    <div class="rv-assign">
+                                        <i class="fas fa-user-check mr-1"></i>
+                                        Assigned to <strong>{{ response.assigned_to.get_full_name|default:response.assigned_to.username }}</strong>
+                                        {% if response.assigned_at %}· {{ response.assigned_at|date:"d M Y, h:i A" }}{% endif %}
+                                        {% if response.assignment_remarks %}<div class="rv-assign-note">“{{ response.assignment_remarks }}”</div>{% endif %}
+                                    </div>
+                                    {% endif %}
+
+                                    {% if response.converted_to_hazard %}
+                                    <div class="rv-hazard-pill">
+                                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                                        Converted to Hazard: {{ response.converted_to_hazard.report_number }}
+                                    </div>
+                                    {% endif %}
+
+                                    {% if response.question.reference_standard or response.question.guidance_notes %}
+                                    <div class="rv-footnotes">
+                                        {% if response.question.reference_standard %}
+                                            <div><i class="fas fa-book mr-1"></i>Reference: {{ response.question.reference_standard }}</div>
+                                        {% endif %}
+                                        {% if response.question.guidance_notes %}
+                                            <div><i class="fas fa-lightbulb mr-1"></i>Guidance: {{ response.question.guidance_notes }}</div>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="rv-row-photo">
+                                    {% if response.photo %}
+                                        <a href="{{ response.photo.url }}" target="_blank" title="Open full image">
+                                            <img src="{{ response.photo.url }}" class="rv-photo" alt="Evidence">
+                                        </a>
+                                    {% else %}
+                                        <div class="rv-no-photo"><i class="far fa-image"></i></div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
                         {% endfor %}
                     {% else %}
-                        <div class="alert alert-info">
+                        <div class="rv-empty">
                             <i class="fas fa-info-circle"></i>
-                            No questions were answered in this inspection submission.
+                            <div>No responses were recorded for this inspection.</div>
                         </div>
                     {% endif %}
                 </div>
             </div>
 
-            <!-- Generated Findings (No changes to this section) -->
+            <!-- Findings -->
             {% if findings %}
-                <div class="card mt-4 shadow-sm">
-                    <div class="card-header bg-warning text-dark">
-                        <h5 class="mb-0">
-                            <i class="fas fa-clipboard-list"></i>
-                            Auto-Generated Findings ({{ findings.count }})
-                        </h5>
+            <div class="rv-card">
+                <div class="rv-card-head">
+                    <div class="rv-card-title">
+                        <i class="fas fa-clipboard-list mr-2"></i>Auto-Generated Findings
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Finding Code</th>
-                                        <th>Question</th>
-                                        <th>Priority</th>
-                                        <th>Inspector Remarks</th>
-                                    </tr> 
-                                </thead>
-                                <tbody> 
-                                    {% for finding in findings %}
-                                        <tr>
-                                            <td><span class="badge bg-dark">{{ finding.finding_code }}</span></td>
-                                            <td>
-                                                <strong class="d-block">{{ finding.question.question_code }}</strong>
-                                                <small>{{ finding.question.question_text }}</small>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-{% if finding.priority == 'HIGH' %}danger{% elif finding.priority == 'MEDIUM' %}warning text-dark{% else %}info{% endif %}">
-                                                    {{ finding.get_priority_display }}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                {{ finding.review_response.remarks|default:"-" }}
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                    <span class="rv-pill rv-pill-warn">{{ findings.count }} findings</span>
+                </div>
+                <div class="rv-table-wrap">
+                    <table class="rv-table">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Question</th>
+                                <th>Priority</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for finding in findings %}
+                            <tr>
+                                <td><span class="rv-code-chip">{{ finding.finding_code }}</span></td>
+                                <td>
+                                    <strong>{{ finding.question.question_code }}</strong><br>
+                                    <small class="text-muted">{{ finding.question.question_text }}</small>
+                                </td>
+                                <td>
+                                    <span class="rv-prio
+                                        {% if finding.priority == 'HIGH' %}rv-prio-high
+                                        {% elif finding.priority == 'MEDIUM' %}rv-prio-medium
+                                        {% else %}rv-prio-low{% endif %}">
+                                        {{ finding.get_priority_display }}
+                                    </span>
+                                </td>
+                                <td>{{ finding.review_response.remarks|default:"—" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- RIGHT: STICKY SUMMARY SIDEBAR                             -->
+        <!-- ========================================================= -->
+        <div class="col-lg-4 mb-4">
+            <div class="rv-side">
+
+                <!-- Score Card -->
+                <div class="rv-card rv-score-card mb-3">
+                    <div class="rv-score-inner">
+                        <div class="rv-ring
+                            {% if compliance_score >= 80 %}ring-good
+                            {% elif compliance_score >= 60 %}ring-warn
+                            {% else %}ring-bad{% endif %}"
+                            style="--pct: {{ compliance_score|floatformat:0 }};">
+                            <div class="rv-ring-inner">
+                                <div class="rv-ring-num">{{ compliance_score|floatformat:1 }}%</div>
+                                <div class="rv-ring-label">Score</div>
+                            </div>
+                        </div>
+                        <div class="rv-score-meta">
+                            <div class="rv-score-title">Compliance</div>
+                            <div class="rv-score-sub">
+                                {% if compliance_score >= 80 %}
+                                    Meets required standard
+                                {% elif compliance_score >= 60 %}
+                                    Below target — review needed
+                                {% else %}
+                                    Critical — immediate action
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
                 </div>
-            {% endif %}
 
-            <!-- Actions (No changes to this section) -->
-            <div class="card mt-4 shadow-sm">
-                <div class="card-body text-center">
-                    <a href="{% url 'inspections:my_inspections' %}" class="btn btn-secondary">
-                        <i class="fas fa-arrow-left"></i> Back to My Inspections
-                    </a>
-                    <a href="{% url 'inspections:schedule_detail' schedule.id %}" class="btn btn-primary">
-                        <i class="fas fa-info-circle"></i> View Schedule Details
-                    </a>
+                <!-- Counts -->
+                <div class="rv-card mb-3">
+                    <div class="rv-mini-grid">
+                        <div class="rv-mini rv-mini-total">
+                            <div class="rv-mini-val">{{ template_questions_count }}</div>
+                            <div class="rv-mini-lbl">Total</div>
+                        </div>
+                        <div class="rv-mini rv-mini-yes">
+                            <div class="rv-mini-val">{{ yes_count }}</div>
+                            <div class="rv-mini-lbl">Yes</div>
+                        </div>
+                        <div class="rv-mini rv-mini-no">
+                            <div class="rv-mini-val">{{ no_count }}</div>
+                            <div class="rv-mini-lbl">No</div>
+                        </div>
+                        <div class="rv-mini rv-mini-na">
+                            <div class="rv-mini-val">{{ na_count }}</div>
+                            <div class="rv-mini-lbl">N/A</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Details -->
+                <div class="rv-card mb-3">
+                    <div class="rv-card-head">
+                        <div class="rv-card-title">
+                            <i class="fas fa-info-circle mr-2"></i>Details
+                        </div>
+                    </div>
+                    <div class="rv-detail-list">
+                        <div class="rv-detail">
+                            <span class="rv-detail-lbl">Schedule</span>
+                            <span class="rv-detail-val">{{ schedule.schedule_code }}</span>
+                        </div>
+                        <div class="rv-detail">
+                            <span class="rv-detail-lbl">Template</span>
+                            <span class="rv-detail-val">{{ schedule.template.template_name }}</span>
+                        </div>
+                        <div class="rv-detail">
+                            <span class="rv-detail-lbl">Department</span>
+                            <span class="rv-detail-val">{{ schedule.department.name|default:"—" }}</span>
+                        </div>
+                        <div class="rv-detail">
+                            <span class="rv-detail-lbl">Scheduled</span>
+                            <span class="rv-detail-val">{{ schedule.scheduled_date|date:"d M Y" }}</span>
+                        </div>
+                        <div class="rv-detail">
+                            <span class="rv-detail-lbl">Due</span>
+                            <span class="rv-detail-val">{{ schedule.due_date|date:"d M Y" }}</span>
+                        </div>
+                        <div class="rv-detail">
+                            <span class="rv-detail-lbl">Assigned To</span>
+                            <span class="rv-detail-val">{{ schedule.assigned_to.get_full_name|default:schedule.assigned_to.username }}</span>
+                        </div>
+                    </div>
+
+                    {% if schedule.assignment_notes %}
+                    <div class="rv-side-note">
+                        <strong>Assignment Notes</strong>
+                        <div>{{ schedule.assignment_notes }}</div>
+                    </div>
+                    {% endif %}
+
+                    {% if submission.remarks %}
+                    <div class="rv-side-note rv-side-note-blue">
+                        <strong>Overall Remarks</strong>
+                        <div>{{ submission.remarks }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Scope -->
+                <div class="rv-card mb-3">
+                    <div class="rv-card-head">
+                        <div class="rv-card-title">
+                            <i class="fas fa-map-marker-alt mr-2"></i>Scope
+                        </div>
+                    </div>
+                    <div class="rv-scope-body">
+                        <div class="rv-scope-group">
+                            <div class="rv-scope-lbl">Plants</div>
+                            {% for plant in plants %}
+                                <span class="rv-chip rv-chip-plant">{{ plant.name }}</span>
+                            {% empty %}<span class="text-muted">—</span>{% endfor %}
+                        </div>
+                        <div class="rv-scope-group">
+                            <div class="rv-scope-lbl">Zones</div>
+                            {% for zone in zones %}
+                                <span class="rv-chip rv-chip-zone">{{ zone.name }}</span>
+                            {% empty %}<span class="text-muted">—</span>{% endfor %}
+                        </div>
+                        <div class="rv-scope-group">
+                            <div class="rv-scope-lbl">Locations</div>
+                            {% for location in locations %}
+                                <span class="rv-chip rv-chip-loc">{{ location.name }}</span>
+                            {% empty %}<span class="text-muted">—</span>{% endfor %}
+                        </div>
+                        <div class="rv-scope-group">
+                            <div class="rv-scope-lbl">Sub-Locations</div>
+                            {% for sublocation in sublocations %}
+                                <span class="rv-chip rv-chip-sub">{{ sublocation.name }}</span>
+                            {% empty %}<span class="text-muted">—</span>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="rv-card">
+                    <div class="rv-actions">
+                        <a href="{% url 'inspections:my_inspections' %}" class="btn btn-light border btn-sm btn-block mb-2">
+                            <i class="fas fa-arrow-left mr-1"></i> Back to My Inspections
+                        </a>
+                        <a href="{% url 'inspections:schedule_detail' schedule.id %}" class="btn btn-primary btn-sm btn-block">
+                            <i class="fas fa-info-circle mr-1"></i> View Schedule Details
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<style>
+/* =========================================================
+   REVIEW PAGE — distinct light theme
+   ========================================================= */
+.rv-page {
+    --rv-border: #e4eaf1;
+    --rv-text: #243447;
+    --rv-muted: #7b8a9b;
+    --rv-soft: #f7f9fc;
+    --rv-blue: #1a6fb5;
+    --rv-green: #2e7d32;
+    --rv-red: #c62828;
+    --rv-amber: #b07a00;
+}
+
+/* ---- Banner ---- */
+.rv-banner {
+    background: #ffffff;
+    border: 1px solid var(--rv-border);
+    border-radius: 14px;
+    padding: 1.15rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    box-shadow: 0 4px 14px rgba(16, 24, 40, .05);
+    position: relative;
+    overflow: hidden;
+}
+.rv-banner::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 5px;
+    background: linear-gradient(180deg, #1a8cff, #64b5f6);
+}
+.rv-kicker {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--rv-blue);
+    text-transform: uppercase;
+    margin-bottom: .25rem;
+}
+.rv-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--rv-text);
+}
+.rv-sub {
+    font-size: .82rem;
+    color: var(--rv-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+.rv-dot { color: #cbd5e0; }
+.rv-code {
+    background: #eef4fb;
+    color: #145a99;
+    border: 1px solid #d6e5f7;
+    border-radius: 6px;
+    padding: .12rem .5rem;
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+.rv-banner-right {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    background: var(--rv-soft);
+    border: 1px solid var(--rv-border);
+    border-radius: 10px;
+    padding: .5rem .8rem;
+}
+.rv-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1a8cff, #64b5f6);
+    color: #fff;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .9rem;
+}
+.rv-submitter-label {
+    font-size: .66rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--rv-muted);
+    font-weight: 700;
+}
+.rv-submitter-name {
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--rv-text);
+}
+
+/* ---- Cards ---- */
+.rv-card {
+    background: #fff;
+    border: 1px solid var(--rv-border);
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(16, 24, 40, .04);
+    overflow: hidden;
+}
+.rv-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .9rem 1.1rem;
+    border-bottom: 1px solid #eef2f7;
+    background: var(--rv-soft);
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.rv-card-title {
+    font-size: .92rem;
+    font-weight: 700;
+    color: var(--rv-text);
+}
+.rv-card-title i { color: var(--rv-blue); }
+.rv-card-body { padding: 1rem 1.1rem; }
+
+.rv-legend { display: flex; gap: .85rem; font-size: .74rem; color: var(--rv-muted); }
+.rv-legend .lg i { font-size: .55rem; margin-right: .25rem; vertical-align: middle; }
+.rv-legend .lg-yes i { color: var(--rv-green); }
+.rv-legend .lg-no  i { color: var(--rv-red); }
+.rv-legend .lg-na  i { color: #78909c; }
+
+.rv-pill {
+    border-radius: 999px;
+    padding: .18rem .6rem;
+    font-size: .72rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+.rv-pill-warn {
+    background: #fff4e0;
+    color: var(--rv-amber);
+    border-color: #ffe0a3;
+}
+
+/* ---- Category ---- */
+.rv-cat + .rv-cat { margin-top: 1.5rem; }
+.rv-cat-head {
+    display: flex;
+    align-items: center;
+    font-size: .88rem;
+    font-weight: 700;
+    color: var(--rv-text);
+    padding-bottom: .5rem;
+    border-bottom: 1px dashed #dbe3ec;
+    margin-bottom: .85rem;
+}
+.rv-cat-head i { color: var(--rv-blue); }
+.rv-cat-count {
+    margin-left: auto;
+    background: #eef4fb;
+    color: #145a99;
+    border-radius: 999px;
+    padding: .08rem .55rem;
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+/* ---- Response rows ---- */
+.rv-row {
+    display: flex;
+    border: 1px solid var(--rv-border);
+    border-radius: 10px;
+    margin-bottom: .75rem;
+    background: #fff;
+    overflow: hidden;
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+.rv-row:hover {
+    box-shadow: 0 4px 14px rgba(16, 24, 40, .08);
+}
+.rv-row-main {
+    flex: 1;
+    padding: .85rem 1rem;
+    border-left: 4px solid #cbd5e0;
+}
+.rv-row.rv-yes .rv-row-main { border-left-color: var(--rv-green); }
+.rv-row.rv-no  .rv-row-main { border-left-color: var(--rv-red); }
+.rv-row.rv-na  .rv-row-main { border-left-color: #78909c; }
+
+.rv-q-line { margin-bottom: .5rem; line-height: 1.5; }
+.rv-q-code {
+    display: inline-block;
+    background: #eef4fb;
+    color: #145a99;
+    border: 1px solid #d6e5f7;
+    border-radius: 5px;
+    padding: .08rem .45rem;
+    font-size: .72rem;
+    font-weight: 700;
+    margin-right: .35rem;
+}
+.rv-q-text {
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--rv-text);
+}
+.rv-crit {
+    display: inline-block;
+    background: #fdecea;
+    color: #b71c1c;
+    border: 1px solid #f7c6c2;
+    border-radius: 999px;
+    padding: .08rem .5rem;
+    font-size: .66rem;
+    font-weight: 700;
+    margin-left: .35rem;
+}
+
+.rv-answer-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .4rem;
+}
+.rv-badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: .2rem .7rem;
+    font-size: .74rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+.rv-badge-yes { background: #e7f6ec; color: #1b5e20; border-color: #bfe6cb; }
+.rv-badge-no  { background: #fdecea; color: #b71c1c; border-color: #f7c6c2; }
+.rv-badge-na  { background: #eef1f5; color: #455a64; border-color: #d7dee6; }
+
+.rv-inline-meta {
+    font-size: .74rem;
+    color: var(--rv-muted);
+    display: inline-flex;
+    align-items: center;
+}
+
+.rv-remark {
+    background: var(--rv-soft);
+    border-left: 3px solid #64b5f6;
+    border-radius: 6px;
+    padding: .45rem .65rem;
+    font-size: .82rem;
+    color: #334155;
+    margin-top: .45rem;
+}
+.rv-assign {
+    background: #fff8e1;
+    border: 1px solid #ffe08a;
+    border-radius: 8px;
+    padding: .5rem .7rem;
+    font-size: .78rem;
+    color: #6d4c00;
+    margin-top: .5rem;
+}
+.rv-assign-note {
+    margin-top: .25rem;
+    font-style: italic;
+    color: #5a4000;
+}
+.rv-hazard-pill {
+    display: inline-flex;
+    align-items: center;
+    background: #fdecea;
+    color: #b71c1c;
+    border: 1px solid #f7c6c2;
+    border-radius: 6px;
+    padding: .2rem .55rem;
+    font-size: .74rem;
+    font-weight: 600;
+    margin-top: .5rem;
+}
+.rv-footnotes {
+    margin-top: .45rem;
+    font-size: .74rem;
+    color: #7b8794;
+}
+.rv-footnotes div + div { margin-top: .2rem; }
+
+.rv-row-photo {
+    width: 150px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--rv-soft);
+    border-left: 1px solid #eef2f7;
+    padding: .5rem;
+}
+.rv-photo {
+    max-width: 100%;
+    max-height: 110px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    cursor: pointer;
+    transition: transform .18s ease;
+}
+.rv-photo:hover { transform: scale(1.05); }
+.rv-no-photo {
+    width: 90px;
+    height: 60px;
+    border: 1px dashed #cbd5e0;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #b0bccb;
+    font-size: 1.1rem;
+    background: #fff;
+}
+
+.rv-empty {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--rv-muted);
+}
+.rv-empty i { font-size: 2rem; margin-bottom: .5rem; display: block; opacity: .5; }
+
+/* ---- Findings table ---- */
+.rv-table-wrap { overflow-x: auto; }
+.rv-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.rv-table thead th {
+    background: var(--rv-soft);
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--rv-muted);
+    font-weight: 700;
+    padding: .65rem .85rem;
+    border-bottom: 1px solid #e7ecf2;
+    white-space: nowrap;
+}
+.rv-table tbody td {
+    font-size: .84rem;
+    color: #334155;
+    padding: .65rem .85rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+.rv-table tbody tr:last-child td { border-bottom: none; }
+.rv-table tbody tr:hover { background: #f8fbff; }
+
+.rv-code-chip {
+    background: #eef1f5;
+    color: #334155;
+    border: 1px solid #d7dee6;
+    border-radius: 6px;
+    padding: .12rem .45rem;
+    font-size: .72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.rv-prio {
+    display: inline-block;
+    border-radius: 999px;
+    padding: .18rem .6rem;
+    font-size: .7rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+.rv-prio-high   { background: #fdecea; color: #b71c1c; border-color: #f7c6c2; }
+.rv-prio-medium { background: #fff4e0; color: var(--rv-amber); border-color: #ffe0a3; }
+.rv-prio-low    { background: #eef4fb; color: #145a99; border-color: #cfe3fa; }
+
+/* ---- Sidebar ---- */
+.rv-side { position: sticky; top: 1rem; }
+
+/* Score ring */
+.rv-score-card { padding: 1rem; }
+.rv-score-inner {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+.rv-ring {
+    --pct: 0;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: conic-gradient(var(--ring-color) calc(var(--pct) * 1%), #edf1f6 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.rv-ring.ring-good { --ring-color: #2e7d32; }
+.rv-ring.ring-warn { --ring-color: #f0a400; }
+.rv-ring.ring-bad  { --ring-color: #c62828; }
+.rv-ring-inner {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.rv-ring-num {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--rv-text);
+    line-height: 1;
+}
+.rv-ring-label {
+    font-size: .62rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--rv-muted);
+    font-weight: 700;
+    margin-top: .15rem;
+}
+.rv-score-title {
+    font-size: .95rem;
+    font-weight: 700;
+    color: var(--rv-text);
+}
+.rv-score-sub {
+    font-size: .78rem;
+    color: var(--rv-muted);
+    margin-top: .2rem;
+    line-height: 1.4;
+}
+
+/* Mini counts */
+.rv-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+}
+.rv-mini {
+    padding: .85rem .5rem;
+    text-align: center;
+    border-right: 1px solid #eef2f7;
+}
+.rv-mini:last-child { border-right: none; }
+.rv-mini-val {
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--rv-text);
+}
+.rv-mini-lbl {
+    font-size: .65rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--rv-muted);
+    font-weight: 700;
+    margin-top: .25rem;
+}
+.rv-mini-total .rv-mini-val { color: #1976d2; }
+.rv-mini-yes   .rv-mini-val { color: var(--rv-green); }
+.rv-mini-no    .rv-mini-val { color: var(--rv-red); }
+.rv-mini-na    .rv-mini-val { color: #546e7a; }
+
+/* Detail list */
+.rv-detail-list { padding: .85rem 1.1rem; }
+.rv-detail {
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .5rem 0;
+    border-bottom: 1px dashed #eef2f7;
+    font-size: .82rem;
+}
+.rv-detail:last-child { border-bottom: none; }
+.rv-detail-lbl {
+    color: var(--rv-muted);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.rv-detail-val {
+    color: var(--rv-text);
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+}
+
+.rv-side-note {
+    background: var(--rv-soft);
+    border-top: 1px solid #eef2f7;
+    padding: .65rem 1.1rem;
+    font-size: .78rem;
+    color: #475569;
+    line-height: 1.45;
+}
+.rv-side-note strong {
+    display: block;
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--rv-muted);
+    margin-bottom: .2rem;
+}
+.rv-side-note-blue {
+    background: #f2f8ff;
+    border-top-color: #d6e5f7;
+}
+
+/* Scope */
+.rv-scope-body { padding: .85rem 1.1rem; }
+.rv-scope-group + .rv-scope-group { margin-top: .75rem; }
+.rv-scope-lbl {
+    font-size: .66rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--rv-muted);
+    font-weight: 700;
+    margin-bottom: .3rem;
+}
+.rv-chip {
+    display: inline-block;
+    padding: .18rem .55rem;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 600;
+    margin: 0 .25rem .25rem 0;
+    border: 1px solid transparent;
+}
+.rv-chip-plant { background: #e8f1fd; color: #145a99; border-color: #cfe3fa; }
+.rv-chip-zone  { background: #f1f5f9; color: #3c4a5a; border-color: #e2e8f0; }
+.rv-chip-loc   { background: #f7fafc; color: #3c4a5a; border-color: #e2e8f0; }
+.rv-chip-sub   { background: #fff4e0; color: var(--rv-amber); border-color: #ffe0a3; }
+
+/* Actions */
+.rv-actions { padding: .9rem 1.1rem; }
+.rv-actions .btn {
+    border-radius: 8px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+/* Responsive */
+@media (max-width: 991.98px) {
+    .rv-side { position: static; }
+}
+@media (max-width: 767.98px) {
+    .rv-row { flex-direction: column; }
+    .rv-row-photo {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid #eef2f7;
+        padding: .75rem;
+    }
+    .rv-banner-right { width: 100%; }
+    .rv-score-inner { flex-direction: column; text-align: center; }
+}
+</style>
 {% endblock %}

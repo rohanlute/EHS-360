@@ -74,18 +74,19 @@ function msc(key, label, list, parentEl) {
   const pop = q('.mspop'), search = q('.search'), opts = q('.opts');
   const selected = () => state.filters[key].map(String);
   const visible = () => list.filter(o => String(o.name).toLowerCase().includes(search.value.trim().toLowerCase()));
-
+  const counts = state.data?.filter_counts?.[key];
+  const labelOf = o => counts ? `${o.name} (${counts[o.id] || 0})` : o.name;
   function render() {
     const sel = selected();
     const allRow = search.value.trim() ? '' :
       `<label class="opt"><input type="checkbox" data-all ${sel.length ? '' : 'checked'}><span>${ALL_LABELS[key]}</span></label>`;
     opts.innerHTML = allRow + visible().map(o =>
-      `<label class="opt"><input type="checkbox" value="${esc(o.id)}" ${sel.includes(String(o.id)) ? 'checked' : ''}><span>${esc(o.name)}</span></label>`
+      `<label class="opt"><input type="checkbox" value="${esc(o.id)}" ${sel.includes(String(o.id)) ? 'checked' : ''}><span>${esc(labelOf(o))}</span></label>`
     ).join('') || '<div class="text-muted small p-2">No matches</div>';
   }
   function sync() {
     const sel = selected(), one = list.find(o => String(o.id) === sel[0]);
-    q('.lbl').textContent = !sel.length ? ALL_LABELS[key] : sel.length === 1 && one ? one.name : `${sel.length} selected`;
+    q('.lbl').textContent = !sel.length ? ALL_LABELS[key] : sel.length === 1 && one ? labelOf(one) : `${sel.length} selected`;
     q('.cnt').textContent = sel.length;
     q('.cnt').hidden = !sel.length;
   }
@@ -483,32 +484,7 @@ function renderRisk(d) {
   $('#naCard').style.gridColumn = show ? '' : '1 / -1';   // Inspection: No-answers card takes the full row
   if (!show) return;
   const r = d.risk || [], values = r.map(x => x.count);
-
-    // Individual colors for each severity
-    const severityColors = {
-        'CRITICAL': '#991B1B',  // Dark Red
-        'HIGH':     '#cc4747',  // Light Red
-        'MEDIUM':   '#D97706',  // Dark Yellow
-        'LOW':      '#FDE68A'   // Light Yellow
-    };
-
-    const riskOption = barOption(
-        'Hazards',
-        r.map(x => x.label),
-        values,
-        RED
-    );
-
-    // Apply individual bar colors
-    riskOption.series[0].data = r.map(x => ({
-        value: x.count,
-        itemStyle: {
-            color: severityColors[String(x.label).trim().toUpperCase()] || RED,
-            borderRadius: [4, 4, 0, 0]
-        }
-    }));
-
-    const c = draw('riskDist', riskOption, values);
+  const c = draw('riskDist', barOption('Hazards', r.map(x => x.label), values, RED), values);
   c?.on('click', p => {
     const i = p.componentType === 'xAxis' ? r.findIndex(x => x.label === p.value) : p.dataIndex;
     go(r[i]?.url);
@@ -761,7 +737,245 @@ function renderTables(d) {
     </tr>`).join('') : '<tr><td colspan="8" class="text-center text-muted p-4">No records found</td></tr>');
   $$('.ehs-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === currentTab));
 }
+/* ---------- TYPE CARDS: Inspection template + Injury type ---------- */
+const typeView = {};
 
+const TYPE_CARDS = {
+  template: {
+    activity: 'Inspection', card: 'templateCard', chart: 'templateChart', data: 'inspection_template',
+    color: '#1e90ff', title: 'Inspection template', subtitle: 'Inspections by template',
+    about: 'Inspections grouped by template. Click a bar to open the list.',
+    one: 'template', many: 'templates', records: 'inspections', file: 'inspection-template',
+  },
+  injury: {
+    activity: 'Injury', card: 'injuryTypeCard', chart: 'injuryTypeChart', data: 'injury_type',
+    color: '#dc3545', title: 'Injury type', subtitle: 'Injuries by type',
+    about: 'Injuries grouped by type. Click a bar to open the list.',
+    one: 'injury type', many: 'injury types', records: 'injuries', file: 'injury-type',
+  },
+};
+
+/* Live description of the card (used by the info panel and the downloaded image) */
+function typeSummary(cfg, rows) {
+  if (!rows.length) return `No ${cfg.records} found for the selected filters.`;
+  const total = rows.reduce((s, r) => s + r.count, 0);
+  const top = rows[0];
+  const pct = total ? Math.round(top.count * 100 / total) : 0;
+  return `${top.name} is the top ${cfg.one} with ${fmt(top.count)} of ${fmt(total)} ${cfg.records} (${pct}%). ` +
+    `All ${cfg.many}: ${rows.map(r => `${r.name} ${fmt(r.count)}`).join(', ')}.`;
+}
+
+/* "Activity: Injury · Plant: A, B · From: ..." built from what the server actually applied */
+function typeFilterText(d) {
+  const f = d.filters || {}, o = state.options || {};
+  const parts = ['Activity: ' + (f.activity || state.filters.activity)];
+  const risks = f.activity === 'Inspection' ? 'finding_risks' : 'risks';
+  [['plants', 'Plant'], ['zones', 'Zone'], ['locations', 'Location'], ['sublocations', 'Sublocation'],
+   ['departments', 'Department'], ['roles', 'Role'], ['users', 'User'],
+   ['templates', 'Template'], ['categories', 'Category'], ['incident_types', 'Injury type'], ['risks', 'Risk', risks]]
+    .forEach(([key, label, source]) => {
+      const ids = (f[key] || []).map(String);
+      if (!ids.length) return;
+      const list = o[source || key] || [];
+      parts.push(`${label}: ${ids.map(id => list.find(x => String(x.id) === id)?.name ?? id).join(', ')}`);
+    });
+  if (f.status?.length) {
+    parts.push('Status: ' + f.status.map(v => d.status_options?.find(s => s.value === v)?.label ?? v).join(', '));
+  }
+  if (f.date_from) parts.push('From: ' + f.date_from);
+  if (f.date_to) parts.push('To: ' + f.date_to);
+  return parts.join(' · ');
+}
+
+function typeOption(cfg, rows, view, forImage) {
+  if (view === 'donut') {
+    return {
+      tooltip: tip({ trigger: 'item', formatter: '{b}: {c} ({d}%)' }),
+      legend: { type: forImage ? 'plain' : 'scroll', bottom: 0, textStyle: text },
+      series: [{
+        type: 'pie', radius: forImage ? ['35%', '58%'] : ['45%', '70%'], center: ['50%', forImage ? '40%' : '45%'],
+        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+        label: { formatter: '{c}', fontSize: FONT },
+        data: rows.map(r => ({ name: r.name, value: r.count })),
+      }],
+    };
+  }
+  const scroll = !forImage && rows.length > 8;   // the image always shows every bar
+  return {
+    tooltip: axisTip(),
+    grid: { left: forImage ? 40 : '3%', right: '3%', top: 30, bottom: scroll ? 40 : 10, containLabel: true },
+    xAxis: {
+      type: 'category', triggerEvent: true, data: rows.map(r => r.name),
+      axisLabel: { interval: 0, fontSize: FONT, overflow: 'break', width: 110,
+        rotate: forImage && rows.length > 6 ? 35 : 0 },
+    },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: text },
+    dataZoom: scroll ? [{ type: 'slider', startValue: 0, endValue: 7, height: 16, bottom: 8, zoomLock: true }] : [],
+    series: [{ type: 'bar', data: rows.map(r => r.count), barMaxWidth: 50,
+      itemStyle: { color: cfg.color, borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: 'top', fontSize: FONT } }],
+  };
+}
+
+/* Download: header bar + card with chart + About / Summary / Filters */
+function downloadTypeCard(cfg) {
+  const d = state.data;
+  const rows = d?.[cfg.data] || [];
+  if (!window.echarts || !rows.length) return;
+
+  const view = typeView[cfg.chart] || 'bar';
+  const W = Math.max(1060, view === 'bar' ? rows.length * 55 : 0);
+  const H = view === 'donut' ? 420 : 340;
+
+  // draw the chart off screen, so the card on the page does not flicker
+  const holder = document.createElement('div');
+  holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${W - 16}px;height:${H}px`;
+  document.body.appendChild(holder);
+  const chart = echarts.init(holder, null, { width: W - 16, height: H });
+  const family = getComputedStyle(document.body).fontFamily || 'Arial, sans-serif';
+  chart.setOption({ ...typeOption(cfg, rows, view, true), animation: false,
+    textStyle: { fontSize: FONT, fontFamily: family } });
+  const url = chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff' });
+  chart.dispose();
+  holder.remove();
+
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const font = (size, weight = 400) => `${weight} ${size}px ${family}`;
+    const wrap = str => {
+      ctx.font = font(15);
+      const out = [];
+      let line = '';
+      str.split(' ').forEach(word => {
+        const next = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(next).width > W - 44) { out.push(line); line = word; }
+        else line = next;
+      });
+      out.push(line);
+      return out;
+    };
+
+    const generated = new Date(d.generated_at || Date.now()).toLocaleString();
+    const about = wrap(cfg.about);
+    const summary = wrap(typeSummary(cfg, rows));
+    const filters = wrap(`Filters: ${typeFilterText(d)} · Generated: ${generated}`);
+
+    const cardBottom = 130 + H + 8;
+    const panelTop = cardBottom + 18;
+    const total = panelTop + 100 + (about.length + summary.length + filters.length) * 25 + 20;
+
+    canvas.width = W * 2;
+    canvas.height = total * 2;
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, total);
+
+    // header bar
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, '#007bff');
+    grad.addColorStop(1, '#17a2b8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(4, 6, W - 8, 48);
+    ctx.fillStyle = '#fff';
+    ctx.font = font(15, 700);
+    ctx.fillText('Combined EHS Dashboard', 22, 36);
+    ctx.textAlign = 'right';
+    ctx.fillText(generated, W - 22, 36);
+    ctx.textAlign = 'left';
+
+    // chart card
+    ctx.strokeStyle = '#e9edf4';
+    ctx.strokeRect(4.5, 54.5, W - 9, cardBottom - 54);
+    ctx.fillStyle = '#111827';
+    ctx.font = font(15, 700);
+    ctx.fillText(cfg.title, 22, 85);
+    ctx.fillStyle = '#6b7280';
+    ctx.font = font(15);
+    ctx.fillText(cfg.subtitle, 22, 109);
+    ctx.drawImage(img, 8, 130, W - 16, H);
+
+    // description panel
+    ctx.fillStyle = '#f8f9fa';
+    ctx.fillRect(4, panelTop, W - 8, total - panelTop - 4);
+    ctx.fillStyle = '#007bff';
+    ctx.fillRect(4, panelTop, W - 8, 3);
+
+    let y = panelTop + 31;
+    const block = (heading, lines) => {
+      ctx.fillStyle = '#007bff';
+      ctx.font = font(11, 700);
+      ctx.fillText(heading, 22, y);
+      ctx.fillStyle = '#212529';
+      ctx.font = font(15);
+      lines.forEach(l => { y += 25; ctx.fillText(l, 22, y); });
+      y += 30;
+    };
+    block('ABOUT', about);
+    block('SUMMARY', summary);
+    ctx.fillStyle = '#6b7280';
+    ctx.font = font(15);
+    filters.forEach(l => { ctx.fillText(l, 22, y); y += 25; });
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = cfg.file + '.png';
+    a.click();
+  };
+  img.src = url;
+}
+
+function renderTypeCard(d, cfg) {
+  const card = $('#' + cfg.card);
+  if (!card) return;
+  const show = state.filters.activity === cfg.activity;
+  card.style.display = show ? '' : 'none';
+  if (!show) return;
+
+  const rows = d[cfg.data] || [];
+  const view = typeView[cfg.chart] || 'bar';
+  const el = $('#' + cfg.chart), info = $('.tc-info', card);
+  const full = document.fullscreenElement === card;
+  el.style.width = '100%';
+  el.style.height = full ? '70vh' : '360px';
+
+  $$('[data-view]', card).forEach(b => {
+    b.classList.toggle('btn-primary', b.dataset.view === view);
+    b.classList.toggle('btn-outline-primary', b.dataset.view !== view);
+    b.onclick = () => { typeView[cfg.chart] = b.dataset.view; renderTypeCard(state.data, cfg); };
+  });
+
+  const c = draw(cfg.chart, typeOption(cfg, rows, view, false), rows.map(r => r.count));
+  c?.on('click', p => {
+    const i = p.componentType === 'xAxis' ? rows.findIndex(r => r.name === p.value) : p.dataIndex;
+    go(rows[i]?.url);
+  });
+  el.style.cursor = 'pointer';
+
+  // info panel: refreshed on every render, so it always matches the live data
+  info.innerHTML = `
+    <div class="small font-weight-bold text-primary">ABOUT</div>
+    <div class="mb-2">${esc(cfg.about)}</div>
+    <div class="small font-weight-bold text-primary">SUMMARY</div>
+    <div class="mb-2">${esc(typeSummary(cfg, rows))}</div>
+    <div class="small text-muted">Filters: ${esc(typeFilterText(d))} · Updated: ${esc(new Date(d.generated_at || Date.now()).toLocaleString())}</div>`;
+
+  // stopPropagation: keeps another script's page-wide handler from toggling the same button twice
+  const bind = (name, fn) => {
+    const b = $(`[data-tc=${name}]`, card);
+    b.onclick = e => { e.stopPropagation(); fn(); };
+  };
+  bind('info', () => { info.hidden = !info.hidden; });
+  bind('download', () => downloadTypeCard(cfg));
+  bind('full', () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen());
+
+  $('[data-tc=full] i', card).className = full ? 'fas fa-compress' : 'fas fa-expand';
+  card.onfullscreenchange = () => renderTypeCard(state.data, cfg);
+}
+
+const renderTemplateCard = d => renderTypeCard(d, TYPE_CARDS.template);
+const renderInjuryTypeCard = d => renderTypeCard(d, TYPE_CARDS.injury);
 /* ---------- MAIN LOOP ---------- */
 async function refresh() {
   try {
@@ -769,7 +983,7 @@ async function refresh() {
     if (!$('#kpis')) return;
     state.filters.activity = (d.filters && d.filters.activity) || state.filters.activity;
 
-    [renderYears, renderStatCards, renderDonut, renderOpenClosed, renderTrend, renderRisk, renderHazardCategory, renderPlantLoad,
+    [renderYears, renderStatCards, renderDonut, renderOpenClosed, renderTrend, renderRisk, renderHazardCategory,renderHazardCategory, renderTemplateCard, renderInjuryTypeCard, renderPlantLoad, renderPlantLoad,
      renderDeptLoad, renderAging, renderHeatmap, renderTables, renderActivityFilters].forEach(fn => { try { fn(d); } catch (e) { console.error(fn.name, e); } });
 
     // keep the Activity dropdown in sync with the server's activity

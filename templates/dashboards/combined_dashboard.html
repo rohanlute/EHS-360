@@ -252,6 +252,11 @@
   .ehs-dash .btn-primary{ background:var(--ehs-primary); border-color:var(--ehs-primary); }
   .ehs-dash .btn-outline-primary{ color:var(--ehs-primary); border-color:#c7d7fe; }
   .ehs-dash .btn-outline-primary:hover{ background:var(--ehs-primary-soft); color:var(--ehs-primary); }
+  .ehs-dash .tc-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .ehs-dash .tc-btn{width:33px;height:33px;padding:0;border:1px solid #e4e6ea;border-radius:50%;background:#f0f1f3;color:#222;cursor:pointer}
+  .ehs-dash .tc-btn:hover{color:#2563eb;background:#e2e5e9}
+  .ehs-dash .tc-info{margin:10px 16px 0;padding:10px 12px;border-radius:8px;background:#f4f8fc}
+  .ehs-dash .card:fullscreen{overflow:auto;background:#fff}
 </style>
 {% endblock %}
 
@@ -360,6 +365,39 @@
   </div>
   <div class="card-body pt-2"><div id="hazardCategory"></div></div>
 </div>
+<div class="card ehs-card ehs-chart mb-3" id="templateCard" style="display:none">
+  <div class="ehs-charthead">
+    <div><h3>Inspection template</h3><p>Inspections by template</p></div>
+    <div class="tc-tools">
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-primary" data-view="bar">Bar</button>
+        <button type="button" class="btn btn-outline-primary" data-view="donut">Donut</button>
+      </div>
+      <button type="button" class="tc-btn" data-tc="info" title="Info"><i class="fas fa-info-circle"></i></button>
+      <button type="button" class="tc-btn" data-tc="download" title="Download"><i class="fas fa-download"></i></button>
+      <button type="button" class="tc-btn" data-tc="full" title="Full screen"><i class="fas fa-expand"></i></button>
+    </div>
+  </div>
+  <div class="tc-info" hidden></div>
+  <div class="card-body pt-2"><div id="templateChart"></div></div>
+</div>
+
+<div class="card ehs-card ehs-chart mb-3" id="injuryTypeCard" style="display:none">
+  <div class="ehs-charthead">
+    <div><h3>Injury type</h3><p>Injuries by type</p></div>
+    <div class="tc-tools">
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-primary" data-view="bar">Bar</button>
+        <button type="button" class="btn btn-outline-primary" data-view="donut">Donut</button>
+      </div>
+      <button type="button" class="tc-btn" data-tc="info" title="Info"><i class="fas fa-info-circle"></i></button>
+      <button type="button" class="tc-btn" data-tc="download" title="Download"><i class="fas fa-download"></i></button>
+      <button type="button" class="tc-btn" data-tc="full" title="Full screen"><i class="fas fa-expand"></i></button>
+    </div>
+  </div>
+  <div class="tc-info" hidden></div>
+  <div class="card-body pt-2"><div id="injuryTypeChart"></div></div>
+</div>
   <div class="ehs-grid2">
     <div class="card ehs-card ehs-chart">
       <div class="ehs-charthead"><div><h3>Plant-wise open actions</h3><p>Compare workload across sites</p></div><span class="ehs-badge">Click a plant to filter</span></div>
@@ -411,7 +449,7 @@
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=25"></script>
+<script src="{% static 'dashboards/js/combined_dashboard.js' %}?v=29"></script>
 <script src="{% static 'dashboards/js/ehs-reports-engine.js' %}?v=15"></script>
 <script src="{% static 'dashboards/js/ehs-reports-view.js' %}?v=15"></script>
 <script src="{% static 'dashboards/js/ehs-interactive.js' %}?v=18"></script>

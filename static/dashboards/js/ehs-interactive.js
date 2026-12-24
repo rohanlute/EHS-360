@@ -24,11 +24,11 @@ const largest = (rows, val, say) => { const t = sum(rows.map(val)); return t ? s
 
 /* key: [description, summary built from the live data] */
 const INFO = {
-  donut: ['Hazard, injury and inspection records matching the filters. Click a slice to filter by activity.', d => {
-    const r = Object.entries(d.activity_mix), t = sum(r.map(x => x[1]));
-    if (!t) return NONE;
-    const h = top(r, x => x[1]);
-    return `${h[0]} has the most records: ${h[1]} of ${t} (${pc(h[1], t)}%). ${r.filter(x => x !== h).map(x => x.join(' ')).join(', ')}.`;
+  donut: ['Inspection "No" answers: converted to hazards vs remaining. Click to open the list.', d => {
+    const n = d.no_answer_conv;
+    return n && n.total
+      ? `${n.converted} of ${n.total} "No" answers (${pc(n.converted, n.total)}%) were converted to hazards; ${n.pending} remain.`
+      : NONE;
   }],
   barsOpenClosed: ['Records in each status. Select a module under Activity to see its own statuses. Click a bar to filter.',
     d => largest(d.matrix.rows, x => x.total,

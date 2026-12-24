@@ -1,5 +1,5 @@
-
 {% extends 'base/base.html' %}
+{% load static %}
 
 {% block title %}My Inspections{% endblock %}
 {% block page_title %}My Inspections{% endblock %}
@@ -59,7 +59,7 @@
     <div class="card-body">
         <form method="get" class="form-inline">
             <label class="mr-2">Filter by Status:</label>
-            <select name="status" class="form-control mr-2">\
+            <select name="status" class="form-control mr-2">
                 <option value="">All</option>
                 {% for value, label in status_choices %}
                 <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>
@@ -160,35 +160,114 @@
             </table>
         </div>
         
-        <!-- Pagination -->
-        {% if page_obj.has_other_pages %}
-        <nav aria-label="Page navigation" class="mt-3">
-            <ul class="pagination justify-content-center">
+        <!-- ========================================================= -->
+        <!-- PAGINATION: Centered & Compact (matches My Action Items)  -->
+        <!-- ========================================================= -->
+        {% if page_obj.paginator.num_pages > 1 %}
+        <div class="hazard-pagination-wrap mt-4">
+            <!-- Page buttons -->
+            <ul class="pagination mb-0 hazard-pagination">
+                <!-- Previous -->
                 {% if page_obj.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}&status={{ selected_status }}">
+                    <a class="page-link page-arrow"
+                       href="?{% if query_params %}{{ query_params.urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
+                       aria-label="Previous">
                         <i class="fas fa-chevron-left"></i>
                     </a>
                 </li>
-                {% endif %}
-                
-                {% for num in page_obj.paginator.page_range %}
-                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                    <a class="page-link" href="?page={{ num }}&status={{ selected_status }}">{{ num }}</a>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link page-arrow">
+                        <i class="fas fa-chevron-left"></i>
+                    </span>
                 </li>
+                {% endif %}
+
+                <!-- First page -->
+                {% if page_obj.number > 2 %}
+                    <li class="page-item">
+                        <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&amp;{% endif %}page=1">1</a>
+                    </li>
+                    {% if page_obj.number > 3 %}
+                        <li class="page-item disabled">
+                            <span class="page-link page-ellipsis">...</span>
+                        </li>
+                    {% endif %}
+                {% endif %}
+
+                <!-- Page window around current page -->
+                {% for num in page_obj.paginator.page_range %}
+                    {% if num == page_obj.number %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                    {% elif num >= page_obj.number|add:'-1' and num <= page_obj.number|add:'1' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&amp;{% endif %}page={{ num }}">{{ num }}</a>
+                        </li>
+                    {% endif %}
                 {% endfor %}
-                
+
+                <!-- Last page -->
+                {% if page_obj.number < page_obj.paginator.num_pages|add:'-1' %}
+                    {% if page_obj.number < page_obj.paginator.num_pages|add:'-2' %}
+                        <li class="page-item disabled">
+                            <span class="page-link page-ellipsis">...</span>
+                        </li>
+                    {% endif %}
+                    <li class="page-item">
+                        <a class="page-link" href="?{% if query_params %}{{ query_params.urlencode }}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}">
+                            {{ page_obj.paginator.num_pages }}
+                        </a>
+                    </li>
+                {% endif %}
+
+                <!-- Next -->
                 {% if page_obj.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.next_page_number }}&status={{ selected_status }}">
+                    <a class="page-link page-arrow"
+                       href="?{% if query_params %}{{ query_params.urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}"
+                       aria-label="Next">
                         <i class="fas fa-chevron-right"></i>
                     </a>
                 </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link page-arrow">
+                        <i class="fas fa-chevron-right"></i>
+                    </span>
+                </li>
                 {% endif %}
             </ul>
-        </nav>
+
+            <!-- Go to # -->
+            <form method="GET" class="hazard-goto-form mb-0" id="gotoPageForm">
+                {% if query_params %}
+                    {% for key, values in query_params.lists %}
+                        {% if key != 'page' %}
+                            {% for val in values %}
+                                <input type="hidden" name="{{ key }}" value="{{ val }}">
+                            {% endfor %}
+                        {% endif %}
+                    {% endfor %}
+                {% elif selected_status %}
+                    <input type="hidden" name="status" value="{{ selected_status }}">
+                {% endif %}
+                <label for="gotoPageInput" class="mb-0 mr-2 text-muted small font-weight-bold">Go to</label>
+                <input type="number"
+                       id="gotoPageInput"
+                       name="page"
+                       class="form-control form-control-sm hazard-goto-input"
+                       placeholder="#"
+                       min="1"
+                       max="{{ page_obj.paginator.num_pages }}"
+                       value="{{ page_obj.number }}">
+                <button type="submit" class="btn btn-primary btn-sm hazard-goto-btn">Go</button>
+            </form>
+        </div>
         {% endif %}
-        
+
         {% else %}
         <div class="text-center py-5">
             <i class="fas fa-clipboard-list fa-4x text-muted mb-3"></i>
@@ -197,4 +276,165 @@
         {% endif %}
     </div>
 </div>
+
+<style>
+/* =========================================================
+   PAGINATION: Centered & Compact (matches My Action Items)
+   ========================================================= */
+.hazard-pagination-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.hazard-pagination {
+    display: inline-flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 2px 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    margin-bottom: 0;
+}
+
+.hazard-pagination .page-item {
+    margin: 0 1px;
+}
+
+.hazard-pagination .page-link {
+    border: none !important;
+    border-radius: 4px !important;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: #495057;
+    background: transparent;
+    box-shadow: none !important;
+    line-height: 1;
+}
+
+.hazard-pagination .page-link:hover {
+    background: #f1f3f5;
+    color: #0d6efd;
+}
+
+.hazard-pagination .page-item.active .page-link {
+    background: #1a8cff;
+    color: #fff;
+    font-weight: 600;
+}
+
+.hazard-pagination .page-item.disabled .page-link {
+    color: #adb5bd;
+    background: transparent;
+    pointer-events: none;
+}
+
+.hazard-pagination .page-link.page-arrow {
+    color: #6c757d;
+    font-size: 10px;
+}
+
+.hazard-pagination .page-link.page-ellipsis {
+    color: #adb5bd;
+    letter-spacing: 1px;
+    pointer-events: none;
+}
+
+/* Go to box */
+.hazard-goto-form {
+    display: inline-flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 2px 4px 2px 8px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    height: 34px;
+}
+
+.hazard-goto-form label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #495057;
+    margin-right: 6px;
+}
+
+.hazard-goto-input {
+    width: 44px !important;
+    height: 26px !important;
+    text-align: center;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 4px !important;
+    font-size: 12px;
+    color: #495057;
+    background: #fff;
+    margin-right: 4px;
+    padding: 0 4px;
+    box-shadow: none !important;
+}
+
+.hazard-goto-input:focus {
+    border-color: #1a8cff !important;
+    outline: none !important;
+}
+
+.hazard-goto-input::-webkit-outer-spin-button,
+.hazard-goto-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.hazard-goto-input[type=number] {
+    -moz-appearance: textfield;
+}
+
+.hazard-goto-btn {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 4px !important;
+    background: #1a8cff;
+    border-color: #1a8cff;
+    font-size: 12px;
+    font-weight: 500;
+    color: #fff;
+    line-height: 1;
+}
+
+.hazard-goto-btn:hover,
+.hazard-goto-btn:focus {
+    background: #0d7ce6;
+    border-color: #0d7ce6;
+    color: #fff;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+window.addEventListener('load', function () {
+    /* ---------- Go to page validation ---------- */
+    const gotoPageForm = document.getElementById('gotoPageForm');
+    const gotoPageInput = document.getElementById('gotoPageInput');
+    if (gotoPageForm && gotoPageInput) {
+        gotoPageForm.addEventListener('submit', function (e) {
+            const maxPage = parseInt(gotoPageInput.getAttribute('max'), 10) || 1;
+            let val = parseInt(gotoPageInput.value, 10);
+            if (isNaN(val) || val < 1) {
+                val = 1;
+            } else if (val > maxPage) {
+                val = maxPage;
+            }
+            gotoPageInput.value = val;
+        });
+    }
+});
+</script>
 {% endblock %}

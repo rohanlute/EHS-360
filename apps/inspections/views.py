@@ -5,7 +5,7 @@ import logging
 from collections import defaultdict
 from datetime import timedelta, datetime
 import math
-from apps.hazards.models import Hazard
+from apps.hazards.models import Hazard, HazardPhoto, HazardActionItem
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -999,6 +999,14 @@ def schedule_list(request):
             else:
                 schedules = schedules.none()
 
+    # ---------------- DASHBOARD LINK ----------------
+    # Keep only the records the dashboard counted (zones, departments,
+    # categories, risks, status and so on).
+    if request.GET.get('dash'):
+        from apps.dashboards.dashboard_service import dashboard_queryset
+        ids = dashboard_queryset('Inspection', user, request.GET).values('pk')
+        schedules = schedules.filter(pk__in=ids)
+
     # ---------------- FILTER PARAMETERS ----------------
     valid_statuses = {value for value, _ in InspectionSchedule.STATUS_CHOICES} | {'ALL_SCHEDULED'}
     selected_statuses = [s for s in request.GET.getlist('statuses') if s]
@@ -1008,8 +1016,8 @@ def schedule_list(request):
     selected_statuses = [s for s in selected_statuses if s in valid_statuses]
 
     search = request.GET.get('search')
-    from_date = request.GET.get('from_date')
-    to_date = request.GET.get('to_date')
+    from_date = request.GET.get('from_date') or request.GET.get('date_from')
+    to_date = request.GET.get('to_date') or request.GET.get('date_to')
     selected_template_ids = get_ids('templates')
     selected_role_ids = get_ids('roles')
     selected_user_ids = get_ids('users')
@@ -1197,6 +1205,7 @@ def schedule_list(request):
         'inspection_summary': inspection_summary,
     }
     return render(request, 'inspections/schedule_list.html', context)
+
 
 
 @login_required
@@ -1917,21 +1926,28 @@ def my_inspections(request):
 
     mine = InspectionSchedule.objects.filter(assigned_to=request.user)
     stats = _schedule_stats(mine)
-    stats['CLOSED'] = stats['closed']       # keeps your existing template key
-    stats['scheduled'] = stats['assigned']  # old key, now shown as "Assigned"
+    stats['CLOSED'] = stats['closed']        # keeps your existing template key
+    stats['scheduled'] = stats['assigned']   # old key, now shown as "Assigned"
 
     schedules = mine.select_related('template', 'department').order_by('-created_at')
     status = request.GET.get('status')
     if status:
         schedules = schedules.filter(status=status)
 
-    page_obj = Paginator(schedules, 15).get_page(request.GET.get('page'))
+    # Pagination (15 per page — change to 20 if you want same as hazard/action list)
+    paginator = Paginator(schedules, 15)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    # Preserve filters across pagination (pass QueryDict, NOT .urlencode())
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
 
     context = {
         'page_obj': page_obj,
         'stats': stats,
         'selected_status': status,
         'status_choices': InspectionSchedule.STATUS_CHOICES,
+        'query_params': query_params,   
     }
     
     return render(request, 'inspections/my_inspections.html', context)
@@ -2550,6 +2566,15 @@ def no_answers_list(request):
         no_responses = no_responses.filter(assigned_to=request.user)
 
     # ---------------------------------------------------------------
+    # DASHBOARD LINK: keep only the answers the dashboard counted
+    # ---------------------------------------------------------------
+    dash = request.GET.get('dash')
+    if dash:
+        from apps.dashboards.dashboard_service import no_answer_queryset
+        ids = no_answer_queryset(request.user, request.GET).values('pk')
+        no_responses = no_responses.filter(pk__in=ids)
+
+    # ---------------------------------------------------------------
     # FILTERS (from GET params) — ALL MULTI-SELECT
     # ---------------------------------------------------------------
     raw_plant_ids = [p for p in request.GET.getlist('plants') if p.isdigit()]
@@ -2561,8 +2586,9 @@ def no_answers_list(request):
     template_ids = [t for t in request.GET.getlist('templates') if t.isdigit()]
     priorities = [p for p in request.GET.getlist('priority') if p in ('critical', 'non_critical')]
 
-    date_from = request.GET.get('date_from')
-    date_to = request.GET.get('date_to')
+    # From the dashboard, dates are already applied (by scheduled date)
+    date_from = None if dash else request.GET.get('date_from')
+    date_to = None if dash else request.GET.get('date_to')
     search = request.GET.get('search')
 
     # Plant (multi)
@@ -2616,12 +2642,12 @@ def no_answers_list(request):
     critical_no_answers = no_responses.filter(question__is_critical=True).count()
     converted_hazards_count = no_responses.filter(converted_to_hazard__isnull=False).count()
 
-    # Group by category for summary
+    # Group by category for summary (distinct: multi-plant schedules join twice)
     category_summary = no_responses.values(
         'question__category__category_name',
         'question__category__id'
     ).annotate(
-        count=Count('id')
+        count=Count('id', distinct=True)
     ).order_by('-count')
 
     # ---------------------------------------------------------------
@@ -2718,8 +2744,7 @@ def no_answers_list(request):
             ],
         },
     ]
-    hazard_categories = Hazard.HAZARD_CATEGORIES
-    hazard_types = Hazard.HAZARD_TYPE_CHOICES
+
     context = {
         'page_obj': page_obj,
         'total_no_answers': total_no_answers,
@@ -2727,8 +2752,8 @@ def no_answers_list(request):
         'converted_hazards_count': converted_hazards_count,
         'category_summary': category_summary,
         'plants': plants,
-        'hazard_categories': hazard_categories,
-        'hazard_types': hazard_types,
+        'hazard_categories': Hazard.HAZARD_CATEGORIES,
+        'hazard_types': Hazard.HAZARD_TYPE_CHOICES,
         'categories': categories,
 
         # Multi-select filters (rendered by a loop in the template)
@@ -2747,6 +2772,7 @@ def no_answers_list(request):
     }
 
     return render(request, 'inspections/no_answers_list.html', context)
+
 
 
 def handle_response_assignment(request):
@@ -2883,7 +2909,7 @@ def no_answers_by_question(request):
     ).annotate(
         no_count=Count('id')
     ).order_by('-no_count')
-
+    
     # Apply filters if needed
     category_id = request.GET.get('category')
     if category_id:
@@ -2922,11 +2948,14 @@ def create_hazard_from_response(
 
     hazard = Hazard()
 
-    # Reporter
+    # Reporter: person who assigned/reported the non-compliant item
     hazard.reported_by = user
     hazard.reporter_name = user.get_full_name()
     hazard.reporter_email = user.email
     hazard.reporter_phone = getattr(user, "phone", "") or ""
+
+    # Assigned Responsible Person: selected in Assign Non-Compliant Items
+    hazard.assigned_to = response.assigned_to
 
     hazard.hazard_type = hazard_type or "UC"
     hazard.hazard_category = hazard_category or "other"
