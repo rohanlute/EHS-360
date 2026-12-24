@@ -227,7 +227,8 @@ class NotificationService:
             zone = hazard.zone
         elif hasattr(content_object, 'submission'):
             schedule = content_object.submission.schedule
-            plant = schedule.plant.first() if schedule.plants.exists() else None
+            plant = schedule.plants.first() if schedule.plants.exists() else None
+            # plant = schedule.plant.first() if schedule.plants.exists() else None
             location = schedule.location
             zone = schedule.zone
         else:
@@ -237,20 +238,43 @@ class NotificationService:
             zone = getattr(content_object, 'zone', None)
 
 
-        # inspection schedule - only notify assigned user
-        if notification_type == 'INSPECTION_SCHEDULE':
+        # --------------------------------------------------
+        # ACTION ITEM COMPLETED
+        # Notify ONLY the person who assigned the action item
+        # --------------------------------------------------
+        if notification_type == 'HAZARD_ACTION_COMPLETED':
             stakeholders = []
-            if hasattr(content_object, 'assigned_to') and content_object.assigned_to:
+
+            assigned_by = getattr(content_object, 'created_by', None)
+
+            if assigned_by and assigned_by.is_active and assigned_by.email:
+                stakeholders.append(assigned_by)
+
+        # --------------------------------------------------
+        # INSPECTION SCHEDULE
+        # --------------------------------------------------
+        elif notification_type == 'INSPECTION_SCHEDULE':
+            stakeholders = []
+
+            if getattr(content_object, 'assigned_to', None):
                 stakeholders.append(content_object.assigned_to)
-            if hasattr(content_object, 'assigned_by') and content_object.assigned_by:
+
+            if getattr(content_object, 'assigned_by', None):
                 if content_object.assigned_by not in stakeholders:
                     stakeholders.append(content_object.assigned_by)
+
         elif notification_type == 'INSPECTION_SUBMITTED':
             stakeholders = []
+
             if hasattr(content_object, 'schedule'):
                 schedule = content_object.schedule
-                if schedule.assigned_by and schedule.assigned_by not in stakeholders:
+
+                if schedule.assigned_by:
                     stakeholders.append(schedule.assigned_by)
+
+        # --------------------------------------------------
+        # OTHER NOTIFICATION TYPES
+        # --------------------------------------------------
         else:
             stakeholders = NotificationService.get_stakeholders_for_event(
                 event_type=notification_type,
@@ -258,6 +282,36 @@ class NotificationService:
                 location=location,
                 zone=zone
             )
+
+            if extra_recipients:
+                for user in extra_recipients:
+                    if user not in stakeholders:
+                        stakeholders.append(user)
+
+            if hasattr(content_object, 'assigned_to') and content_object.assigned_to:
+                if content_object.assigned_to not in stakeholders:
+                    stakeholders.append(content_object.assigned_to)
+
+            if hasattr(content_object, 'responsible_person'):
+                for user in content_object.responsible_person.all():
+                    if user not in stakeholders:
+                        stakeholders.append(user)
+
+            if hasattr(content_object, 'responsible_emails') and content_object.responsible_emails:
+                emails = [
+                    e.strip()
+                    for e in content_object.responsible_emails.split(',')
+                    if e.strip()
+                ]
+
+                responsible_users = User.objects.filter(
+                    email__in=emails,
+                    is_active=True
+                )
+
+                for user in responsible_users:
+                    if user not in stakeholders:
+                        stakeholders.append(user)
 
             # For responsible person
             if extra_recipients:
@@ -296,31 +350,49 @@ class NotificationService:
         # Build notification context
         if notification_type == 'INCIDENT_REPORTED':
             context = NotificationService._build_incident_context(content_object)
+
         elif notification_type == 'INCIDENT_CLOSED':
             context = NotificationService._build_incident_close_context(content_object)
+
         elif notification_type == 'INCIDENT_ACTION_ASSIGNED':
             context = NotificationService._build_incident_action_context(content_object)
+
         elif notification_type == 'INCIDENT_INVESTIGATION_COMPLETED':
             context = NotificationService._build_incident_report_context(content_object)
+
         elif notification_type == 'HAZARD_REPORTED':
             context = NotificationService._build_hazard_context(content_object)
-        elif notification_type in ['HAZARD_ACTION_COMPLETED', 'HAZARD_ACTION_ASSIGNED']:
+
+        elif notification_type == 'HAZARD_ACTION_ASSIGNED':
             context = NotificationService._build_hazard_action_context(content_object)
+
+        elif notification_type == 'HAZARD_ACTION_COMPLETED':
+            context = NotificationService._build_hazard_action_completed_context(content_object)
+
         elif notification_type == 'ENV_DATA_SUBMITTED':
             context = NotificationService._build_environment_context(content_object)
+
         elif notification_type == 'NOTIFY_INSPECTION':
             context = NotificationService._build_notify_inspection_context(content_object)
+
         elif notification_type == 'INSPECTION_NONCOMPLIANCE_ASSIGNED':
             context = NotificationService._build_noncompliance_assigned_context(content_object)
+
         elif notification_type == 'INCIDENT_INVESTIGATION_OVERDUE':
             context = NotificationService._build_investigation_overdue_context(content_object)
+
         elif notification_type == 'INSPECTION_SUBMITTED':
             context = NotificationService._build_inspection_submitted_context(content_object)
+
         elif module == 'INSPECTION':
             context = NotificationService._build_inspection_context(content_object)
+
         else:
             logger.error(f"Unknown notification type: {notification_type}")
             return
+
+        # Set notification type once, outside the stakeholder loop
+        context['notification_type'] = notification_type
 
 
         for stakeholder in stakeholders:
@@ -345,11 +417,14 @@ class NotificationService:
                 is_active=True
             ).first()
 
-            should_send_email = (
-                notification_type in {'INSPECTION_SCHEDULE', 'INSPECTION_SUBMITTED'}
-                or is_responsible_user
-                or (role_config and role_config.email_enabled)
-            )
+            if notification_type == 'HAZARD_ACTION_COMPLETED':
+                should_send_email = True
+            else:
+                should_send_email = (
+                    notification_type in {'INSPECTION_SCHEDULE', 'INSPECTION_SUBMITTED'}
+                    or is_responsible_user
+                    or (role_config and role_config.email_enabled)
+                )
             if should_send_email:
                 context['recipient'] = stakeholder
                 email_sent = NotificationService.send_email(
@@ -884,4 +959,61 @@ EHS Management System
             'incident': incident,
             'days_overdue': days_overdue,
             'incident_url':incident_url,
+        }
+
+
+    @staticmethod
+    def _build_hazard_action_completed_context(action_item):
+        hazard = action_item.hazard
+
+        action_url = (
+            f"{settings.SITE_URL}"
+            f"{reverse('hazards:action_item_complete', args=[action_item.id])}"
+        )
+
+        assigned_by = action_item.created_by
+
+        return {
+            'title': f"Hazard Action Completed | {hazard.report_number}",
+
+            'subject': f"✅ Hazard Action Completed - {hazard.report_number}",
+
+            'message': f"""
+    Hello {NotificationService._get_user_full_name(assigned_by)},
+
+    The hazard action item assigned by you has been completed.
+
+    HAZARD DETAILS
+    --------------------------------------------------
+    Hazard Number     : {hazard.report_number}
+    Hazard Title      : {hazard.hazard_title}
+    Hazard Type       : {hazard.get_hazard_type_display()}
+    Severity          : {hazard.get_severity_display()}
+    Current Status    : {hazard.get_status_display()}
+    Plant             : {hazard.plant.name if hazard.plant else 'N/A'}
+    Location          : {hazard.location.name if hazard.location else 'N/A'}
+    Reported By       : {NotificationService._get_user_full_name(hazard.reported_by)}
+
+    ACTION ITEM DETAILS
+    --------------------------------------------------
+    Action Description : {action_item.action_description}
+    Assigned By        : {NotificationService._get_user_full_name(assigned_by)}
+    Completed By       : {', '.join(action_item.completed_by_users.values_list('first_name', flat=True)) or 'N/A'}
+    Target Date        : {action_item.target_date}
+    Completed On       : {action_item.completion_date or timezone.now().date()}
+    Current Status     : {action_item.status}
+
+    COMPLETION REMARKS
+    --------------------------------------------------
+    {action_item.completion_remarks or 'N/A'}
+
+    Please review the completed action item.
+
+    Regards,
+    EHS Management System
+    """,
+
+            'hazard': hazard,
+            'action_item': action_item,
+            'action_url': action_url,
         }

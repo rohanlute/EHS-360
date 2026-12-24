@@ -1,3 +1,4 @@
+import logging
 from urllib import request
 
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -24,14 +25,14 @@ from apps.organizations.models import *
 from apps.organizations.models import Plant, Zone, Location, SubLocation
 from apps.common.image_utils import compress_image, compress_video
 from apps.notifications.services import NotificationService
-
+from apps.dashboards.dashboard_service import dashboard_queryset
 from .models import Hazard, HazardPhoto, HazardVideo, HazardActionItem
 from .forms import HazardForm
 from .utils import generate_hazard_pdf
 
 
 User = get_user_model()
-
+logger = logging.getLogger(__name__)
 
 # ============================================================================
 # HELPERS
@@ -270,15 +271,31 @@ class HazardListView(LoginRequiredMixin, ListView):
         return selected_ids
 
     def get_queryset(self):
+        params = self.request.GET
+        # ---- Opened from the dashboard ----
+        if params.get('dash'):
+            from apps.dashboards.dashboard_service import dashboard_queryset
+            ids = dashboard_queryset('Hazard', self.request.user, params).values('pk')
+            queryset = Hazard.objects.filter(pk__in=ids).select_related(
+                'plant', 'location', 'reported_by'
+            ).order_by('-incident_datetime')
+            search = params.get('search', '')
+            if search:
+                queryset = queryset.filter(
+                    Q(report_number__icontains=search) |
+                    Q(hazard_title__icontains=search)
+                )
+            print("DASH FILTER COUNT:", queryset.count())
+            return queryset
+        
         queryset = visible_hazards(self.request.user).select_related(
             'plant', 'location', 'reported_by'
-        ).order_by('-incident_datetime')
-
+        ).order_by('-created_at', '-pk')
         # Summary links preserve their reporter filters so the linked list uses
         # the same population as the summary counts.
-        summary_depts = [v for v in self.request.GET.getlist('summary_dept') if v.isdigit()]
-        summary_roles = self.request.GET.getlist('summary_role')
-        summary_users = [v for v in self.request.GET.getlist('summary_user') if v.isdigit()]
+        summary_depts = [v for v in params.getlist('summary_dept') if v.isdigit()]
+        summary_roles = params.getlist('summary_role')
+        summary_users = [v for v in params.getlist('summary_user') if v.isdigit()]
         if summary_depts:
             queryset = queryset.filter(reported_by__department_id__in=summary_depts)
         if summary_roles:
@@ -291,7 +308,6 @@ class HazardListView(LoginRequiredMixin, ListView):
         if selected_plant_ids:
             queryset = queryset.filter(plant_id__in=selected_plant_ids)
 
-        params = self.request.GET
         search = params.get('search', '')
         if search:
             queryset = queryset.filter(
@@ -2101,7 +2117,7 @@ class MyActionItemsView(LoginRequiredMixin, ListView):
 
         query_params = self.request.GET.copy()
         query_params.pop('page', None)
-        context['query_params'] = query_params.urlencode()
+        context['query_params'] = query_params
 
         return context
 
@@ -2155,13 +2171,21 @@ class ActionItemCompleteView(LoginRequiredMixin, UpdateView):
             action_item.hazard.update_status_from_action_items()
 
             try:
-                NotificationService.notify(
-                    content_object=action_item,
-                    notification_type='HAZARD_ACTION_COMPLETED',
-                    module='HAZARD_ACTION'
+                assigned_by = action_item.created_by
+
+                if assigned_by and assigned_by.email:
+                    NotificationService.notify(
+                        content_object=action_item,
+                        notification_type='HAZARD_ACTION_COMPLETED',
+                        module='HAZARD_ACTION',
+                        extra_recipients=[assigned_by],
+                    )
+
+            except Exception:
+                logger.exception(
+                    "Action completion notification failed for Action Item %s",
+                    action_item.pk
                 )
-            except Exception as e:
-                print(f"Notification error: {e}")
 
             messages.success(
                 request,

@@ -5,167 +5,667 @@
 {% block page_title %}{% endblock %}
 
 {% block breadcrumb %}
-<li class="breadcrumb-item"><a href="{% url 'dashboards:home' %}">Home</a></li>
-<li class="breadcrumb-item"><a href="{% url 'accidents:my_action_items' %}">My Action Items</a></li>
+<li class="breadcrumb-item">
+    <a href="{% url 'dashboards:home' %}">Home</a>
+</li>
+<li class="breadcrumb-item">
+    <a href="{% url 'hazards:my_action_items' %}">My Action Items</a>
+</li>
 <li class="breadcrumb-item active">Complete Action Item</li>
 {% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <!-- Header -->
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h3>
-                    <i class="fas fa-check-circle text-success"></i>
-                    Complete Action Item
-                </h3>
-                <a href="{% url 'hazards:my_action_items' %}" class="btn btn-outline-secondary">
-                    <i class="fas fa-arrow-left"></i> Back to My Actions
-                </a>
-            </div>
 
-            <!-- Hazard Summary -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-light">
-                    <h5 class="mb-0">
-                        <i class="fas fa-exclamation-triangle text-warning"></i>
-                        Related Hazard
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <p><strong>Report Number:</strong> 
-                                <span class="badge badge-info">{{ hazard.report_number }}</span>
-                            </p>
-                            <p><strong>Type:</strong> {{ hazard.get_hazard_type_display }}</p>
-                            <p><strong>Severity:</strong>
-                                <span class="badge badge-{% if hazard.severity == 'critical' %}dark{% elif hazard.severity == 'high' %}danger{% elif hazard.severity == 'medium' %}warning{% else %}success{% endif %}">
-                                    {{ hazard.get_severity_display }}
-                                </span>
-                            </p>
-                        </div>
-                        <div class="col-md-6">
-                            <p><strong>Location:</strong> {{ hazard.plant.name }}</p>
-                            <p><strong>Reported:</strong> {{ hazard.incident_datetime|date:"d M Y" }}</p>
-                            <p><strong>Description:</strong> {{ hazard.hazard_description|truncatewords:15 }}</p>
-                        </div>
+<style>
+    .completion-page {
+        max-width: 1050px;
+        margin: 0 auto;
+        padding: 15px 10px 40px;
+        color: #344054;
+    }
+
+    .page-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 25px;
+    }
+
+    .page-heading h3 {
+        font-size: 23px;
+        font-weight: 700;
+        color: #172b4d;
+        margin: 0;
+    }
+
+    .page-heading p {
+        color: #667085;
+        font-size: 13px;
+        margin: 6px 0 0;
+    }
+
+    .section-card {
+        background: #fff;
+        border: 1px solid #e9edf3;
+        border-radius: 12px;
+        box-shadow: 0 3px 12px rgba(16, 24, 40, 0.04);
+        margin-bottom: 22px;
+        overflow: hidden;
+    }
+
+    .section-header {
+        padding: 17px 22px;
+        border-bottom: 1px solid #edf0f4;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .section-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+    }
+
+    .icon-hazard {
+        background: #fff4e5;
+        color: #d97706;
+    }
+
+    .icon-action {
+        background: #edf4ff;
+        color: #2563eb;
+    }
+
+    .icon-completion {
+        background: #e8f7ef;
+        color: #16834a;
+    }
+
+    .section-header h5 {
+        font-size: 15px;
+        font-weight: 700;
+        color: #172b4d;
+        margin: 0;
+    }
+
+    .section-header small {
+        color: #98a2b3;
+        font-size: 11px;
+        display: block;
+        margin-top: 3px;
+    }
+
+    .section-body {
+        padding: 22px;
+    }
+
+    .info-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #98a2b3;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        margin-bottom: 6px;
+    }
+
+    .info-value {
+        font-size: 14px;
+        font-weight: 600;
+        color: #344054;
+        margin-bottom: 20px;
+        overflow-wrap: anywhere;
+    }
+
+    .report-badge {
+        background: #edf4ff;
+        color: #245bb5;
+        border-radius: 5px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .severity-badge {
+        display: inline-block;
+        border-radius: 5px;
+        padding: 5px 11px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .severity-badge.critical {
+        background: #fee4e2;
+        color: #b42318;
+    }
+
+    .severity-badge.high {
+        background: #ffebe8;
+        color: #d92d20;
+    }
+
+    .severity-badge.medium {
+        background: #fff4d6;
+        color: #b7791f;
+    }
+
+    .severity-badge.low {
+        background: #e8f7ef;
+        color: #16834a;
+    }
+
+    .description-box {
+        background: #f8fafc;
+        border: 1px solid #edf0f4;
+        border-left: 3px solid #3b82f6;
+        border-radius: 7px;
+        padding: 15px;
+        line-height: 1.6;
+        font-size: 14px;
+        color: #475467;
+        margin-bottom: 20px;
+        overflow-wrap: anywhere;
+    }
+
+    .completion-card {
+        border-color: #d8eadf;
+    }
+
+    .completion-card .section-header {
+        background: #f5fbf7;
+    }
+
+    .form-label-custom {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        color: #344054;
+        margin-bottom: 8px;
+    }
+
+    .required-mark {
+        color: #e04444;
+    }
+
+    .form-control-custom {
+        display: block;
+        width: 100%;
+        min-height: 43px;
+        padding: 10px 13px;
+        font-size: 13px;
+        color: #344054;
+        background: #fff;
+        border: 1px solid #d0d5dd;
+        border-radius: 7px;
+        transition: border-color .2s, box-shadow .2s;
+    }
+
+    .form-control-custom:focus {
+        outline: none;
+        border-color: #24945a;
+        box-shadow: 0 0 0 3px rgba(36, 148, 90, .10);
+    }
+
+    textarea.form-control-custom {
+        min-height: 125px;
+        resize: vertical;
+    }
+
+    .form-help {
+        display: block;
+        margin-top: 6px;
+        color: #98a2b3;
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .upload-area {
+        border: 1px dashed #cbd5e1;
+        border-radius: 9px;
+        background: #fafbfc;
+        padding: 20px;
+        transition: .2s;
+    }
+
+    .upload-area:hover {
+        border-color: #24945a;
+        background: #f5fbf7;
+    }
+
+    .upload-area input[type="file"] {
+        width: 100%;
+        font-size: 12px;
+        color: #667085;
+    }
+
+    .upload-icon {
+        font-size: 22px;
+        color: #24945a;
+        margin-bottom: 8px;
+    }
+
+    .upload-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #344054;
+        margin-bottom: 4px;
+    }
+
+    .upload-description {
+        font-size: 11px;
+        color: #98a2b3;
+        margin-bottom: 12px;
+    }
+
+    .form-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        border-top: 1px solid #edf0f4;
+        padding-top: 20px;
+        margin-top: 22px;
+    }
+
+    .form-footer-note {
+        font-size: 11px;
+        color: #98a2b3;
+    }
+
+    .btn-complete {
+        background: #16834a;
+        color: #fff;
+        border: 1px solid #16834a;
+        border-radius: 7px;
+        padding: 11px 22px;
+        font-size: 13px;
+        font-weight: 700;
+        transition: .2s;
+    }
+
+    .btn-complete:hover {
+        background: #116b3c;
+        color: #fff;
+    }
+
+    .btn-complete:disabled {
+        opacity: .7;
+        cursor: not-allowed;
+    }
+
+    .btn-back-custom {
+        border: 1px solid #d0d5dd;
+        color: #475467;
+        background: #fff;
+        border-radius: 7px;
+        padding: 9px 15px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .btn-back-custom:hover {
+        background: #f8fafc;
+        color: #172b4d;
+    }
+
+    .attachment-link {
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    @media (max-width: 576px) {
+        .completion-page {
+            padding: 10px 0 25px;
+        }
+
+        .page-heading h3 {
+            font-size: 19px;
+        }
+
+        .section-body {
+            padding: 16px;
+        }
+
+        .section-header {
+            padding: 14px 16px;
+        }
+
+        .form-footer {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .form-footer .btn {
+            width: 100%;
+        }
+
+        .form-footer-note {
+            margin-bottom: 5px;
+        }
+    }
+</style>
+
+<div class="completion-page">
+
+    <!-- PAGE HEADER -->
+    <div class="page-heading">
+        <div>
+            <h3>
+                <i class="fas fa-clipboard-check text-success mr-2"></i>
+                Complete Action Item
+            </h3>
+            <p>Review the assigned action and submit its completion details.</p>
+        </div>
+
+        <a href="{% url 'hazards:my_action_items' %}" class="btn btn-back-custom">
+            <i class="fas fa-arrow-left mr-1"></i>
+            Back to My Actions
+        </a>
+    </div>
+
+    <!-- HAZARD SUMMARY -->
+    <div class="section-card">
+        <div class="section-header">
+            <div class="section-icon icon-hazard">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div>
+                <h5>Related Hazard</h5>
+                <small>Hazard information linked to this action item</small>
+            </div>
+        </div>
+
+        <div class="section-body">
+            <div class="row">
+
+                <div class="col-md-6">
+                    <div class="info-label">Report Number</div>
+                    <div class="info-value">
+                        <span class="report-badge">{{ hazard.report_number }}</span>
+                    </div>
+
+                    <div class="info-label">Hazard Type</div>
+                    <div class="info-value">
+                        {{ hazard.get_hazard_type_display|default:"N/A" }}
+                    </div>
+
+                    <div class="info-label">Severity</div>
+                    <div class="info-value">
+                        <span class="severity-badge {{ hazard.severity|lower }}">
+                            {{ hazard.get_severity_display|default:"N/A" }}
+                        </span>
                     </div>
                 </div>
-            </div>
 
-            <!-- Action Item Details -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">
-                        <i class="fas fa-tasks"></i>
-                        Action Item Details
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-12 mb-3">
-                            <strong>Action Description:</strong>
-                            <p class="mt-2 p-3 bg-light border-left border-primary">
-                                {{ action_item.action_description }}
-                            </p>
-                        </div>
-                        <div class="col-md-6">
-                            <p><strong>Target Date:</strong> {{ action_item.target_date|date:"d F Y" }}</p>
-                            <p><strong>Status:</strong> 
-                                <span class="badge badge-warning">{{ action_item.get_status_display }}</span>
-                            </p>
-                        </div>
-                        <div class="col-md-6">
-                            <p><strong>Created By:</strong> 
-                                {% if action_item.created_by %}
-                                    {{ action_item.created_by.get_full_name }}
-                                {% else %}
-                                    N/A
-                                {% endif %}
-                            </p>
-                            {% if action_item.attachment %}
-                            <p><strong>Attachment:</strong> 
-                                <a href="{{ action_item.attachment.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-paperclip"></i> View Attachment
-                                </a>
-                            </p>
-                            {% endif %}
-                        </div>
+                <div class="col-md-6">
+                    <div class="info-label">Plant / Location</div>
+                    <div class="info-value">
+                        {% if hazard.plant %}
+                            {{ hazard.plant.name }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </div>
+
+                    <div class="info-label">Reported Date</div>
+                    <div class="info-value">
+                        {{ hazard.incident_datetime|date:"d M Y"|default:"N/A" }}
+                    </div>
+
+                    <div class="info-label">Hazard Description</div>
+                    <div class="info-value">
+                        {{ hazard.hazard_description|truncatewords:15|default:"N/A" }}
                     </div>
                 </div>
-            </div>
 
-            <!-- Completion Form -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0">
-                        <i class="fas fa-clipboard-check"></i>
-                        Mark as Completed
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <form method="post" enctype="multipart/form-data" id="completionForm">
-                        {% csrf_token %}
-
-                        <div class="form-group">
-                            <label class="font-weight-bold">
-                                <i class="fas fa-calendar"></i> Completion Date
-                                <span class="text-danger">*</span>
-                            </label>
-                            <input type="date" name="completion_date" class="form-control" 
-                                   value="{{ today|date:'Y-m-d' }}" required>
-                            <small class="form-text text-muted">
-                                Date when the action was completed
-                            </small>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="font-weight-bold">
-                                <i class="fas fa-comment-alt"></i> Completion Remarks
-                                <span class="text-danger">*</span>
-                            </label>
-                            <textarea name="completion_remarks" class="form-control" rows="5" required
-                                      placeholder="Describe what actions were taken, results achieved, and any relevant details..."></textarea>
-                            <small class="form-text text-muted">
-                                Provide detailed information about how the action was completed
-                            </small>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="font-weight-bold">
-                                <i class="fas fa-paperclip"></i> Upload Proof/Attachment (Optional)
-                            </label>
-                            <input type="file" name="completion_attachment" class="form-control-file">
-                            <small class="form-text text-muted">
-                                Upload photos, documents, or other proof of completion (if applicable)
-                            </small>
-                        </div>
-
-                        <div class="form-group mt-4">
-                            <button type="submit" class="btn btn-success btn-lg px-5" id="submitBtn">
-                                <i class="fas fa-check-circle"></i> Mark as Completed
-                            </button>
-                            <a href="{% url 'hazards:my_action_items' %}" class="btn btn-outline-secondary btn-lg ml-2">
-                                <i class="fas fa-times"></i> Cancel
-                            </a>
-                        </div>
-                    </form>
-                </div>
             </div>
         </div>
     </div>
+
+    <!-- ACTION ITEM DETAILS -->
+    <div class="section-card">
+        <div class="section-header">
+            <div class="section-icon icon-action">
+                <i class="fas fa-tasks"></i>
+            </div>
+            <div>
+                <h5>Action Item Details</h5>
+                <small>Review the corrective action before marking it complete</small>
+            </div>
+        </div>
+
+        <div class="section-body">
+
+            <div class="info-label">Action Description</div>
+            <div class="description-box">
+                {{ action_item.action_description|default:"No action description available." }}
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="info-label">Target Date</div>
+                    <div class="info-value">
+                        <i class="far fa-calendar-alt text-muted mr-1"></i>
+                        {{ action_item.target_date|date:"d F Y"|default:"N/A" }}
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="info-label">Current Status</div>
+                    <div class="info-value">
+                        <span class="badge badge-warning">
+                            {{ action_item.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="info-label">Created By</div>
+                    <div class="info-value">
+                        <i class="far fa-user text-muted mr-1"></i>
+                        {% if action_item.created_by %}
+                            {{ action_item.created_by.get_full_name|default:action_item.created_by.username }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    {% if action_item.attachment %}
+                        <div class="info-label">Existing Attachment</div>
+                        <div class="info-value">
+                            <a href="{{ action_item.attachment.url }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="attachment-link">
+                                <i class="fas fa-paperclip mr-1"></i>
+                                View Attachment
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- COMPLETION FORM -->
+    <div class="section-card completion-card">
+
+        <div class="section-header">
+            <div class="section-icon icon-completion">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div>
+                <h5>Completion Details</h5>
+                <small>Provide evidence and details of the completed action</small>
+            </div>
+        </div>
+
+        <div class="section-body">
+
+            <form method="post"
+                  enctype="multipart/form-data"
+                  id="completionForm">
+
+                {% csrf_token %}
+
+                <!-- COMPLETION DATE -->
+                <div class="form-group mb-4">
+                    <label class="form-label-custom" for="completion_date">
+                        <i class="far fa-calendar-check text-success mr-1"></i>
+                        Completion Date <span class="required-mark">*</span>
+                    </label>
+
+                    <input
+                        type="date"
+                        name="completion_date"
+                        id="completion_date"
+                        class="form-control-custom"
+                        value="{{ today|date:'Y-m-d' }}"
+                        max="{{ today|date:'Y-m-d' }}"
+                        required
+                    >
+
+                    <small class="form-help">
+                        Select the date on which the corrective action was completed.
+                    </small>
+                </div>
+
+                <!-- COMPLETION REMARKS -->
+                <div class="form-group mb-4">
+                    <label class="form-label-custom" for="completion_remarks">
+                        <i class="far fa-comment-dots text-success mr-1"></i>
+                        Completion Remarks <span class="required-mark">*</span>
+                    </label>
+
+                    <textarea
+                        name="completion_remarks"
+                        id="completion_remarks"
+                        class="form-control-custom"
+                        rows="5"
+                        minlength="5"
+                        placeholder="Describe the actions taken, results achieved, and any relevant completion details..."
+                        required
+                    ></textarea>
+
+                    <small class="form-help">
+                        Explain how the action was completed and what corrective measures were implemented.
+                    </small>
+                </div>
+
+                <!-- COMPLETION ATTACHMENT -->
+                <div class="form-group mb-0">
+                    <label class="form-label-custom" for="completion_attachment">
+                        <i class="fas fa-paperclip text-success mr-1"></i>
+                        Proof of Completion
+                        <span class="text-muted font-weight-normal">(Optional)</span>
+                    </label>
+
+                    <div class="upload-area">
+                        <div class="text-center">
+                            <div class="upload-icon">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                            </div>
+
+                            <div class="upload-title">
+                                Upload Completion Evidence
+                            </div>
+
+                            <div class="upload-description">
+                                Select photos, documents, or other supporting files.
+                            </div>
+                        </div>
+
+                        <input
+                            type="file"
+                            name="completion_attachment"
+                            id="completion_attachment"
+                        >
+
+                        <small class="form-help">
+                            Upload relevant proof such as photographs, inspection reports, or supporting documents.
+                        </small>
+
+                        <div id="selectedFileName"
+                             class="small text-success font-weight-bold mt-2">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FORM FOOTER -->
+                <div class="form-footer">
+
+                    <div class="form-footer-note">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Fields marked with <span class="required-mark">*</span> are mandatory.
+                    </div>
+
+                    <div class="d-flex flex-wrap" style="gap: 10px;">
+                        <a href="{% url 'hazards:my_action_items' %}"
+                           class="btn btn-back-custom">
+                            <i class="fas fa-times mr-1"></i>
+                            Cancel
+                        </a>
+
+                        <button type="submit"
+                                class="btn btn-complete"
+                                id="submitBtn">
+                            <i class="fas fa-check-circle mr-1"></i>
+                            Mark as Completed
+                        </button>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
 </div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
     const form = document.getElementById('completionForm');
     const btn = document.getElementById('submitBtn');
+    const fileInput = document.getElementById('completion_attachment');
+    const fileName = document.getElementById('selectedFileName');
 
-    form.addEventListener('submit', function () {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+    // Display selected attachment name
+    fileInput.addEventListener('change', function () {
+        if (this.files.length > 0) {
+            fileName.innerHTML =
+                '<i class="fas fa-file-alt mr-1"></i> ' +
+                this.files[0].name;
+        } else {
+            fileName.textContent = '';
+        }
     });
+
+    // Prevent duplicate form submission
+    form.addEventListener('submit', function (event) {
+
+        if (!form.checkValidity()) {
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML =
+            '<i class="fas fa-spinner fa-spin mr-1"></i> Processing...';
+    });
+
 });
 </script>
+
 {% endblock %}

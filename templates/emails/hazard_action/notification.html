@@ -2,7 +2,15 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Hazard Action Assigned</title>
+
+    <title>
+        {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+            Hazard Action Completed
+        {% else %}
+            Hazard Action Assigned
+        {% endif %}
+    </title>
+
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -19,24 +27,33 @@
             overflow: hidden;
         }
         .header {
-            background-color: #dc3545;
+            background-color:
+                {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+                    #198754;
+                {% else %}
+                    #dc3545;
+                {% endif %}
             color: #ffffff;
             padding: 18px;
             text-align: center;
         }
+
         .header h2 {
             margin: 0;
             font-size: 20px;
         }
+
         .content {
             padding: 24px;
             font-size: 14px;
             color: #333;
             line-height: 1.6;
         }
+
         .section {
             margin-top: 25px;
         }
+
         .section-title {
             font-size: 15px;
             font-weight: bold;
@@ -44,47 +61,56 @@
             padding-bottom: 5px;
             margin-bottom: 10px;
         }
+
         table {
             width: 100%;
             border-collapse: collapse;
         }
+
         td {
             padding: 7px 5px;
             vertical-align: top;
         }
+
         td.label {
             width: 38%;
             font-weight: bold;
             color: #374151;
         }
+
         .highlight-box {
             background: #f9fafb;
             padding: 12px;
-            border-left: 4px solid #dc3545;
+            border-left: 4px solid
+                {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+                    #198754;
+                {% else %}
+                    #dc3545;
+                {% endif %}
             margin-top: 8px;
             white-space: pre-line;
         }
+
         .badge-critical {
             color: #dc2626;
             font-weight: bold;
         }
+
         .badge-overdue {
             color: #dc2626;
             font-weight: bold;
         }
+
+        .badge-completed {
+            color: #198754;
+            font-weight: bold;
+        }
+
         .button-container {
             text-align: center;
             margin-top: 25px;
         }
-        .btn {
-            background: #2563eb;
-            color: #ffffff !important;
-            padding: 10px 20px;
-            text-decoration: none;
-            border-radius: 4px;
-            font-weight: bold;
-            display: inline-block;
-        }
+
         .footer {
             margin-top: 30px;
             font-size: 13px;
@@ -93,41 +119,91 @@
             padding: 15px;
             background: #f3f4f6;
         }
+
+        .action-button {
+            background:
+                {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+                    #198754;
+                {% else %}
+                    #d9534f;
+                {% endif %}
+            color: #ffffff !important;
+            padding: 12px 22px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            display: inline-block;
+        }
     </style>
 </head>
 
 <body>
+
 <div class="container">
 
+    <!-- HEADER -->
     <div class="header">
-        <h2>⚠️ Hazard Action Assigned</h2>
+        <h2>
+            {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+                ✅ Hazard Action Completed
+            {% else %}
+                ⚠️ Hazard Action Assigned
+            {% endif %}
+        </h2>
     </div>
 
     <div class="content">
 
-        <p>Hello <strong>{{ recipient.get_full_name|default:"User" }}</strong>,</p>
-
+        <!-- GREETING -->
         <p>
-            A hazard action item has been assigned to you. Please review the details
-            and ensure completion before the target date.
+            Hello
+            <strong>{{ recipient.get_full_name|default:"User" }}</strong>,
         </p>
+
+        <!-- NOTIFICATION MESSAGE -->
+        {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+
+            <p>
+                The hazard action item assigned by you has been completed.
+                Please review the completion details below.
+            </p>
+
+        {% else %}
+
+            <p>
+                A hazard action item has been assigned to you.
+                Please review the details and ensure completion
+                before the target date.
+            </p>
+
+        {% endif %}
+
 
         <!-- HAZARD DETAILS -->
         <div class="section">
+
             <div class="section-title">Hazard Details</div>
+
             <table>
+
                 <tr>
                     <td class="label">Hazard Number</td>
                     <td>{{ hazard.report_number }}</td>
                 </tr>
+
                 <tr>
                     <td class="label">Hazard Title</td>
                     <td>{{ hazard.hazard_title|default:"N/A" }}</td>
                 </tr>
+
                 <tr>
                     <td class="label">Hazard Type</td>
-                    <td>{{ hazard.get_hazard_type_display|default:"N/A" }}</td>
+                    <td>
+                        {{ hazard.get_hazard_type_display|default:"N/A" }}
+                    </td>
                 </tr>
+
                 <tr>
                     <td class="label">Severity</td>
                     <td>
@@ -136,46 +212,65 @@
                         </span>
                     </td>
                 </tr>
+
                 <tr>
                     <td class="label">Current Status</td>
                     <td>{{ hazard.get_status_display|default:"N/A" }}</td>
                 </tr>
+
                 <tr>
                     <td class="label">Identified On</td>
-                    <td>{{ hazard.incident_datetime|date:"d M Y H:i" }}</td>
+                    <td>
+                        {{ hazard.incident_datetime|date:"d M Y H:i" }}
+                    </td>
                 </tr>
+
                 <tr>
                     <td class="label">Location</td>
                     <td>{{ hazard.get_full_location }}</td>
                 </tr>
+
                 <tr>
                     <td class="label">Reported By</td>
-                    <td>{{ hazard.reported_by.get_full_name|default:"N/A" }}</td>
+                    <td>
+                        {{ hazard.reported_by.get_full_name|default:"N/A" }}
+                    </td>
                 </tr>
+
             </table>
 
             <div class="highlight-box">
                 {{ hazard.hazard_description|default:"No description provided." }}
             </div>
+
         </div>
 
-        <!-- ACTION DETAILS -->
+
+        <!-- ACTION ITEM DETAILS -->
         <div class="section">
+
             <div class="section-title">Action Item Details</div>
+
             <table>
+
                 <tr>
                     <td class="label">Assigned By</td>
-                    <td>{{ action_item.created_by.get_full_name|default:"System" }}</td>
+                    <td>
+                        {{ action_item.created_by.get_full_name|default:"System" }}
+                    </td>
                 </tr>
+
                 <tr>
                     <td class="label">Target Date</td>
                     <td>
                         {{ action_item.target_date|date:"d M Y" }}
-                        {% if action_item.is_overdue %}
+
+                        {% if action_item.is_overdue and action_item.status != 'COMPLETED' %}
                             <span class="badge-overdue">(Overdue)</span>
                         {% endif %}
                     </td>
                 </tr>
+
                 <tr>
                     <td class="label">Days Remaining</td>
                     <td>
@@ -186,10 +281,20 @@
                         {% endif %}
                     </td>
                 </tr>
+
                 <tr>
                     <td class="label">Current Status</td>
-                    <td>{{ action_item.get_status_display }}</td>
+                    <td>
+                        {% if action_item.status == 'COMPLETED' %}
+                            <span class="badge-completed">
+                                {{ action_item.get_status_display }}
+                            </span>
+                        {% else %}
+                            {{ action_item.get_status_display }}
+                        {% endif %}
+                    </td>
                 </tr>
+
                 {% if action_item.attachment %}
                 <tr>
                     <td class="label">Attachment</td>
@@ -199,42 +304,107 @@
                     </td>
                 </tr>
                 {% endif %}
+
+                {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+
+                <tr>
+                    <td class="label">Completed By</td>
+                    <td>
+                        {% for user in action_item.completed_by_users.all %}
+                            {{ user.get_full_name }}{% if not forloop.last %}, {% endif %}
+                        {% empty %}
+                            N/A
+                        {% endfor %}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td class="label">Completed On</td>
+                    <td>
+                        {{ action_item.completion_date|date:"d M Y"|default:"N/A" }}
+                    </td>
+                </tr>
+
+                {% endif %}
+
             </table>
 
+
+            <!-- ACTION DESCRIPTION -->
             <div class="highlight-box">
-                {{ action_item.action_description }}
+                <strong>Action Description:</strong><br>
+                {{ action_item.action_description|default:"N/A" }}
             </div>
+
+
+            <!-- COMPLETION REMARKS -->
+            {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+
+            <div class="highlight-box"
+                 style="border-left-color:#198754;">
+
+                <strong>Completion Remarks:</strong><br>
+
+                {{ action_item.completion_remarks|default:"No completion remarks provided." }}
+
+            </div>
+
+            {% endif %}
+
         </div>
 
-        <p style="margin-top:25px;">
-            Please ensure timely completion of the assigned action to prevent
-            escalation and risk exposure.
+
+        <!-- FOOTER MESSAGE -->
+        {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+
+            <p style="margin-top:25px;">
+                The assigned action has been marked as completed.
+                Please review the completion remarks and update
+                your records if required.
+            </p>
+
+        {% else %}
+
+            <p style="margin-top:25px;">
+                Please ensure timely completion of the assigned action
+                to prevent escalation and risk exposure.
+            </p>
+
+        {% endif %}
+
+
+        <!-- ACTION BUTTON -->
+        <p style="margin-top:20px; margin-bottom:20px;">
+
+            <a href="{{ action_url }}"
+               class="action-button">
+
+                {% if notification_type == 'HAZARD_ACTION_COMPLETED' %}
+                    View Completed Action
+                {% else %}
+                    View Action Item
+                {% endif %}
+
+            </a>
+
         </p>
 
-        <p style="margin-top:20px; margin-bottom:20px;">
-                <a href="{{ action_url }}"
-                style="
-                    background:#d9534f;
-                    color:white;
-                    padding:12px 22px;
-                    text-decoration:none;
-                    border-radius:6px;
-                    font-weight:bold;
-                    font-size:14px;">
-                    View Action Item
-                </a>
-        </p>
     </div>
 
 
+    <!-- EMAIL FOOTER -->
     <div class="footer">
+
         <p>
             This is an automated notification from the EHS Management System.
             Please do not reply directly to this email.
         </p>
+
         <p>&copy; I-Care. All rights reserved.</p>
+
     </div>
 
 </div>
+
 </body>
 </html>
