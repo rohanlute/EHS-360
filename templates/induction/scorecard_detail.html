@@ -246,6 +246,46 @@
     .att-body{max-height:none!important;padding:16px 18px!important;border-top:1px solid var(--sd-line)!important}
     .sd-hero{background:#1E90FF!important;animation:none!important}
   }
+  /* ===== Question Detail theme ===== */
+:root{--sd-ink:#2c3e50;--sd-line:#e3e6f0;--sd-bg:#f8f9fc;--sd-ok:#1cc88a}
+
+/* header */
+.sd-hero{background:linear-gradient(135deg,#4e73df,#2e59d9);border-radius:12px;padding:22px 26px;box-shadow:none}
+.sd-avatar{border-radius:8px}
+.sd-who h2{font-size:20px;font-weight:600}
+.sd-back{border-radius:8px;color:#2e59d9}
+.sd-back:hover{color:#2e59d9}
+
+/* summary tiles */
+.sd-tile,.att{border-color:#e3e6f0;border-radius:12px;box-shadow:none}
+.sd-tile:hover,.att:hover{border-color:#4e73df;box-shadow:0 0 0 3px rgba(78,115,223,.12)}
+.t-blue{background:#4e73df}
+.t-teal{background:#36b9cc}
+.t-green{background:#1cc88a}
+.sd-tile span,.sd-section h5{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#6c757d;font-weight:600}
+
+/* buttons */
+.sd-filter{border-color:#e3e6f0;border-radius:10px}
+.sd-filter button{border-radius:8px}
+.sd-filter button.active,.latest-tag,.sd-top,.sd-top:hover{background:#4e73df}
+.sd-expand-all{border-color:#e3e6f0;border-radius:10px}
+.sd-expand-all:hover{color:#4e73df;border-color:#4e73df;background:#eaefff}
+
+/* attempts */
+.att-progress > span{background:#1cc88a}
+.mini,.chev{border-radius:8px}
+.att.open .chev{background:#eaefff;color:#4e73df}
+.att-head:focus-visible{outline-color:#4e73df}
+.att-head .ripple{background:rgba(78,115,223,.2)}
+
+/* questions, like the answer option rows */
+.qa{background:#fafbfc;border-color:#e3e6f0;border-left-color:var(--sd-ok);border-radius:10px}
+.qa.bad{border-left-color:var(--sd-bad)}
+.qa.skip{border-left-color:#adb5bd}
+.qa:hover{transform:none;box-shadow:none}
+.qa-no,.chip,.qa-marks{border-radius:8px}
+.chip.given-ok{background:#f0fdf7;border-color:#1cc88a}
+.chip.right{border-color:#1cc88a}
 </style>
 
 <!-- ===================== PROFILE HERO ===================== -->

@@ -221,7 +221,35 @@
 @media (max-width:991px){.dg-row.r21,.dg-row.r3{grid-template-columns:1fr}.dg-tools{align-items:flex-start}}
 @media (max-width:560px){.dg-kpis{grid-template-columns:repeat(2,1fr)}.dg-hero{padding:20px}.dg-title{font-size:22px}.dg-health{grid-template-columns:1fr}.dg-kv{font-size:24px}}
 @media (prefers-reduced-motion:reduce){.dg *{animation:none!important;transition:none!important}}
-
+/* ===== Question Detail theme ===== */
+.dg{--ink:#2c3e50;--line:#e3e6f0;--ok:#1cc88a}
+.dg-hero,.dg-dlhead{background:linear-gradient(135deg,#4e73df,#2e59d9)}
+.dg-hero{border-radius:12px;box-shadow:none}
+.dg-title{font-size:20px;font-weight:600}
+.dg-pills,.dg-pill,.dg-live,.dg-act{border-radius:99px}
+.dg-pill.on,.dg-act.primary,.dg-act.primary:hover{color:#2e59d9}
+.dg-card,.dg-kpi,.dg-filter{border-color:#e3e6f0;border-radius:12px;box-shadow:none}
+.dg-kpi:hover{border-color:#4e73df;box-shadow:0 0 0 3px rgba(78,115,223,.12)}
+.dg-ch{background:#fff;border-bottom:0;padding:18px 22px 6px}
+.dg-ct{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#6c757d;font-weight:600}
+.dg-ct i,.dg-flabel,.dg-link,.dg-fbtn .fa-industry,.dg-hb b{color:#4e73df}
+.dg-ic{background:var(--tone);color:var(--tone-d)}
+.t-blue{--tone:#eaefff;--tone-d:#4e73df}
+.t-green{--tone:#f0fdf7;--tone-d:#1cc88a}
+.dg-feed{gap:8px}
+.dg-fi,.dg-fi:first-child{border:1px solid #e3e6f0;border-radius:10px;background:#fafbfc}
+.dg-av,.dg-ib.on,.dg-seg button.on,.dg-apply,.dg-apply:hover,.dg-sel{background:#4e73df;border-color:#4e73df}
+.dg-fi.pass .dg-av{background:#1cc88a}
+.dg-fi.fail .dg-av{background:#dc3545}
+.dg-sc.p,.dg-clear{color:#1cc88a}
+.dg-ai,.dg-hb{border-radius:10px}
+.dg-ib{border-radius:8px}
+.dg-ib:not(.on):hover,.dg-fquick button,.dg-fopt:hover{background:#eaefff;color:#2e59d9}
+.dg-desc{background:#f8f9fc;border-left-color:#4e73df}
+.dg-hc.l1{background:#dbe3fb}.dg-hc.l2{background:#b3c2f3}
+.dg-hc.l3{background:#809bea}.dg-hc.l4{background:#4e73df}
+.dg-dlfoot{border-top-color:#4e73df}
+.dg-dlfoot b{color:#4e73df}
 </style>
 
 <div class="dg" id="dg" data-range="{{ range_label }}">
@@ -480,8 +508,8 @@
   var root = document.getElementById('dg');
   var D = JSON.parse(document.getElementById('dgCharts').textContent);
   // === Bootstrap-aligned color palette ===
-  var C = {teal:'#17a2b8', teal2:'#1E90FF', navy:'#343a40', gold:'#ffc107', ok:'#28a745', bad:'#dc3545', blue:'#1E90FF', amber:'#ffc107'};
-  var PAL = [C.blue, C.ok, C.amber, C.bad, C.teal, '#6f42c1', '#fd7e14', '#6c757d'];
+ var C = {teal:'#36b9cc', teal2:'#4e73df', navy:'#2c3e50', gold:'#f6c23e', ok:'#1cc88a', bad:'#e74a3b', blue:'#4e73df', amber:'#f6c23e'};
+  var PAL = [C.blue, C.ok, C.amber, C.bad, C.teal, '#6f42c1', '#fd7e14', '#858796'];
   var charts = {};
 
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
