@@ -227,10 +227,9 @@ class NotificationService:
             zone = hazard.zone
         elif hasattr(content_object, 'submission'):
             schedule = content_object.submission.schedule
-            plant = schedule.plants.first() if schedule.plants.exists() else None
-            # plant = schedule.plant.first() if schedule.plants.exists() else None
-            location = schedule.location
-            zone = schedule.zone
+            plant = schedule.plants.first()
+            location = schedule.locations.first()
+            zone = schedule.zones.first()
         else:
             # Incident / Hazard
             plant = getattr(content_object, 'plant', None)
@@ -420,9 +419,13 @@ class NotificationService:
             if notification_type == 'HAZARD_ACTION_COMPLETED':
                 should_send_email = True
             else:
+                is_assigned_user = (hasattr(content_object, 'assigned_to')
+                    and content_object.assigned_to == stakeholder)
+
                 should_send_email = (
-                    notification_type in {'INSPECTION_SCHEDULE', 'INSPECTION_SUBMITTED'}
+                    notification_type in {'INSPECTION_SCHEDULE','INSPECTION_SUBMITTED'}
                     or is_responsible_user
+                    or (notification_type == 'HAZARD_REPORTED' and is_assigned_user)
                     or (role_config and role_config.email_enabled)
                 )
             if should_send_email:
@@ -879,6 +882,10 @@ EHS Management System
     @staticmethod
     def _build_noncompliance_assigned_context(response):
         schedule = response.submission.schedule
+        plant = schedule.plants.first()
+        zone = schedule.zones.first()
+        location = schedule.locations.first()
+        sublocation = schedule.sublocations.first()
         no_answer_url = f"{settings.SITE_URL}{reverse('inspections:no_answers_list')}"
 
 
@@ -896,7 +903,10 @@ NON-COMPLIANCE DETAILS
 Schedule Code      : {schedule.schedule_code}
 Inspection Type    : {schedule.template.get_inspection_type_display()}
 Template           : {schedule.template.template_name}
-Plant              : {schedule.plant.name}
+Plant              : {plant.name if plant else 'N/A'}
+Zone               : {zone.name if zone else 'N/A'}
+Location           : {location.name if location else 'N/A'}
+Sub-Location       : {sublocation.name if sublocation else 'N/A'}
 Department         : {schedule.department.name if schedule.department else 'N/A'}
 Question           : {response.question.question_text}
 Response           : {response.answer}

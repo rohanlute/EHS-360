@@ -3018,7 +3018,11 @@ def create_hazard_from_response(
         or timezone.now()
     )
 
-    hazard.status = "REPORTED"
+    hazard.status = (
+        'ACTION_ASSIGNED'
+        if response.assigned_to
+        else 'REPORTED'
+    )
     hazard.approval_status = "PENDING"
 
     severity_days = {
@@ -3036,6 +3040,34 @@ def create_hazard_from_response(
     )
 
     hazard.save()
+    # Create Hazard Action Item from Inspection Assignment
+    if response.assigned_to and response.assigned_to.email:
+
+        HazardActionItem.objects.create(
+            hazard=hazard,
+
+            action_description=(
+                response.assignment_remarks
+                or response.immediate_action
+                if hasattr(response, 'immediate_action')
+                else response.assignment_remarks
+            ),
+
+            created_by=user,
+            is_self_assigned=False,
+
+            responsible_emails=response.assigned_to.email,
+
+            target_date=hazard.action_deadline,
+
+            status='PENDING',
+
+            # No attachment is available during inspection conversion.
+            attachment='',
+        )
+
+        hazard.status = 'ACTION_ASSIGNED'
+        hazard.save(update_fields=['status'])
 
     if response.photo:
         HazardPhoto.objects.create(
@@ -3146,6 +3178,9 @@ def convert_no_answer_to_hazard(request, response_id):
 
     # GET - not used anymore, redirect back
     return redirect('inspections:no_answers_list')
+
+
+
 STATUS_GROUPS = {
     'assigned': ['SCHEDULED'],          # only Assigned, without In Progress
     'closed': ['CLOSED', 'CLOSED_LATE'],

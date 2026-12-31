@@ -183,19 +183,27 @@
             </td>
 
             <td>
-                {% if hazard.action_items.exists %}
+                {% if hazard.assigned_to %}
+
+                    {% if hazard.effective_status == 'CLOSED' %}
+                        <span class="badge badge-success mr-1 mb-1">
+                            <i class="fas fa-check-circle"></i>
+                            {% firstof hazard.assigned_to.get_full_name hazard.assigned_to.username %}
+                        </span>
+                    {% else %}
+                        <span class="badge badge-warning mr-1 mb-1">
+                            <i class="fas fa-clock"></i>
+                            {% firstof hazard.assigned_to.get_full_name hazard.assigned_to.username %}
+                        </span>
+                    {% endif %}
+
+                {% elif hazard.action_items.exists %}
+
                     {% for action_item in hazard.action_items.all %}
                         {% for assigned_user in action_item.get_responsible_users %}
+
                             {% if assigned_user in action_item.completed_by_users.all %}
                                 <span class="badge badge-success mr-1 mb-1">
-                                    <i class="fas fa-check-circle"></i>
-                                    {% firstof assigned_user.get_full_name assigned_user.username %}
-                                </span>
-                            {% elif action_item.status == 'COMPLETED' %}
-                                <span class="badge mr-1 mb-1"
-                                    style="background-color:#d4edda;
-                                            color:#155724;
-                                            border:1px solid #28a745;">
                                     <i class="fas fa-check-circle"></i>
                                     {% firstof assigned_user.get_full_name assigned_user.username %}
                                 </span>
@@ -205,8 +213,10 @@
                                     {% firstof assigned_user.get_full_name assigned_user.username %}
                                 </span>
                             {% endif %}
+
                         {% endfor %}
                     {% endfor %}
+
                 {% else %}
                     <span class="text-muted">Not Assigned</span>
                 {% endif %}
